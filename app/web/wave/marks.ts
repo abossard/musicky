@@ -98,8 +98,19 @@ function notesOf(block: Block, grid: Grid, change: Difference['sections'][number
   return [[length, by].filter(Boolean).join(', '), by].filter(Boolean);
 }
 
+interface NamesLook {
+  height: number;
+  strong: boolean;
+  /** This section has a frame. */
+  chosen: number | null;
+  /** The names are below the box. */
+  below?: boolean;
+  /** A marker covers these places, so a name that starts there moves to the right. */
+  markers?: number[];
+}
+
 /** The names of the sections. `strong` has the colour as the ground, and its cuts lean when a start is not sure. A thin line below shows the source where the person changed it. */
-export function drawNames(g: Context, scale: Scale, track: Track, difference: Difference | null, { height, strong, chosen, below = false }: { height: number; strong: boolean; chosen: number | null; below?: boolean }) {
+export function drawNames(g: Context, scale: Scale, track: Track, difference: Difference | null, { height, strong, chosen, below = false, markers = [] }: NamesLook) {
   const { x, width } = scale.box;
   const top = below ? scale.box.y + scale.box.height : scale.box.y - height;
   const right = x + width;
@@ -146,12 +157,13 @@ export function drawNames(g: Context, scale: Scale, track: Track, difference: Di
         g.fillStyle = strong ? GROUND : INK;
         g.font = STRONG;
         const wide = g.measureText(section.label).width;
-        if (b - a <= wide + 12) return;
-        g.fillText(section.label, a + 7, middle);
+        const left = a + (markers.some((x) => Math.abs(x - a) < 3) ? 15 : 7);
+        if (b - left <= wide + 5) return;
+        g.fillText(section.label, left, middle);
         g.font = FONT;
         g.globalAlpha = 0.72;
-        const note = notesOf(block, track.grid, difference?.sections[i] ?? null, !strong).find((n) => b - a > wide + 20 + g.measureText(n).width);
-        if (note) g.fillText(note, a + 13 + wide, middle);
+        const note = notesOf(block, track.grid, difference?.sections[i] ?? null, !strong).find((n) => b - left > wide + 13 + g.measureText(n).width);
+        if (note) g.fillText(note, left + 6 + wide, middle);
       });
       if (i !== chosen) return;
       g.strokeStyle = INK;

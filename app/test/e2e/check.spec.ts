@@ -78,5 +78,15 @@ test('a question is about the analysis, also when the person changed the beat gr
   await page.waitForTimeout(400);
   await page.keyboard.press('Enter');
   await expect.poll(() => answers).toEqual([`p0 bar:${drop + 1}`]);
+
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(bars).toHaveAttribute('aria-valuenow', String(drop + 2));
+  const picture = (await bars.boundingBox())!;
+  await page.mouse.move(picture.x + picture.width * 0.8, picture.y + picture.height / 2);
+  await expect(bars).not.toHaveAttribute('aria-valuenow', String(drop + 2));
+  const pointed = Number(await bars.getAttribute('aria-valuenow'));
+  await page.waitForTimeout(400);
+  await page.mouse.click(picture.x + picture.width * 0.8, picture.y + picture.height / 2);
+  await expect.poll(() => answers.at(-1)).toBe(`p0 bar:${pointed - 1}`);
   await request.post(`/api/sessions/${id}/undo`, { data: { step: known + 1 } });
 });

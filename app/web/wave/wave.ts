@@ -184,7 +184,7 @@ export function createWave(canvas: HTMLCanvasElement, parts: 'both' | 'detail' |
     if (picture!.otherGrid) drawOtherGrid(g, scale, picture!.otherGrid);
     else if (gridIsOpen && picture!.source && picture!.source.grid !== track.grid) drawOtherGrid(g, scale, picture!.source.grid, DIM);
     drawPhrases(g, scale, phrases, track.grid);
-    drawNames(g, scale, track, difference, { height: names, strong: false, chosen: touch?.on === 'section' ? touch.section : null });
+    drawNames(g, scale, track, difference, { height: names, strong: false, chosen: touch?.on === 'section' ? touch.section : null, markers: question?.places.map(({ seconds }) => xOf(scale, seconds)) });
     drawBorders(g, scale, track, difference, held, box.y - names);
     g.save();
     g.beginPath();
