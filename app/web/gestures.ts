@@ -4,6 +4,7 @@
  * - Touchpad: two fingers move, a pinch zooms. The system adds the momentum.
  * - Touch: one finger moves, two fingers move and zoom together. A flick goes on softly.
  * - Mouse: a drag moves, the wheel zooms.
+ * - A drag of something in the view goes to that thing: with a mouse at once, with a finger after a long press.
  *
  * All events between two frames become one change, so the view draws at most once for each frame.
  */
@@ -22,6 +23,14 @@ export interface Change {
   at: Point;
 }
 
+/** Something in the view that the person holds. The view does not move with this pointer. */
+export interface Grabbed {
+  /** At the start of the drag, and then at most once for each frame. */
+  move(at: Point): void;
+  /** The person lets it go. Null: the drag did not come to its end. */
+  drop(at: Point | null): void;
+}
+
 export interface GestureHandlers {
   onChange(change: Change): void;
   /** A press without a drag. */
@@ -30,10 +39,14 @@ export interface GestureHandlers {
   onDoubleTap?(at: Point): void;
   /** Return false to keep a drag for something else, such as a selection. */
   mayDrag?(event: PointerEvent): boolean;
+  /** What a drag from this point moves, or null for the view. The first `move` tells that the drag starts: a finger holds the thing, or a mouse pulls it. */
+  grab?(at: Point, event: PointerEvent): Grabbed | null;
 }
 
 const TAP_DISTANCE = { mouse: 4, pen: 6, touch: 10 } as const;
 const DOUBLE_TAP = { time: 300, distance: 24 };
+/** A finger that rests for this time holds the thing under it, in milliseconds. */
+const HOLD = 280;
 const PINCH_SPEED = 0.01;
 const WHEEL_SPEED = 0.0016;
 const LINE = 16;
@@ -92,7 +105,7 @@ export function readFingers(before: Point[], after: Point[]): Change {
 }
 
 /** Follow all gestures on an element. Returns a function that stops it. */
-export function watchGestures(element: HTMLElement, { onChange, onTap, onDoubleTap, mayDrag }: GestureHandlers): () => void {
+export function watchGestures(element: HTMLElement, { onChange, onTap, onDoubleTap, mayDrag, grab }: GestureHandlers): () => void {
   const fingers = new Map<number, Point>();
   let drawn: Point[] = [];
   let start: Point | null = null;
@@ -104,6 +117,9 @@ export function watchGestures(element: HTMLElement, { onChange, onTap, onDoubleT
   let frame = 0;
   let trail: { time: number; at: Point }[] = [];
   let glide = 0;
+  /** The thing under the first pointer. It is `held` when the drag of it started. */
+  let thing: { is: Grabbed; id: number; held: boolean } | null = null;
+  let hold = 0;
 
   const place = (e: MouseEvent): Point => {
     const box = element.getBoundingClientRect();
@@ -116,6 +132,11 @@ export function watchGestures(element: HTMLElement, { onChange, onTap, onDoubleT
     if (wheel) onChange(wheel);
     wheel = null;
     const now = [...fingers.values()];
+    if (thing?.held) {
+      if (now[0] && now[0] !== drawn[0]) thing.is.move(now[0]);
+      drawn = now;
+      return;
+    }
     if (moved && now.length && now.length === drawn.length) onChange(readFingers(drawn, now));
     drawn = now;
   }
@@ -163,7 +184,25 @@ export function watchGestures(element: HTMLElement, { onChange, onTap, onDoubleT
     else onTap?.(at);
   }
 
+  function startHold() {
+    clearTimeout(hold);
+    if (!thing || thing.held) return;
+    thing.held = true;
+    drawn = [...fingers.values()];
+    thing.is.move(drawn[0]);
+  }
+
+  /** Forget the thing. It hears about the end only when the drag of it started. */
+  function release(at: Point | null) {
+    clearTimeout(hold);
+    const { is, held } = thing!;
+    thing = null;
+    if (held) is.drop(at);
+  }
+
   const onDown = (e: PointerEvent) => {
+    // One hand holds a thing. A second finger does not disturb it.
+    if (thing?.held) return;
     // On a Mac, Ctrl and a click open the menu of the system.
     if ((e.pointerType === 'mouse' && (e.button !== 0 || e.ctrlKey)) || mayDrag?.(e) === false) return;
     const glided = glide !== 0;
@@ -178,19 +217,34 @@ export function watchGestures(element: HTMLElement, { onChange, onTap, onDoubleT
     drawn = [...fingers.values()];
     if (fingers.size > 1) moved = true;
     element.setPointerCapture(e.pointerId);
+    if (thing) release(null);
+    const under = fingers.size === 1 && !glided && grab?.(place(e), e);
+    if (!under) return;
+    thing = { is: under, id: e.pointerId, held: false };
+    if (e.pointerType === 'touch') hold = window.setTimeout(startHold, HOLD);
   };
 
   const onMove = (e: PointerEvent) => {
     if (!fingers.has(e.pointerId)) return;
     // The release of the button did not arrive, for example because a menu of the system took it.
-    if (e.pointerType === 'mouse' && !e.buttons) return leave(e.pointerId);
+    if (e.pointerType === 'mouse' && !e.buttons) return cancel(e.pointerId);
     const at = place(e);
     fingers.set(e.pointerId, at);
-    if (!moved && start && Math.hypot(at.x - start.x, at.y - start.y) > TAP_DISTANCE[e.pointerType as keyof typeof TAP_DISTANCE]) moved = true;
-    if (!moved) return;
+    if (!moved && start && Math.hypot(at.x - start.x, at.y - start.y) > TAP_DISTANCE[e.pointerType as keyof typeof TAP_DISTANCE]) {
+      moved = true;
+      // A finger that moves at once moves the view.
+      if (thing && e.pointerType === 'touch' && !thing.held) release(null);
+      else startHold();
+    }
+    if (!moved && !thing?.held) return;
     if (fingers.size === 1) trail = [...trail.slice(-12), { time: performance.now(), at }];
     plan();
   };
+
+  function cancel(id: number) {
+    leave(id);
+    if (thing?.id === id) release(null);
+  }
 
   function leave(id: number) {
     fingers.delete(id);
@@ -203,6 +257,8 @@ export function watchGestures(element: HTMLElement, { onChange, onTap, onDoubleT
     if (!fingers.has(e.pointerId)) return;
     flush();
     leave(e.pointerId);
+    if (thing?.held) return release(place(e));
+    if (thing) release(null);
     if (fingers.size) return;
     if (moved) startGlide(place(e));
     else tap(place(e));
@@ -223,7 +279,9 @@ export function watchGestures(element: HTMLElement, { onChange, onTap, onDoubleT
     ['pointerdown', onDown as EventListener],
     ['pointermove', onMove as EventListener],
     ['pointerup', onUp as EventListener],
-    ['pointercancel', ((e: PointerEvent) => leave(e.pointerId)) as EventListener],
+    ['pointercancel', ((e: PointerEvent) => cancel(e.pointerId)) as EventListener],
+    // A finger that holds a thing does not open the menu of the browser.
+    ['contextmenu', (e) => thing?.held && e.preventDefault()],
     ['gesturestart', onSafariPinch],
     ['gesturechange', onSafariPinch],
     ['gestureend', onSafariPinch],
@@ -233,6 +291,7 @@ export function watchGestures(element: HTMLElement, { onChange, onTap, onDoubleT
   listeners.forEach(([type, f]) => element.addEventListener(type, f, { passive: false }));
   return () => {
     stopGlide();
+    clearTimeout(hold);
     cancelAnimationFrame(frame);
     element.style.touchAction = touchAction;
     listeners.forEach(([type, f]) => element.removeEventListener(type, f));

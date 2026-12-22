@@ -20,6 +20,7 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 - The overview in the deck always shows the full track, so it does not move or zoom. A drag moves the playhead.
 - The deck shows the track that sounds. While a track sounds, the arrow keys go on to the sound of the next one.
 - In the set, the line between two tracks plays the change. The key Enter does the same.
+- In the river, a drag of a song or of the route moves this thing, not the view. A finger holds the song first: after a short rest, the song follows the finger.
 - `app/web/gestures.ts` reads all gestures. No view reads `wheel` or touch events itself.
 - The browser must never zoom the page, go back in history, or bounce because of a gesture inside the app.
 - A gesture never waits for React. It changes a canvas or a transform directly. React hears about the result after the gesture.
