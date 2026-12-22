@@ -84,6 +84,8 @@ export function createGate(): Gate {
   const node = new GainNode(context, { gain: 0 });
   node.connect(master);
   const ramp = (to: number, seconds: number, at = context.currentTime) => {
+    // Without sound hardware, the clock of Safari is not a number.
+    if (!Number.isFinite(at)) return;
     node.gain.cancelScheduledValues(at);
     node.gain.setValueAtTime(node.gain.value, at);
     node.gain.linearRampToValueAtTime(to, at + seconds);

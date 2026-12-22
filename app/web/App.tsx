@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import { count } from '../core/session';
 import { Deck } from './Deck';
 import { Header } from './Header';
+import { Safe } from './Safe';
 import { useStore, type View } from './store';
 import { Build } from './views/Build';
 import { Check } from './views/Check';
@@ -20,8 +21,8 @@ export function App() {
       {status === 'ready' ? (
         <>
           <Header />
-          <main><Content /></main>
-          <Deck />
+          <main><Safe key={view}><Content /></Safe></main>
+          <Safe><Deck /></Safe>
         </>
       ) : (
         <p style={{ padding: 40 }}>{status === 'loading' ? 'Musicky loads your library.' : 'Musicky cannot load the library. Look at the message, then reload the page.'}</p>

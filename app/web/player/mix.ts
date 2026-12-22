@@ -48,7 +48,7 @@ export function playClip(url: string, start: number, events: SoundEvents): Sound
     level.gain.linearRampToValueAtTime(0, begin + buffer.duration);
     gate.open();
     events.playing();
-  }, (error) => !stopped && events.failed(error));
+  }).catch((error) => !stopped && events.failed(error));
   return {
     time: () => (source ? start + Math.max(0, context.currentTime - begin - latency()) : null),
     stop() {
