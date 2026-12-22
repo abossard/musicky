@@ -18,7 +18,10 @@ const OPEN_KEY = 'musicky.deck.open';
 /** The bottom of each screen: it shows and plays one track. */
 export function Deck() {
   const track = useStore((s) => (s.current ? s.byId.get(s.current) : undefined));
+  const view = useStore((s) => s.view);
   useDeckKeys();
+  // Check has its own picture and its own sound.
+  if (view === 'check') return <Help />;
   return (
     <section className="deck" aria-label="Deck">
       {track ? <Loaded track={track} /> : <p className="dim">The deck is empty. Choose a track in a list, and it plays here.</p>}

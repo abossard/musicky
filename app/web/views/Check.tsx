@@ -1,5 +1,7 @@
-import { registerKeys } from '../Help';
+import { useEffect } from 'react';
 import { api } from '../api';
+import { registerKeys } from '../Help';
+import { player } from '../player';
 import { attempt, goTo as goToStep, useStore } from '../store';
 import { Accuracy } from './check/Accuracy';
 import { Question } from './check/Question';
@@ -15,14 +17,28 @@ registerKeys('check', [
   { keys: 'Y, N, S', text: 'Answer yes, no, or "I cannot tell"' },
   { keys: 'A, B', text: 'Answer with A or B' },
   { keys: 'Left, Right', text: 'Go to the question before or to the next question' },
-  { keys: '1, 2, 3, 4', text: 'Name the section after the answer no' },
+  { keys: '1, 2, 3, 4', text: 'Name the section after the answer no', sometimes: true },
+  { keys: 'Cmd Z', text: 'Go back to your last answer' },
 ]);
 
 /** One question at a time, and next to it the numbers that show how good the analysis is. */
 export function Check() {
   const open = useRound();
-  const { round, index, error, goTo, reload } = open;
+  const { round, index, error, goTo, goBack, reload } = open;
   useJobEnd(() => void reload());
+  // The deck is not on this screen, so nothing could stop its sound.
+  useEffect(() => player.stop(), []);
+  useEffect(() => {
+    // The undo of the session would change the set, and the person does not see it here.
+    const press = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z' || document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!event.shiftKey) goBack();
+    };
+    addEventListener('keydown', press, true);
+    return () => removeEventListener('keydown', press, true);
+  }, [goBack]);
 
   if (round === undefined || error) {
     return (

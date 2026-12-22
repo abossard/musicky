@@ -1,11 +1,15 @@
-.top h1.mark { flex: none; }
-.top-end { display: flex; align-items: center; gap: 4px 8px; margin-left: auto; }
-.top-end .segments { flex: none; }
-.top > button { flex: 0 1 auto; }
-.session-button { max-width: 340px; }
-.session-button > :not(.cut), .top .icon { flex: none; }
+.top-start, .top-end { display: flex; align-items: center; gap: 8px; }
+.top-start > * { flex: none; }
+.top-start .session-button { flex: 0 1 auto; max-width: 220px; }
+.top-end { justify-content: end; }
+.session-button > :not(.cut) { flex: none; }
 .session-button .cut { font-weight: 600; }
 button.danger { background: var(--bad); border-color: var(--bad); color: var(--on-ink); font-weight: 700; }
+
+/* A job runs: a line at the lower edge of the step Collect */
+.stage-work { position: absolute; inset: auto auto 0 0; height: 3px; background: currentColor; transition: width 0.5s linear; }
+.stage-work[data-open] { width: 30%; animation: stage-work 1.6s ease-in-out infinite alternate; }
+@keyframes stage-work { to { left: 70%; } }
 
 /* Panels of the header */
 .popover-part { border-top: 1px solid var(--line); padding-top: 12px; }
@@ -19,14 +23,6 @@ button.danger { background: var(--bad); border-color: var(--bad); color: var(--o
 .popover .list > li > button.line > small:last-child { grid-column: 1; }
 .snapshot { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: center; min-height: 60px; line-height: 1.25; }
 
-/* The sign of a running job */
-.job-sign { justify-content: flex-end; width: 260px; color: var(--dim); }
-.job-sign svg { flex: none; }
-.job-sign circle { fill: none; stroke: var(--line); stroke-width: 3; }
-.job-sign circle + circle { stroke: var(--ink); }
-.job-sign .turns { animation: turn 1.6s linear infinite; }
-@keyframes turn { to { transform: rotate(1turn); } }
-
 /* A snapshot against now */
 .compare { gap: 20px; }
 .compare-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
@@ -36,17 +32,15 @@ button.danger { background: var(--bad); border-color: var(--bad); color: var(--o
 .change { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 14px; align-items: center; padding: 8px 0; line-height: 1.25; }
 .change canvas { width: 110px; height: 30px; }
 
+@media (max-width: 1240px) and (min-width: 901px), (max-width: 600px) {
+  .top .mark { display: none; }
+}
 @media (max-width: 900px) {
-  .job-sign { width: 40px; padding: 6px; justify-content: center; }
-  .job-sign .cut { display: none; }
+  .top { min-height: 52px; grid-template-rows: 52px auto; }
 }
 @media (max-width: 600px) {
-  .top { gap: 6px; }
-  .top .mark { font-size: 26px; margin-right: 2px; }
+  .top { gap: 0 6px; }
+  .top-start, .top-end { gap: 6px; }
+  .top-start .session-button { flex: 1 1 0; max-width: none; justify-content: space-between; padding-inline: 12px; }
   .top .wide-only { display: none; }
-  .top > button { padding-inline: 10px; }
-  .top > .session-button { flex: 1 1 40px; justify-content: space-between; }
-  .top-end { gap: 2px; }
-  /* No space here. The step Collect shows that a job runs. */
-  .job-sign { display: none; }
 }

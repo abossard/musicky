@@ -32,7 +32,6 @@
 
 .tag-filter { display: flex; gap: 6px; padding-bottom: 4px; }
 .tag-filter button { flex: none; min-height: 34px; padding: 3px 12px; }
-.tag-filter [aria-pressed='true'] small { color: #4d483d; }
 
 .group-line { display: flex; gap: 4px; }
 .group-open { flex: 1; justify-content: space-between; background: var(--bg); }
@@ -42,14 +41,12 @@
 .sound-groups li { position: relative; display: grid; border-bottom: 1px solid var(--line); }
 .sound-group { justify-content: space-between; min-height: 38px; padding: 4px 8px; border: 0; border-radius: 0; background: none; font: 800 19px/1.1 var(--title); letter-spacing: 0.01em; }
 .sound-group small { flex: none; font: 400 15px/1 var(--body); }
-.sound-group[aria-pressed='true'] small { color: #4d483d; }
 .sound-group:hover:not([aria-pressed='true']) { background: var(--raised); }
 .sound-group:active:not(:disabled) { transform: none; }
 /* The tools take the place of the number, so nothing moves. */
 .group-tools { position: absolute; right: 0; top: 0; min-height: 38px; height: 38px; width: 38px; opacity: 0; }
 button.quiet.group-tools:hover { border-color: transparent; background: none; }
 .group-tools:active:not(:disabled) { transform: none; }
-.sound-group[aria-pressed='true'] ~ .group-tools { color: var(--on-ink); }
 .sound-groups li:is(:hover, :focus-within) .group-tools, .sound-group[aria-pressed='true'] ~ .group-tools, .group-tools:has(+ :popover-open) { opacity: 1; }
 .sound-groups li:is(:hover, :focus-within) .sound-group small, .sound-group[aria-pressed='true'] small, .sound-groups li:has(:popover-open) .sound-group small { visibility: hidden; }
 .sound-groups input.group-name { min-height: 38px; padding: 4px 7px; border-radius: 4px; font: 800 19px/1.1 var(--title); }

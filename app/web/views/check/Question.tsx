@@ -26,7 +26,6 @@ export function Question({ round, index, goTo, answer }: OpenRound & { round: No
   const sound = usePlaying();
   const [wanted, setWanted] = useState(0);
   const [clicks, setClicks] = useChoice('clicks', false);
-  const [follow, setFollow] = useChoice('follow', true);
   const [naming, setNaming] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const shownAt = useRef(0);
@@ -56,8 +55,8 @@ export function Question({ round, index, goTo, answer }: OpenRound & { round: No
     shownAt.current = performance.now();
     setNaming(false);
     heading.current?.focus({ preventScroll: true });
-    if (heard.current && follow) playAll();
-    heard.current = false;
+    // After the person played one question, the next one plays at once.
+    if (heard.current) playAll();
     const next = round.probes[index + 1];
     const load = setTimeout(() => {
       if (!next) return;
@@ -138,15 +137,9 @@ export function Question({ round, index, goTo, answer }: OpenRound & { round: No
             </button>
           );
         })}
-      </div>
-      <div className="row question-choices">
         <label className="check">
           <input type="checkbox" checked={clicks || isAboutGrid(probe)} disabled={isAboutGrid(probe)} onChange={(e) => setClicks(e.target.checked)} />
           Click on each beat
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} />
-          Play the next question at once
         </label>
       </div>
       {naming ? (

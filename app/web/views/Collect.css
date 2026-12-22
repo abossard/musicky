@@ -6,13 +6,11 @@
 
 .collect-first { display: grid; gap: 14px; align-content: center; justify-items: center; text-align: center; }
 .collect-first p { text-wrap: balance; }
-.collect-first h2 { font-size: 40px; }
 .collect-first .collect-job { width: min(640px, 100%); margin-top: 20px; padding: 0; border: 0; text-align: left; }
 
 .folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 6px; }
 .folders button { justify-content: space-between; min-height: 44px; }
 .folders button > span:last-child { color: var(--dim); }
-.folders button[aria-pressed='true'] > span:last-child { color: #4d483d; }
 
 .collect-side { container-type: inline-size; }
 .knows { margin: 0; grid-template-columns: minmax(0, 12.5em) minmax(50px, 1fr) 6em 92px; gap: 6px 14px; }
@@ -29,7 +27,7 @@
 .problem ul { padding: 8px 6px 14px 0; display: grid; gap: 18px; max-height: 420px; }
 .problem-song { display: grid; gap: 2px; }
 .problem-song .list { display: grid; }
-.problem-song .list button { min-height: 48px; font-size: 15px; white-space: normal; }
+.problem-song .list button { min-height: 48px; font-size: 14px; white-space: normal; }
 .problem-song .list small { text-align: right; }
 .problem-file { overflow-wrap: anywhere; }
 

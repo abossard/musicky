@@ -1,5 +1,5 @@
 .check kbd { color: var(--dim); }
-.check button.go kbd, .check button[aria-pressed='true'] kbd { background: none; border-color: #8f8878; color: #4d483d; }
+.check button.go kbd { background: none; border-color: #8f8878; color: #4d483d; }
 @media (hover: none) { .check kbd { display: none; } }
 
 .check-start { display: grid; gap: 14px; align-content: center; justify-items: center; text-align: center; }
@@ -9,13 +9,12 @@
 /* The question: everything fits on the screen, and the picture takes the space that is left. */
 .question {
   container-type: inline-size; display: grid; gap: 12px 26px; align-content: start;
-  grid-template: 'place place' auto 'ask ask' auto 'picture picture' minmax(150px, 330px) 'sound choices' auto 'answers answers' auto 'hint hint' auto / auto minmax(0, 1fr);
+  grid-template: 'place' auto 'ask' auto 'picture' minmax(150px, 520px) 'sound' auto 'answers' auto 'hint' auto / minmax(0, 1fr);
 }
 .question-place { grid-area: place; }
 .question-ask { grid-area: ask; }
 .excerpt { grid-area: picture; }
 .question-sound { grid-area: sound; }
-.question-choices { grid-area: choices; }
 .question-answers { grid-area: answers; }
 .question-hint { grid-area: hint; }
 
@@ -26,9 +25,7 @@
 .question-steps li[data-done='true'] { background: var(--dim); }
 .question-steps li[data-now='true'] { background: var(--ink); box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--ink); }
 .question-ask { display: grid; gap: 4px; }
-.question-ask h2 { font-size: 36px; }
 .question-ask h2:focus-visible { outline: none; }
-.question-ask small { font-size: 16px; }
 
 .excerpt { position: relative; height: 100%; }
 .excerpt canvas { width: 100%; height: 100%; }
@@ -43,15 +40,15 @@
 .excerpt-chosen span { top: 4px; bottom: auto; }
 .excerpt-playhead { position: absolute; inset: 28px 0 0; border-left: 2px solid var(--ink); }
 
-.question-choices { gap: 0 22px; }
+.question-sound .check { margin-left: 14px; }
 .question-play { min-width: 122px; }
 .question-answers { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
-.question-answers button { min-height: 60px; font-size: 19px; font-weight: 600; gap: 12px; }
+.question-answers button { min-height: 60px; font-weight: 600; gap: 12px; }
 .question-answers.names button { padding-inline: 8px; }
 @container (max-width: 760px) { .names kbd { display: none; } }
 .question-answers button i { flex: none; width: 14px; height: 14px; border-radius: 3px; }
 .question-hint { height: 30px; display: flex; align-items: center; }
-.question-hint button { min-height: 30px; padding: 0 8px; margin-left: -8px; color: var(--ink); font-size: 14px; }
+.question-hint button { min-height: 0; padding: 0 8px; margin-left: -8px; color: var(--ink); font-size: 14px; }
 
 .round-end { display: grid; gap: 30px; align-content: start; }
 .round-steps { display: grid; gap: 24px; border-top: 1px solid var(--line); padding-top: 24px; }
@@ -82,14 +79,13 @@
   .view.two.check { height: 100%; align-content: start; }
   .question {
     gap: 10px;
-    grid-template: 'place' auto 'ask' auto 'picture' 172px 'sound' auto 'answers' auto 'hint' auto 'choices' auto / minmax(0, 1fr);
+    grid-template: 'place' auto 'ask' auto 'picture' 200px 'sound' auto 'answers' auto 'hint' auto / minmax(0, 1fr);
   }
-  .question-ask h2 { font-size: 30px; }
 }
 @media (max-width: 500px) {
   .check kbd, .question-steps { display: none; }
   .question-place { justify-content: space-between; }
-  .question-answers button { min-height: 54px; font-size: 17px; padding-inline: 4px; white-space: normal; line-height: 1.15; }
+  .question-answers button { min-height: 54px; padding-inline: 4px; white-space: normal; line-height: 1.15; }
   .question-answers.names { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .question-answers.names button { min-height: 44px; }
 }

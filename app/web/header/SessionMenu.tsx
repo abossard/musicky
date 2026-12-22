@@ -10,16 +10,14 @@ const ICON = { size: 18, stroke: 1.75 };
 
 export function SessionMenu() {
   const name = useStore((s) => s.session.name);
-  const tracks = useStore((s) => s.session.state.set.length);
   return (
     <Popover
       label="Session"
       className="session-button"
-      aria-label={`Session ${name}, ${count(tracks, 'track')}`}
+      aria-label={`Session ${name}`}
       trigger={
         <>
           <strong className="cut">{name}</strong>
-          <span className="dim wide-only">{count(tracks, 'track')}</span>
           <IconChevronDown {...ICON} />
         </>
       }

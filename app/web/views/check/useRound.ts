@@ -11,6 +11,8 @@ const STAY_BAR = 900;
 /** The last known round and place. They show at once when the person comes back to this step. */
 let known: Round | null | undefined;
 let place = 0;
+/** The questions that got an answer, the newest last. */
+let answered: number[] = [];
 /** Answers go to the server one after the other, so the newest answer always wins. */
 let saving: Promise<unknown> = Promise.resolve();
 
@@ -21,6 +23,8 @@ export interface OpenRound {
   index: number;
   error: string | null;
   goTo(index: number): void;
+  /** Show the question with the newest answer, so the person can change it. */
+  goBack(): void;
   answer(value: string): void;
   reload(): Promise<void>;
 }
@@ -42,6 +46,11 @@ export function useRound(): OpenRound {
     setIndex(next);
   }, []);
 
+  const goBack = useCallback(() => {
+    const last = answered.pop();
+    if (last !== undefined) goTo(last);
+  }, [goTo]);
+
   const reload = useCallback(async () => {
     setError(null);
     try {
@@ -53,7 +62,10 @@ export function useRound(): OpenRound {
         await saved;
         next = await api.round();
       } while (saved !== saving);
-      if (next && next.number !== known?.number) goTo(nextOpen(next, -1));
+      if (next && next.number !== known?.number) {
+        answered = [];
+        goTo(nextOpen(next, -1));
+      }
       show(next);
     } catch (failure) {
       setError((failure as Error).message);
@@ -68,15 +80,16 @@ export function useRound(): OpenRound {
   const answer = (value: string) => {
     if (!round) return;
     const { id, title, answer: before } = round.probes[index];
-    const answered = withAnswer(round, id, value);
-    show(answered);
+    const next = withAnswer(round, id, value);
+    answered.push(index);
+    show(next);
     saving = saving.then(() => api.answer(id, value)).catch((failure: Error) => {
       if (known) show(withAnswer(known, id, before));
       notify(`Your answer for "${title}" is not saved. ${failure.message}`, true);
     });
     clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => goTo(nextOpen(answered, index)), value.startsWith('bar:') ? STAY_BAR : STAY);
+    timer.current = window.setTimeout(() => goTo(nextOpen(next, index)), value.startsWith('bar:') ? STAY_BAR : STAY);
   };
 
-  return { round, index, error, goTo, answer, reload };
+  return { round, index, error, goTo, goBack, answer, reload };
 }

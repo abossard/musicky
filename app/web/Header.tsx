@@ -1,7 +1,6 @@
 import { IconArrowBackUp, IconArrowForwardUp, IconHelp } from '@tabler/icons-react';
 import { useEffect } from 'react';
 import './Header.css';
-import { JobSign } from './header/JobSign';
 import { SessionMenu } from './header/SessionMenu';
 import { SnapshotMenu } from './header/SnapshotMenu';
 import { openHelp } from './Help';
@@ -13,12 +12,13 @@ const ICON = { size: 18, stroke: 1.75 };
 export function Header() {
   return (
     <header className="top">
-      <h1 className="mark">Musicky</h1>
-      <SessionMenu />
-      <SnapshotMenu />
+      <div className="top-start">
+        <h1 className="mark">Musicky</h1>
+        <SessionMenu />
+        <SnapshotMenu />
+      </div>
       <Stages />
       <div className="top-end">
-        <JobSign />
         <History />
         <button className="quiet icon" aria-label="Help and keys" title="Help and keys" onClick={openHelp}>
           <IconHelp {...ICON} />

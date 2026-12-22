@@ -6,6 +6,6 @@
 .job-bar i { display: block; height: 100%; border-radius: 4px; background: var(--ink); }
 .job-bar i[data-open='true'] { animation: job-open 1.6s ease-in-out infinite alternate; }
 @keyframes job-open { to { transform: translateX(233%); } }
-.job summary { cursor: pointer; color: var(--dim); font-size: 15px; width: fit-content; min-height: 28px; }
+.job summary { cursor: pointer; color: var(--dim); font-size: 14px; width: fit-content; min-height: 28px; }
 .job summary:hover { color: var(--ink); }
 .job pre { margin: 6px 0 0; padding: 10px 14px; max-height: 220px; border-radius: 8px; background: var(--bg); font: 14px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
