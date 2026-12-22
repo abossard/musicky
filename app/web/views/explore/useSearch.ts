@@ -46,7 +46,7 @@ const ALL = { text: '', tags: [], group: null, unplaced: false };
 const START: Search = { ...ALL, sort: 'name', after: null, measure: 'energy', filterOpen: false };
 const KEY = 'musicky.explore';
 
-/** The search stays the same after a different step and after a restart. Filters for things that are gone have no effect. `clearFilters` keeps the text when it finds something. */
+/** The search stays the same after a different step and after a restart. Filters for things that are gone have no effect. `showAll` keeps the text when it finds something. */
 export function useSearch() {
   const tracks = useStore((s) => s.tracks);
   const byId = useStore((s) => s.byId);
@@ -87,9 +87,9 @@ export function useSearch() {
 
   const search: Search = { ...wanted, group, unplaced, tags };
   const result: Result = { inFolders, folders: scope, hidden, tags: allTags, genres, unplaced: unplacedCount, found, shown, fits: sorted.fits, after };
-  const clearFilters = () => {
+  const showAll = () => {
     change({ ...ALL, text: hidden ? wanted.text : '' });
     if (scope.length) act({ type: 'scope', folders: [] });
   };
-  return { search, result, change, clearFilters };
+  return { search, result, change, showAll };
 }

@@ -1,11 +1,12 @@
 import { IconArrowsShuffle, IconChevronDown, IconPlayerPlayFilled, IconPlayerSkipForwardFilled, IconPlayerStopFilled, IconSearch } from '@tabler/icons-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as KeyPress } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as KeyPress } from 'react';
 import { count } from '../../core/session';
-import type { GroupId, Track, TrackId } from '../../core/types';
+import type { GroupId, TrackId } from '../../core/types';
 import { registerKeys } from '../Help';
 import { player, usePlaying } from '../player';
-import { addToSet, getState, goTo, load, notify, useStore } from '../store';
+import { goTo, useStore } from '../store';
 import './Explore.css';
+import { addTracks, play, playDrops, press } from './explore/actions';
 import { Filters } from './explore/Filters';
 import { SORTS, type Sort } from './explore/find';
 import { MapNotice } from './explore/MapNotice';
@@ -13,6 +14,7 @@ import { Results } from './explore/Results';
 import { SelectionBar } from './explore/SelectionBar';
 import { SoundMap } from './explore/SoundMap';
 import { mixedOrder } from './explore/tour';
+import { useListScroll } from './explore/useListScroll';
 import { useSearch } from './explore/useSearch';
 
 registerKeys('explore', [
@@ -26,44 +28,15 @@ registerKeys('explore', [
 
 const NOTHING: ReadonlySet<TrackId> = new Set();
 
-const dropsPlay = () => player.state().playing && player.state().mode === 'drops';
-const startDrops = (tracks: Track[]) => player.playDrops(tracks, (track) => load(track.id));
-
-function play(track: Track) {
-  load(track.id);
-  player.play(track);
-}
-
-/** A press on a track: play it, or stop it when it plays. While the drops play, they go on from this track. */
-function press(track: Track) {
-  const { playing, id } = player.state();
-  if (playing && id === track.id) player.stop();
-  else if (dropsPlay()) player.skipTo(track);
-  else play(track);
-}
-
-function addTracks(tracks: Track[]) {
-  const inSet = new Set(getState().session.state.set.map((item) => item.id));
-  const fresh = tracks.filter((track) => !inSet.has(track.id));
-  addToSet(fresh.map((track) => track.id));
-  if (!fresh.length) notify(tracks.length === 1 ? `${tracks[0].title} is in the set already.` : 'All these tracks are in the set already.');
-  else notify(fresh.length === 1 ? `Added: ${fresh[0].title}` : `${count(fresh.length, 'track')} added to the set.`);
-}
-
-/** Where the lists were when the person went to a different step. */
-let lastScroll = [0, 0];
-
 export function Explore() {
   const tracks = useStore((s) => s.tracks);
   const groups = useStore((s) => s.groups);
   const current = useStore((s) => s.current);
   const playing = usePlaying();
-  const { search, result, change, clearFilters } = useSearch();
+  const { search, result, change, showAll } = useSearch();
   const [selected, setSelected] = useState(NOTHING);
   const [onlyChosen, setOnlyChosen] = useState(false);
   const [pointed, setPointed] = useState<TrackId | null>(null);
-  const view = useRef<HTMLDivElement>(null);
-  const panel = useRef<HTMLElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const { found, inFolders, after } = result;
   const { group, sort } = search;
@@ -73,11 +46,15 @@ export function Explore() {
     const inList = found.filter((t) => selected.has(t.id));
     return inList.length === selected.size ? inList : tracks.filter((t) => selected.has(t.id));
   }, [found, tracks, selected]);
-  const listed = onlyChosen && chosen.length ? chosen : found;
+  const listed = onlyChosen && chosen.length ? found.filter((t) => selected.has(t.id)) : found;
 
   const choose = (ids: Iterable<TrackId>) => setSelected(new Set(ids));
   const clearChoice = () => {
     choose([]);
+    setOnlyChosen(false);
+  };
+  const clearFilters = () => {
+    showAll();
     setOnlyChosen(false);
   };
   const toggleChoice = (id: TrackId) => choose(selected.has(id) ? [...selected].filter((other) => other !== id) : [...selected, id]);
@@ -95,7 +72,6 @@ export function Explore() {
   const goToFirst = (event: KeyPress) => {
     if (!listed.length || (event.key !== 'ArrowDown' && event.key !== 'Enter')) return;
     event.preventDefault();
-    event.stopPropagation();
     play(listed[0]);
     document.querySelector<HTMLElement>('.results')?.focus({ preventScroll: true });
   };
@@ -114,22 +90,7 @@ export function Explore() {
     return () => removeEventListener('keydown', onKey);
   }, []);
 
-  useLayoutEffect(() => {
-    // On a small screen the full view scrolls, else only the panel.
-    const areas = [view.current, panel.current];
-    areas.forEach((area, i) => area?.scrollTo({ top: lastScroll[i] }));
-    return () => void (lastScroll = areas.map((area) => area?.scrollTop ?? 0));
-  }, []);
-
-  // A new list starts at its first track.
-  const listKey = JSON.stringify([search.text, search.tags, group, sort, result.folders, onlyChosen]);
-  const lastKey = useRef(listKey);
-  useLayoutEffect(() => {
-    if (lastKey.current === listKey) return;
-    lastKey.current = listKey;
-    panel.current!.scrollTop = 0;
-    view.current!.scrollTop = Math.min(view.current!.scrollTop, panel.current!.offsetTop);
-  }, [listKey]);
+  const { view, panel } = useListScroll(JSON.stringify([search.text, search.tags, group, sort, result.folders, onlyChosen]));
 
   if (!tracks.length)
     return (
@@ -183,7 +144,7 @@ export function Explore() {
             className={chosen.length ? 'drops' : 'go drops'}
             disabled={!drops && !toPlay.length}
             onPointerEnter={() => !drops && !isTour && toPlay.length && player.prepare(toPlay[0])}
-            onClick={() => (drops ? player.stop() : startDrops(isTour ? mixedOrder(toPlay) : toPlay))}
+            onClick={() => (drops ? player.stop() : playDrops(isTour ? mixedOrder(toPlay) : toPlay))}
           >
             {drops ? <IconPlayerStopFilled size={18} /> : <IconPlayerPlayFilled size={18} />}
             <span className="word">{drops ? 'Stop the drops' : 'Play the drops'}</span>
