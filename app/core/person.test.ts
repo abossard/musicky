@@ -15,6 +15,7 @@ const after = (...actions: Action[]) => actions.reduce(applyToPerson, start.redu
 test.each<[string, Action[], Partial<Person>]>([
   ['a tag starts from the tags of the library', [], { tags: { a: ['old', 'vocal'] } }],
   ['a tag goes away', [{ type: 'tag', ids: ['a', 'b'], tag: 'old', on: false, before: {} }], { tags: { a: ['vocal'] } }],
+  ['the picture of the file', [{ type: 'cover', ids: ['a', 'b'], from: 'file' }, { type: 'cover', ids: ['b'], from: 'artwork' }], { covers: { a: 'file' } }],
   ['the tags of the library come back', [{ type: 'resetTags', ids: ['a', 'b'] }], { tags: {} }],
   ['an edit of many tracks', [{ type: 'edit', edits: { b: grid, c: grid } }], { edits: { a: sections, b: grid, c: grid } }],
   ['an edit replaces the edit before', [{ type: 'edit', edits: { a: { ...grid, ...sections } } }], { edits: { a: { ...grid, ...sections } } }],
@@ -94,6 +95,14 @@ suite('the tracks that the person sees', () => {
     expect(shownTrack(a, second)).toBe(shownTrack(a, first));
     expect(changedParts(a, second)).toBe(changedParts(a, first));
     expect(shownTrack(a, applyToPerson(second, on('vocal', 'a')))).not.toBe(shownTrack(a, second));
+  });
+
+  test('the picture of the file replaces the artwork, and says that it is changed', () => {
+    const source: Track = { ...a, cover: 'art', artwork: { version: 'art', file: 'logo', source: 'Deezer', link: '', same: 'song' } };
+    const person = applyToPerson(EMPTY_PERSON, { type: 'cover', ids: [a.id], from: 'file' });
+    expect(shownTrack(source, person)).toMatchObject({ cover: 'logo', artwork: source.artwork });
+    expect(changedParts(source, person)).toEqual(['cover']);
+    expect(shownTrack(a, person)).toBe(a);
   });
 
   test('the voice moves with the beat grid', () => {

@@ -20,7 +20,7 @@ test('the space around a dot is the distance to the nearest one', () => {
 });
 
 test.each([1, 4, 12])('at zoom %i, no cover is on a different one, and all are in view', (zoom) => {
-  const dots = points(300);
+  const dots = points(700);
   const covers = placeCovers(dots, spaceAround(dots, MAP), zoom, { origin: { x: 0, y: 0 }, scale: { x: MAP.width * zoom, y: MAP.height * zoom } }, MAP);
   if (zoom === 1) return expect(covers).toEqual([]);
   expect(covers.length).toBeGreaterThan(zoom === 4 ? 15 : 3);

@@ -49,6 +49,13 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 - It holds the beat grid, the sections, the levels, the phase, the sound group and the tags. `from` says who decided the beat grid and the sections. `links` holds the songs that this one goes well into.
 - A new library reads the edits and the links out of the tags. So the work of the person travels with the files to a different computer. What the person has in the database always wins, and Musicky takes each tag only one time.
 
+## Pictures and texts from the internet
+
+- Musicky asks Deezer and Wikipedia only after the person says yes one time, and there is a switch to turn it off. Only `app/server/online.ts` sends requests to other computers. They hold names of artists and songs and the number of a recording, and nothing about the person.
+- Each answer stays in the database, and each picture in the home folder of Musicky. Without network, or when a service does not answer, the screen shows what the library knows, without an error.
+- `app/core/names.ts` has all rules for the names of artists. `app/core/artists.ts` collects all tracks of an artist, also as a guest or a remixer.
+- `app/core/logos.ts` finds pictures that are on songs of many different artists: the logo of a shop. Such a file shows the real artwork when Deezer has the same recording or the same song. The file does not change, and the person can show its picture again.
+
 ## Routes
 
 | Route | Result |
@@ -58,7 +65,9 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 | `GET /api/tracks/:id/audio` | MP3, with ranges |
 | `GET /api/tracks/:id/wave?v` | the curves of the five stems, 150 values for each second. `analysis/src/edm_analysis/waves.py` describes the bytes. With `v`, the version of the library, the browser keeps them. 404 when there are none yet: then Musicky makes them now, and the event `wave` says when they are ready |
 | `GET /api/tracks/:id/clip?from&to&clicks&shift` | exact excerpt as WAV. `clicks=1` adds a click on each beat, `shift` moves the strong click by this number of beats |
-| `GET /api/tracks/:id/cover?size&v` | picture, or an empty answer (204) when there is none. `size` is 96, 192 or 384 pixels, without it the picture has its full size. With `v`, which is `Track.cover`, the browser keeps it |
+| `GET /api/tracks/:id/cover?size&v` | picture, or an empty answer (204) when there is none. `size` is 96, 192 or 384 pixels, without it the picture has its full size. With `v`, which is `Track.cover` or the picture in the file, the browser keeps it |
+| `GET /api/artists/:name`, `GET /api/artists/:name/picture?size&v` | `ArtistInfo`: what Deezer and Wikipedia say, and the picture |
+| `POST /api/online` `{allowed}` | `OnlineState`: may Musicky ask other computers |
 | `GET, POST /api/sessions`, `GET, PATCH, DELETE /api/sessions/:id` | `SessionInfo[]`, `Session` |
 | `POST /api/sessions/:id/actions` `{action, step}`, `/undo` `{step}`, `/redo` `{step}` | `Changed`: the session, the news of the person layer, and what undo left as it is. 409 when `step` is old |
 | `GET /api/person` | `PersonLayer`: edits, links, tags and sound groups for all sessions, with a version |

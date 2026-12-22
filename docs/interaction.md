@@ -14,6 +14,8 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 | Tap or click | load the track and play its drop | the same |
 | Double tap or double click | zoom in on this place | nothing |
 | Long press on a screen | choose this track | choose this row |
+| Click on the name of an artist | in the card beside a dot: open the page of the artist | the same |
+| Click on the picture in the deck | show it large, with the album, the label and the year | nothing |
 
 - "Waveform" means the large waveform in the open deck and the picture in Check. A tap plays from this place. In Check, a tap answers with this bar.
 - The large waveform follows the sound. After the person moves it, it stays, until the playhead jumps or leaves it.

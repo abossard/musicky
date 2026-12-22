@@ -109,9 +109,9 @@ function loudness(sound: Int16Array, from: number, seconds: number): number {
 }
 
 function encode({ tag, bpm, cover }: Song, sound: Int16Array, path: string): Promise<void> {
-  const { artist, title, genre, key, energy, hashtags } = tag;
+  const { artist, title, genre, key, energy, hashtags, album, label, year, remixer, isrc } = tag;
   const comment = [energy && key && `${key} - ${energy}`, hashtags].filter(Boolean).join(' ');
-  const tags = { artist, title, genre, TKEY: key, TBPM: Math.round(bpm), EnergyLevel: energy, comment };
+  const tags = { artist, title, genre, TKEY: key, TBPM: Math.round(bpm), EnergyLevel: energy, comment, album, publisher: label, date: year, TPE4: remixer, TSRC: isrc };
   const drawing = `color=c=${cover}:s=300x300:r=1:d=1,drawbox=x=60:y=60:w=180:h=180:c=white@0.25:t=12`;
   const picture = cover ? ['-f', 'lavfi', '-i', drawing, '-map', '0:a', '-map', '1:v', '-c:v', 'mjpeg', '-disposition:v', 'attached_pic', '-metadata:s:v', 'comment=Cover (front)'] : [];
   const metadata = Object.entries(tags).flatMap(([name, value]) => (value ? ['-metadata', `${name}=${value}`] : []));
