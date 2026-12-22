@@ -1,13 +1,12 @@
 import { useEffect } from 'react';
 import { barAt, barLength, barTime, sectionAt } from '../../core/bars';
-import { changeGrid, type GridChange } from '../../core/edits';
 import { inScope } from '../../core/session';
 import { LABELS, type Track } from '../../core/types';
 import { hasKeyFocus, isWriting } from '../focus';
 import { openHelp, viewOwns } from '../Help';
 import { player } from '../player';
 import { getState, goTo, load, VIEWS, type State } from '../store';
-import { bringBack, bringSectionBack, changeSection, setGrid } from './edit';
+import { bringBack, bringSectionBack, changeSection, drop, setGrid } from './edit';
 import { editing, openOf, type Clicks } from './editing';
 import { barStartsAt, fromVirtualDj } from './grids';
 import { positionOf } from './position';
@@ -91,6 +90,27 @@ const sectionKeys = (track: Track, section: number): Record<string, () => void> 
   ESCAPE: editing.close,
 });
 
+/** The person moves the beats with keys. After this rest, the way is one step with undo. In milliseconds. */
+const NUDGE_REST = 500;
+let nudged: { track: Track; rest: number } | null = null;
+
+/** A key moves all beats as a drag does: the picture and the clicks follow at once. */
+function nudge(track: Track, seconds: number) {
+  const held = editing.now();
+  editing.send({ type: 'hold', what: { is: 'beats', seconds: (nudged && held.is === 'beats' ? held.seconds : 0) + seconds } });
+  clearTimeout(nudged?.rest);
+  nudged = { track, rest: window.setTimeout(endNudge, NUDGE_REST) };
+}
+
+function endNudge() {
+  if (!nudged) return;
+  const [held, { track, rest }] = [editing.now(), nudged];
+  clearTimeout(rest);
+  nudged = null;
+  if (held.is === 'beats') drop(track, held);
+  editing.send({ type: 'drop' });
+}
+
 /** The next grid that clicks. A track without a grid in VirtualDJ has only its own. */
 export function nextClicks(track: Track, clicks: Clicks): Clicks {
   if (clicks === 'shown') return track.virtualDjGrid ? 'virtualdj' : 'off';
@@ -99,12 +119,12 @@ export function nextClicks(track: Track, clicks: Clicks): Clicks {
 
 /** The keys while the beat grid is open. */
 function gridKeys(track: Track, clicks: Clicks): Record<string, () => void> {
-  const move = (change: GridChange) => () => void setGrid(track, changeGrid(track.grid, change));
+  const move = (seconds: number) => () => nudge(track, seconds);
   return {
-    LEFT: move({ seconds: -0.001 }),
-    RIGHT: move({ seconds: 0.001 }),
-    'SHIFT LEFT': move({ seconds: -0.01 }),
-    'SHIFT RIGHT': move({ seconds: 0.01 }),
+    LEFT: move(-0.001),
+    RIGHT: move(0.001),
+    'SHIFT LEFT': move(-0.01),
+    'SHIFT RIGHT': move(0.01),
     B: () => setGrid(track, barStartsAt(track.grid, positionOf(track))),
     V: () => track.virtualDjGrid && setGrid(track, fromVirtualDj(track.virtualDjGrid)),
     C: () => editing.open({ is: 'grid', clicks: nextClicks(track, clicks) }),
@@ -131,7 +151,6 @@ const ACTIONS: Record<string, () => void> = {
   ...Object.fromEntries(VIEWS.map((view, i) => [String(i + 1), () => goTo(view)])),
 };
 
-const LISTS = '.list, table, [role="listbox"], [role="grid"], [role="radiogroup"]';
 /** The deck, and what belongs to it on the screen. A press outside of it closes what is open in the deck, so an open part never takes a key from a view. */
 const WITH_DECK = '.deck, .with-deck';
 const REPEATS = /LEFT|RIGHT/;
@@ -141,8 +160,7 @@ function belongsToFocus(key: string, focus: Element | null): boolean {
   if (document.querySelector('dialog[open]')) return true;
   if (!focus) return false;
   if (isWriting(focus)) return true;
-  if (key === 'SPACE' || key === 'ENTER') return hasKeyFocus(focus);
-  return (key === 'LEFT' || key === 'RIGHT') && !!focus.closest(LISTS) && !focus.closest(WITH_DECK);
+  return (key === 'SPACE' || key === 'ENTER') && hasKeyFocus(focus);
 }
 
 /** The keys that work in all steps. While a part of the deck is open, its keys go first. */
@@ -157,13 +175,20 @@ export function useDeckKeys() {
       if (!event.repeat || REPEATS.test(key)) run();
       return true;
     };
+    // Each other key and each press is for the beats where they are now.
+    const settle = (event: KeyboardEvent) => REPEATS.test(nameOf(event)) || event.key === 'Shift' || endNudge();
     const first = (event: KeyboardEvent) => press(event, (key) => openKeys()[key]) && event.stopImmediatePropagation();
     const usual = (event: KeyboardEvent) => press(event, (key) => (viewOwns(getState().view, key) ? undefined : ACTIONS[key]));
-    const pressOutside = (event: PointerEvent) => !(event.target as Element).closest(WITH_DECK) && editing.close();
+    const pressOutside = (event: PointerEvent) => {
+      endNudge();
+      if (!(event.target as Element).closest(WITH_DECK)) editing.close();
+    };
+    addEventListener('keydown', settle, true);
     addEventListener('keydown', first, true);
     addEventListener('keydown', usual);
     addEventListener('pointerdown', pressOutside, true);
     return () => {
+      removeEventListener('keydown', settle, true);
       removeEventListener('keydown', first, true);
       removeEventListener('keydown', usual);
       removeEventListener('pointerdown', pressOutside, true);

@@ -33,7 +33,7 @@ async function startOfDrop(page: Page) {
   throw new Error('There is no start of a section to the right of the playhead.');
 }
 
-test('drag the start of a section, name it with a key, and bring the original back', async ({ page, request, isMobile }) => {
+test('drag the start of a section, name it with a key, move the beats with keys, and bring the original back', async ({ page, request, isMobile }) => {
   test.skip(isMobile, 'A mouse and keys.');
   test.slow();
   const { id } = await newSession(request, `Sections ${Date.now()}`);
@@ -71,6 +71,15 @@ test('drag the start of a section, name it with a key, and bring the original ba
   await page.keyboard.press('ControlOrMeta+z');
   await expect(changed(page)).toBeVisible();
   await changed(page).click();
+
+  // Many presses of one key move the beats, also when the list has the focus. They are one step with undo.
+  await page.getByRole('listbox', { name: 'Tracks' }).focus();
+  await page.keyboard.press('g');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await editsOf(page))[track.id]?.grid?.firstDownbeat).toBeCloseTo(track.grid.firstDownbeat + 0.005, 4);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => (await editsOf(page))[track.id]).toBeUndefined();
+  await page.keyboard.press('Escape');
   // Without an open part of the deck, a number goes to a step again.
   await page.keyboard.press('4');
   await expect(page).toHaveURL(/#build/);

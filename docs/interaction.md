@@ -42,7 +42,7 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 |---|---|
 | Move the start of a section | Drag it. It snaps to the bars, and the original stays in the picture. On a screen, hold it first. After the drop, the sound starts one bar before the new place |
 | Name a section, split it, join it | Click its name, or press E for the section at the playhead. It gets a frame and a row with buttons |
-| Correct the beat grid | Press G or the button with the dots. Clicks on the beats tell the ear if the grid is correct. A drag in the detail moves all beats |
+| Correct the beat grid | Press G or the button with the dots. Clicks on the beats tell the ear if the grid is correct. A drag in the detail moves all beats, and so do the keys Left and Right. Many presses are one step with undo |
 | Take the beat grid of VirtualDJ | The same row says how the two grids are different. Collect has a list of all tracks with a difference |
 
 - What has a frame or an open row takes the keys first. A press outside the deck or the key Escape ends it. So 1 to 5 name a section only while a section has a frame, and at all other moments they go to a step.
