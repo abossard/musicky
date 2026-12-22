@@ -8,7 +8,7 @@ import './Deck.css';
 import { bringBack } from './deck/edit';
 import { editing, openOf, useOpen } from './deck/editing';
 import { GridPanel } from './deck/GridPanel';
-import { openGrid, useDeckKeys } from './deck/keys';
+import { openGrid, showsTrack, useDeckKeys } from './deck/keys';
 import { usePosition } from './deck/position';
 import { SectionMenu } from './deck/SectionMenu';
 import { Tags } from './deck/Tags';
@@ -28,15 +28,14 @@ export function Deck() {
   const from = useStore((s) => s.byId.get(s.change?.from ?? ''));
   const into = useStore((s) => s.byId.get(s.change?.to ?? ''));
   useDeckKeys();
-  // Check has its own picture and its own sound.
-  const isHidden = view === 'check';
+  const isHere = useStore(showsTrack);
   useEffect(() => {
-    if (isHidden) editing.close();
-  }, [isHidden]);
-  if (isHidden) return <Help />;
+    if (!isHere) editing.close();
+  }, [isHere]);
+  if (view === 'check') return <Help />;
   return (
     <section className="deck" aria-label="Deck">
-      {view === 'build' && from && into ? <Change from={from} to={into} /> : track ? <Loaded track={track} /> : <p className="dim">The deck is empty. Choose a track in a list, and it plays here.</p>}
+      {!isHere && from && into ? <Change from={from} to={into} /> : track ? <Loaded track={track} /> : <p className="dim">The deck is empty. Choose a track in a list, and it plays here.</p>}
       <Help />
     </section>
   );

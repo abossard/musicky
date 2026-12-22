@@ -6,7 +6,7 @@ import { LABELS, type Track } from '../../core/types';
 import { hasKeyFocus } from '../focus';
 import { openHelp, viewOwns } from '../Help';
 import { player } from '../player';
-import { getState, goTo, load, VIEWS } from '../store';
+import { getState, goTo, load, VIEWS, type State } from '../store';
 import { bringBack, bringSectionBack, changeSection, setGrid } from './edit';
 import { editing, openOf, type Clicks } from './editing';
 import { barStartsAt, fromVirtualDj } from './grids';
@@ -48,11 +48,14 @@ function playRandom() {
 
 /* What is open in the deck */
 
+/** Check has its own picture, and two songs in focus in Build have the place of the deck. Then there is no track to change. */
+export const showsTrack = ({ view, change }: Pick<State, 'view' | 'change'>) => view !== 'check' && !(view === 'build' && change);
+
 export function openSection() {
   const track = current();
-  if (track) editing.open({ is: 'section', section: sectionUnder(track) });
+  if (track && showsTrack(getState())) editing.open({ is: 'section', section: sectionUnder(track) });
 }
-export const openGrid = () => editing.open({ is: 'grid', clicks: 'shown' });
+export const openGrid = () => void (current() && showsTrack(getState()) && editing.open({ is: 'grid', clicks: 'shown' }));
 
 const sectionUnder = (track: Track) => track.sections.indexOf(sectionAt(track.sections, barAt(track.grid, positionOf(track)) + 1e-6)!);
 
