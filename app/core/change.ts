@@ -1,4 +1,4 @@
-import { barAt, barLength } from './bars';
+import { barAt, barLength, SINGS } from './bars';
 import type { Link } from './graph';
 import type { Track } from './types';
 
@@ -80,7 +80,6 @@ function meanOf(lane: string, from: number, to: number): number {
   return sum / Math.max(1, to - from);
 }
 
-const SINGS = 5;
 const KICKS = 5;
 
 /** The bars of a change in which both voices sing. Null when the stems of a song are not measured. */
