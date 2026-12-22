@@ -46,7 +46,7 @@ describe('transition', () => {
     ['mixes into the outro', track({ sections: outroAt(80) }), track({ bpm: 126 }), { mix: 80, overlap: 16, fold: 1, rate: 120 / 126 }],
     ['mixes at the end without an outro', track(), track({ bpm: 118 }), { mix: 84, overlap: 16, fold: 1, rate: 120 / 118 }],
     ['starts before an outro that is too short', track({ sections: outroAt(92) }), track(), { mix: 84, overlap: 16, fold: 1, rate: 1 }],
-    ['goes to double time', track({ bpm: 87 }), track({ bpm: 174 }), { mix: 84, overlap: 16, fold: 2, rate: 1 }],
+    ['goes to double time', track({ bpm: 98 }), track({ bpm: 196 }), { mix: 84, overlap: 16, fold: 2, rate: 1 }],
     ['goes to half time', track({ bpm: 140 }), track({ bpm: 72 }), { mix: 84, overlap: 16, fold: 0.5, rate: 70 / 72 }],
     ['has a slow track', track({ bpm: 88 }), track({ bpm: 90 }), { mix: 92, overlap: 8, fold: 1, rate: 88 / 90 }],
     ['has a short first track', track({ bars: 18, sections: [['drop', 0]] }), track(), { mix: 10, overlap: 8, fold: 1, rate: 1 }],
