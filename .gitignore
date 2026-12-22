@@ -148,3 +148,10 @@ sqlite*.db
 test-results/*
 src/Musicky.Tests/bin/
 *.vdjstems
+
+# Local work and test output
+.work/
+playwright-report/
+test-results/
+*.sqlite
+*.db
