@@ -1,8 +1,15 @@
+import { createHash } from 'node:crypto';
+import { promisify } from 'node:util';
+import { gunzipSync, gzip } from 'node:zlib';
 import type { FastifyInstance } from 'fastify';
 import type { Library, TrackDetail, TrackId } from '../core/types';
+import { composeLibrary, type Surroundings } from './composeLibrary';
 import type { Config } from './config';
 import type { Database } from './database';
 import type { Events } from './events';
+import { createLibrarySources, type TrackFile } from './librarySources';
+import { UserError } from './server';
+import type { StoredDetail, TrackRow } from './trackImport';
 
 /** All that Musicky knows about the tracks. The database is a copy: the analysis files, the MP3 tags and VirtualDJ are the sources. */
 export interface LibraryStore {
@@ -13,8 +20,112 @@ export interface LibraryStore {
   refresh(): Promise<void>;
 }
 
-export function createLibrary(_db: Database, _config: Config, _events: Events): LibraryStore {
-  throw new Error('not built yet');
+const BATCH = 40;
+const LOOK_EVERY = 2000;
+const EMPTY: Library = {
+  tracks: [],
+  groups: [],
+  coverage: { tracks: 0, missing: 0, candidates: {}, withKey: 0, withEnergy: 0, inVirtualDj: 0, withAnswers: 0 },
+  version: '',
+};
+
+const compress = promisify(gzip);
+
+/** Runs `work` one at a time. A call during a run gets one more run, because its change can be too late for this run. */
+function oneAtATime(work: () => Promise<void>): () => Promise<void> {
+  let current = Promise.resolve();
+  let next: Promise<void> | null = null;
+  return () => {
+    next ??= current.catch(() => {}).then(() => {
+      next = null;
+      return (current = work());
+    });
+    return next;
+  };
 }
 
-export function registerLibrary(_server: FastifyInstance, _library: LibraryStore) {}
+export function createLibrary(db: Database, config: Config, events: Events, sources = createLibrarySources(config)): LibraryStore {
+  const allRows = db.prepare<[], { id: TrackId; path: string; row: string; stamp: string }>('SELECT id, path, row, stamp FROM tracks');
+  const oneRow = db.prepare<[TrackId], { path: string; analysis: Buffer }>('SELECT path, analysis FROM tracks WHERE id = ?');
+  const putRow = db.prepare('INSERT OR REPLACE INTO tracks (id, path, row, analysis, stamp) VALUES (?, ?, ?, ?, ?)');
+  const dropRow = db.prepare('DELETE FROM tracks WHERE id = ?');
+  const getValue = db.prepare<[string], { value: string }>('SELECT value FROM library WHERE key = ?');
+  const putValue = db.prepare('INSERT OR REPLACE INTO library (key, value) VALUES (?, ?)');
+  const rowsById = () => new Map(allRows.all().map((r) => [r.id, r]));
+
+  let library = EMPTY;
+  let songs: Surroundings['songs'] = new Map();
+  let seen = '';
+
+  async function importFile(file: TrackFile) {
+    const loaded = await sources.load(file);
+    return loaded && [file.id, file.path, JSON.stringify(loaded.row), await compress(JSON.stringify(loaded.detail)), file.stamp];
+  }
+
+  /** Copies the changed files into the database. A track that cannot be read keeps its last good row. */
+  async function importFiles(files: TrackFile[], known: ReturnType<typeof rowsById>) {
+    const changed = files.filter((f) => f.stamp !== known.get(f.id)?.stamp || f.path !== known.get(f.id)?.path);
+    for (let i = 0; i < changed.length; i += BATCH) {
+      const rows = await Promise.all(changed.slice(i, i + BATCH).map(importFile));
+      db.transaction(() => rows.forEach((values) => values && putRow.run(values)))();
+    }
+    const inIndex = new Set(files.map((f) => f.id));
+    db.transaction(() => [...known.keys()].forEach((id) => inIndex.has(id) || dropRow.run(id)))();
+  }
+
+  async function importChanges() {
+    seen = await sources.state();
+    const known = rowsById();
+    const files = await sources.files(known);
+    await importFiles(files, known);
+    const around = await sources.surroundings(files, JSON.parse(getValue.get('folders')?.value ?? '{}'));
+    putValue.run('folders', JSON.stringify(around.folders));
+    const rows = rowsById();
+    const tracks = files.filter((f) => rows.has(f.id)).map((f) => ({ ...f, row: JSON.parse(rows.get(f.id)!.row) as TrackRow }));
+    const next = composeLibrary(tracks, around);
+    const version = createHash('sha1').update(JSON.stringify([next, seen, files.map((f) => f.stamp)])).digest('hex').slice(0, 12);
+    if (version === library.version) return;
+    songs = around.songs;
+    library = { ...next, version };
+    events.send({ type: 'library', version });
+  }
+
+  const refresh = oneAtATime(() =>
+    importChanges().catch((error) => {
+      if (db.open) throw error; // When the server stops, the end of the import is not an error.
+    }),
+  );
+
+  /** Other programs write the sources too, for example the analysis and VirtualDJ. */
+  const look = setInterval(async () => {
+    if (!db.open) return clearInterval(look);
+    if ((await sources.state()) !== seen) await refresh().catch((error) => console.error('The library cannot be read again.', error));
+  }, LOOK_EVERY).unref();
+
+  function rowOf(id: TrackId) {
+    const row = oneRow.get(id);
+    if (!row) throw new UserError('This track is not in the library.', 404);
+    return row;
+  }
+
+  return {
+    read: () => library,
+    track(id) {
+      const { path, analysis } = rowOf(id);
+      const detail = JSON.parse(gunzipSync(analysis).toString()) as StoredDetail;
+      return { id, path, ...detail, virtualDjCues: songs.get(id)?.cues ?? [] };
+    },
+    pathOf: (id) => rowOf(id).path,
+    refresh,
+  };
+}
+
+export function registerLibrary(server: FastifyInstance, library: LibraryStore) {
+  let ready = { version: '', body: Buffer.from(JSON.stringify(EMPTY)) };
+  server.get('/api/library', (_request, reply) => {
+    const current = library.read();
+    if (ready.version !== current.version) ready = { version: current.version, body: Buffer.from(JSON.stringify(current)) };
+    return reply.type('application/json; charset=utf-8').send(ready.body);
+  });
+  server.get<{ Params: { id: TrackId } }>('/api/tracks/:id', async (request) => library.track(request.params.id));
+}

@@ -1,0 +1,123 @@
+import { readFile, readdir, realpath, stat } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
+import type { TrackId } from '../core/types';
+import { nameFolders, type Surroundings } from './composeLibrary';
+import type { Config } from './config';
+import { readMp3Info } from './mp3';
+import { importTrack, type FinalFile, type RawFile, type StoredDetail, type TrackRow } from './trackImport';
+import { readCollection, type VirtualDjSong } from './virtualdj';
+
+/** One track as it is on the disk now. */
+export interface TrackFile {
+  id: TrackId;
+  path: string;
+  /** With links resolved, as VirtualDJ knows it. */
+  realPath: string;
+  missing: boolean;
+  /** State of the analysis files and the MP3 file. A file that is gone keeps its last state. */
+  stamp: string;
+}
+
+/** The files that the library comes from. This module only reads. */
+export interface LibrarySources {
+  /** Changes when the index, the map, the answers or the VirtualDJ collection change. */
+  state(): Promise<string>;
+  /** The tracks of the index. Without a readable index, the `known` tracks stay. */
+  files(known: Map<TrackId, { path: string; stamp: string }>): Promise<TrackFile[]>;
+  /** Null when the analysis is not complete or is damaged. */
+  load(file: TrackFile): Promise<{ row: TrackRow; detail: StoredDetail } | null>;
+  surroundings(files: TrackFile[], folderNames: Record<string, string>): Promise<Surroundings>;
+}
+
+/** Change this number when the import makes different rows from the same files. */
+const IMPORT_RULES = '1';
+
+/** Python writes NaN for a bar without a value. That is not JSON. */
+const PYTHON_NUMBERS = /(?<=[[:,]\s*)(?:NaN|-?Infinity)(?=\s*[,\]}])/g;
+
+async function parseFile<T>(path: string): Promise<T> {
+  const text = await readFile(path, 'utf8');
+  return JSON.parse(text.includes('NaN') || text.includes('Infinity') ? text.replace(PYTHON_NUMBERS, 'null') : text) as T;
+}
+
+/** Changes when one of the files changes. Null when a file is gone. */
+async function stampOf(...paths: string[]): Promise<string | null> {
+  const states = await Promise.all(paths.map((path) => stat(path).catch(() => null)));
+  return states.includes(null) ? null : states.map((s) => `${s!.mtimeMs}:${s!.size}`).join('|');
+}
+
+function countEach<T>(values: T[]): Map<T, number> {
+  const counts = new Map<T, number>();
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  return counts;
+}
+
+export function createLibrarySources(config: Config, readers = { readMp3Info, readCollection }): LibrarySources {
+  const inAnalysis = (...parts: string[]) => join(config.analysisDir, ...parts);
+  const indexFile = inAnalysis('index.json');
+  const mapFile = inAnalysis('map.json');
+  const answersFile = inAnalysis('rounds', 'answers.json');
+  const collectionFile = join(config.virtualDjDir, 'database.xml');
+  const rawFile = (id: TrackId) => inAnalysis(`${id}.json`);
+  const finalFile = (id: TrackId) => inAnalysis('final', `${id}.json`);
+
+  /** Reading the collection takes time, so it stays in memory until the file changes. */
+  let collection = { stamp: null as string | null, songs: new Map<string, VirtualDjSong>() };
+  async function songsByPath() {
+    const stamp = await stampOf(collectionFile);
+    if (stamp !== collection.stamp) collection = { stamp, songs: readers.readCollection(config.virtualDjDir) };
+    return collection.songs;
+  }
+
+  async function candidates(): Promise<Surroundings['candidates']> {
+    const names = await readdir(inAnalysis('candidates')).catch(() => []);
+    const files = await Promise.all(names.map((name) => readdir(inAnalysis('candidates', name)).catch(() => [])));
+    return new Map(names.map((name, i) => [name, new Set(files[i].map((file) => basename(file, '.json')))] as const).filter(([, ids]) => ids.size));
+  }
+
+  return {
+    state: async () => String(await Promise.all([indexFile, mapFile, answersFile, collectionFile].map((file) => stampOf(file)))),
+
+    async files(known) {
+      const index = await parseFile<Record<TrackId, { path: string }>>(indexFile).catch(() => Object.fromEntries(known));
+      return Promise.all(
+        Object.entries(index).map(async ([id, { path }]) => {
+          const [, oldAnalysis = '', oldMp3 = ''] = known.get(id)?.stamp.split(' ') ?? [];
+          const analysis = await stampOf(rawFile(id), finalFile(id));
+          const mp3 = await stampOf(path);
+          return {
+            id,
+            path,
+            realPath: await realpath(path).catch(() => path),
+            missing: mp3 == null,
+            stamp: [IMPORT_RULES, analysis ?? oldAnalysis, mp3 ?? oldMp3].join(' '),
+          };
+        }),
+      );
+    },
+
+    async load({ id, path, missing }) {
+      const file = basename(path);
+      try {
+        const [raw, final] = await Promise.all([parseFile<RawFile>(rawFile(id)), parseFile<FinalFile>(finalFile(id))]);
+        const tag = missing ? null : await readers.readMp3Info(path).catch(() => null);
+        return importTrack(id, file, raw, final, tag);
+      } catch (error) {
+        console.warn(`The analysis of "${file}" cannot be read. ${(error as Error).message}`);
+        return null;
+      }
+    },
+
+    async surroundings(files, folderNames) {
+      const songs = await songsByPath();
+      const answers = await parseFile<Record<string, { track: TrackId }>>(answersFile).catch(() => ({}));
+      return {
+        folders: nameFolders(files.map((f) => dirname(f.path)), folderNames),
+        map: await parseFile<Surroundings['map']>(mapFile).catch(() => ({ tracks: {}, groups: [] })),
+        answers: countEach(Object.values(answers).map((a) => a.track)),
+        candidates: await candidates(),
+        songs: new Map(files.flatMap((f) => { const song = songs.get(f.realPath); return song ? [[f.id, song]] : []; })),
+      };
+    },
+  };
+}
