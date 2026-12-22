@@ -45,6 +45,8 @@ export interface Track {
   key: string | null;
   /** 1 to 10, from the MP3 tag. */
   energy: number | null;
+  /** Measured: the mean level over all pitches in the loudest third of the bars, in dB. Tracks with one more step of energy have about 3 dB more. */
+  power?: number;
   duration: number;
   grid: Grid;
   bars: number;
@@ -203,8 +205,8 @@ export type Action =
   /** `at` is a place on the route. With `aside`, the songs come into the set but not on the route. */
   | { type: 'add'; ids: TrackId[]; at?: number; phase?: string; aside?: boolean }
   | { type: 'remove'; ids: TrackId[] }
-  /** The songs go to this place on the route. Without a phase, they stay in their phase. */
-  | { type: 'move'; ids: TrackId[]; to: number; phase?: string }
+  /** The songs go to this place on the route. Without a phase, they stay in their phase. With `aside`, they are near this place, but not on the route. */
+  | { type: 'move'; ids: TrackId[]; to: number; phase?: string; aside?: boolean }
   | { type: 'phase'; ids: TrackId[]; phase: string }
   | { type: 'replaceSet'; set: SetItem[] }
   /** These songs, in this order, are the route. A new song comes into the set, and all other songs of the set go aside. */

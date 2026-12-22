@@ -5,7 +5,7 @@ import type { Mp3Info } from './mp3';
 /** The analysis files of one track, as the Python side writes them. Only the parts that Musicky reads. */
 export interface RawFile {
   track: { duration: number };
-  bars: { levels: Partial<Record<Lane, (number | null)[]>> };
+  bars: { levels: Partial<Record<Lane, (number | null)[]>>; descriptors?: { mfcc?: (number | null)[][] } };
   peaks: { rate: number; values: number[] };
 }
 export interface FinalFile {
@@ -21,6 +21,16 @@ export type StoredDetail = Omit<TrackDetail, 'id' | 'path' | 'virtualDjCues'>;
 const digits = (levels: (number | null)[] = []) => levels.map((x) => Math.round(Math.min(1, Math.max(0, x ?? 0)) * 9)).join('');
 
 const mean = (levels: (number | null)[]) => levels.reduce<number>((sum, x) => sum + (x ?? 0), 0) / Math.max(1, levels.length);
+
+/** The first MFCC of a bar is the sum of its levels in dB over this number of pitches, divided by the root of the number. */
+const PITCHES = 128;
+
+function powerOf({ levels: { loud = [] }, descriptors }: RawFile['bars']): number | undefined {
+  const bars = (descriptors?.mfcc ?? []).flatMap(([sum], bar) => (sum == null ? [] : [{ sum, loud: loud[bar] ?? 0 }]));
+  if (!bars.length) return undefined;
+  const loudest = bars.sort((a, b) => b.loud - a.loud).slice(0, Math.ceil(bars.length / 3));
+  return Math.round((mean(loudest.map((bar) => bar.sum)) / Math.sqrt(PITCHES)) * 10) / 10;
+}
 
 function peakBytes(values: number[]): string {
   const top = values.reduce((a, b) => Math.max(a, b), 0) || 1;
@@ -56,6 +66,7 @@ export function importTrack(id: string, file: string, raw: RawFile, final: Final
     title: clean(tag?.title) || named.title,
     key: tag?.key ?? named.key,
     energy: tag?.energy ?? null,
+    power: powerOf(raw.bars),
     duration: raw.track.duration,
     grid: { bpm: final.grid.bpm, period: final.grid.period, firstDownbeat: final.grid.first_downbeat, confidence: final.grid.confidence },
     bars: lanes.loud.length,

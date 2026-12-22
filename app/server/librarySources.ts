@@ -33,7 +33,7 @@ export interface LibrarySources {
 }
 
 /** Change this number when the import makes different rows from the same files. */
-const IMPORT_RULES = '4';
+const IMPORT_RULES = '5';
 
 /** Python writes NaN for a bar without a value. That is not JSON. */
 const PYTHON_NUMBERS = /(?<=[[:,]\s*)(?:NaN|-?Infinity)(?=\s*[,\]}])/g;
