@@ -67,7 +67,7 @@ function sectionsFrom(starts: SectionStart[], grid: Grid, bars: number, loud: st
   });
 }
 
-export const startsOf = (track: Track): SectionStart[] => track.sections.map((s) => ({ label: s.label, at: barTime(track.grid, s.start) }));
+const startsOf = (track: Track): SectionStart[] => track.sections.map((s) => ({ label: s.label, at: barTime(track.grid, s.start) }));
 
 /** The track as the person sees it: the source with the edit on top. */
 export function withEdit(track: Track, edit: TrackEdit | undefined): Track {
@@ -80,42 +80,51 @@ export function withEdit(track: Track, edit: TrackEdit | undefined): Track {
   return { ...track, grid, bars, loud, sections };
 }
 
-/* Changes of sections. Each takes the track as the person sees it, and returns the starts for the new edit. */
+export type SectionChange =
+  /** Move the start of a section. It stays at least one bar away from its neighbours. The first section always starts at bar 0. */
+  | { type: 'move'; index: number; bar: number }
+  | { type: 'name'; index: number; label: Label }
+  /** A new section begins at a bar. */
+  | { type: 'split'; bar: number; label: Label }
+  /** The section before takes the bars. For the first section, the next one does. */
+  | { type: 'remove'; index: number };
 
-/** Move the start of a section. It stays at least one bar away from its neighbours. The first section always starts at bar 0. */
-export function moveSection(track: Track, index: number, bar: number): SectionStart[] {
+/** The section starts for the new edit. `track` is the track as the person sees it. */
+export function changeSections(track: Track, change: SectionChange): SectionStart[] {
+  const { sections, grid } = track;
   const starts = startsOf(track);
-  const before = track.sections[index - 1];
-  if (!before) return starts;
-  const place = Math.max(before.start + 1, Math.min(track.sections[index].end - 1, Math.round(bar)));
-  return starts.map((s, i) => (i === index ? { ...s, at: barTime(track.grid, place) } : s));
+  switch (change.type) {
+    case 'move': {
+      const { index } = change;
+      if (!sections[index - 1]) return starts;
+      const bar = Math.max(sections[index - 1].start + 1, Math.min(sections[index].end - 1, Math.round(change.bar)));
+      return starts.map((s, i) => (i === index ? { ...s, at: barTime(grid, bar) } : s));
+    }
+    case 'name':
+      return starts.map((s, i) => (i === change.index ? { ...s, label: change.label } : s));
+    case 'split': {
+      const bar = Math.round(change.bar);
+      if (sections.some((s) => s.start === bar)) return starts;
+      return [...starts, { label: change.label, at: barTime(grid, bar) }].sort((a, b) => a.at - b.at);
+    }
+    case 'remove': {
+      if (starts.length < 2) return starts;
+      const rest = starts.filter((_, i) => i !== change.index);
+      return change.index === 0 ? [{ ...rest[0], at: starts[0].at }, ...rest.slice(1)] : rest;
+    }
+  }
 }
 
-export const nameSection = (track: Track, index: number, label: Label): SectionStart[] => startsOf(track).map((s, i) => (i === index ? { ...s, label } : s));
+/** Move bar 1 by whole beats, move all beats by seconds, or set the tempo. */
+export type GridChange = { beats: number } | { seconds: number } | { bpm: number };
 
-/** A new section begins at `bar`. */
-export function splitSection(track: Track, bar: number, label: Label): SectionStart[] {
-  const at = barTime(track.grid, Math.round(bar));
-  if (track.sections.some((s) => s.start === Math.round(bar))) return startsOf(track);
-  return [...startsOf(track), { label, at }].sort((a, b) => a.at - b.at);
+export function changeGrid(grid: Grid, change: GridChange): GridEdit {
+  const { bpm, period, firstDownbeat } = grid;
+  const same: GridEdit = { source: 'person', bpm, period, firstDownbeat };
+  if ('beats' in change) return { ...same, firstDownbeat: firstDownbeat + change.beats * period };
+  if ('seconds' in change) return { ...same, firstDownbeat: firstDownbeat + change.seconds };
+  return { ...same, bpm: change.bpm, period: 60 / change.bpm };
 }
-
-/** The section goes away. The section before it takes its bars. For the first section, the next one does. */
-export function removeSection(track: Track, index: number): SectionStart[] {
-  const starts = startsOf(track);
-  if (starts.length < 2) return starts;
-  const rest = starts.filter((_, i) => i !== index);
-  return index === 0 ? [{ ...rest[0], at: starts[0].at }, ...rest.slice(1)] : rest;
-}
-
-/* Changes of the beat grid */
-
-const asEdit = ({ bpm, period, firstDownbeat }: Grid): GridEdit => ({ source: 'person', bpm, period, firstDownbeat });
-
-/** Bar 1 is this number of beats later. The beats stay where they are. */
-export const shiftBeats = (grid: Grid, beats: number): GridEdit => ({ ...asEdit(grid), firstDownbeat: grid.firstDownbeat + beats * grid.period });
-export const shiftSeconds = (grid: Grid, seconds: number): GridEdit => ({ ...asEdit(grid), firstDownbeat: grid.firstDownbeat + seconds });
-export const withTempo = (grid: Grid, bpm: number): GridEdit => ({ ...asEdit(grid), bpm, period: 60 / bpm });
 
 export interface GridDifference {
   /** BPM of the other grid minus this one. */
