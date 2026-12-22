@@ -2,6 +2,8 @@
 .track-info > div { display: flex; gap: 7px; max-width: 100%; }
 .track-info dt { flex: none; color: var(--dim); }
 .track-info dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* An action must stay in view, also on a phone. */
+.track-info dd:has(button) { overflow: visible; white-space: normal; }
 .track-info a { color: inherit; text-underline-offset: 3px; }
 /* An action in a line of text. */
 button.track-info-act { min-height: 0; padding: 0 4px; margin-left: 6px; border: 0; background: none; color: var(--ink); font-size: 14px; line-height: 1.4; text-decoration: underline; text-underline-offset: 3px; }
