@@ -25,7 +25,7 @@ export function Detail({ track, detail }: { track: Track; detail: TrackDetail | 
           empty={track.inVirtualDj ? 'No cues in VirtualDJ.' : 'This track is not in VirtualDJ.'}
           track={track}
           loading={!detail}
-          places={(detail?.virtualDjCues ?? []).map((c) => ({ name: c.name || 'Cue', time: c.time, note: c.number == null ? '' : `cue ${c.number}` }))}
+          places={(detail?.virtualDjCues ?? []).map((c) => ({ name: c.name || `Cue ${c.number ?? ''}`, time: c.time, note: String(c.number ?? '') }))}
         />
         <Fact title="Analysis">
           <ul>
@@ -45,10 +45,13 @@ const SOURCES: Record<string, string> = { rules: 'Beats, stems, and rules', alli
 
 const EVENTS: Record<string, string> = { vocal_in: 'vocal starts', vocal_out: 'vocal stops', entry: 'beat enters' };
 
-function Fact({ title, children }: { title: string; children: ReactNode }) {
+function Fact({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section>
-      <h3>{title}</h3>
+      <div className="row">
+        <h3>{title}</h3>
+        {action}
+      </div>
       <div className="scroll">{children}</div>
     </section>
   );
@@ -106,28 +109,34 @@ function Tags({ track }: { track: Track }) {
     if (tag && !track.tags.includes(tag)) toggleTag([track.id], tag);
     setText('');
   };
+  const form = (
+    <form
+      className="row push"
+      onSubmit={(event) => {
+        event.preventDefault();
+        add();
+      }}
+    >
+      <input type="text" aria-label="New tag" placeholder="New tag" value={text} maxLength={40} list="known-tags" onChange={(event) => setText(event.target.value)} />
+      <datalist id="known-tags">
+        {suggestions.map((tag) => <option key={tag} value={tag} />)}
+      </datalist>
+      <button disabled={!text.trim()}>Add</button>
+    </form>
+  );
   return (
-    <Fact title="Tags">
-      <div className="row tags">
-        {tags.map((tag) => (
-          <button key={tag} aria-pressed={track.tags.includes(tag)} onClick={() => toggleTag([track.id], tag)}>
-            {tag}
-          </button>
-        ))}
-        <form
-          className="row"
-          onSubmit={(event) => {
-            event.preventDefault();
-            add();
-          }}
-        >
-          <input type="text" aria-label="New tag" placeholder="New tag" value={text} maxLength={40} list="known-tags" onChange={(event) => setText(event.target.value)} />
-          <datalist id="known-tags">
-            {suggestions.map((tag) => <option key={tag} value={tag} />)}
-          </datalist>
-          <button disabled={!text.trim()}>Add</button>
-        </form>
-      </div>
+    <Fact title="Tags" action={form}>
+      {tags.length ? (
+        <div className="row">
+          {tags.map((tag) => (
+            <button key={tag} aria-pressed={track.tags.includes(tag)} onClick={() => toggleTag([track.id], tag)}>
+              {tag}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <small>No tags yet. Musicky writes tags to the MP3 file as hashtags when you export.</small>
+      )}
     </Fact>
   );
 }

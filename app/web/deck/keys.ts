@@ -47,27 +47,33 @@ const ACTIONS: Record<string, () => void> = {
 const WRITING = 'input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable="true"]';
 const LISTS = '.list, table, [role="listbox"], [role="grid"], [role="radiogroup"]';
 
-/** Is this key for the thing that has the focus, and not for the deck? */
-function belongsToFocus(key: string, focus: Element | null): boolean {
+/** Is this key for the thing that has the focus, and not for the deck? `byKey`: the focus came there with a key, not with a click. */
+function belongsToFocus(key: string, focus: Element | null, byKey: boolean): boolean {
   if (document.querySelector('dialog[open]')) return true;
   if (!focus) return false;
   if (focus.matches(WRITING)) return true;
-  if (key === 'SPACE') return focus.matches('button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible');
+  if (key === 'SPACE') return byKey && focus.matches('button, a, summary, input');
   return (key === 'LEFT' || key === 'RIGHT') && !!focus.closest(LISTS);
 }
 
 /** The keys that work in all steps. */
 export function useDeckKeys() {
   useEffect(() => {
+    let byKey = false;
+    const focus = (event: FocusEvent) => void (byKey = (event.target as Element).matches(':focus-visible'));
     const press = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       const key = nameOf(event);
       const action = ACTIONS[key];
-      if (!action || belongsToFocus(key, document.activeElement) || viewOwns(getState().view, key)) return;
+      if (!action || belongsToFocus(key, document.activeElement, byKey) || viewOwns(getState().view, key)) return;
       event.preventDefault();
       if (!event.repeat || key === 'LEFT' || key === 'RIGHT') action();
     };
+    addEventListener('focusin', focus);
     addEventListener('keydown', press);
-    return () => removeEventListener('keydown', press);
+    return () => {
+      removeEventListener('focusin', focus);
+      removeEventListener('keydown', press);
+    };
   }, []);
 }
