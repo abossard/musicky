@@ -119,6 +119,11 @@ test('go through the beat grids that are different in VirtualDJ: take one, keep 
   await expect(row(first)).toContainText('bar 1 is 2 beats later');
   await expect(row(second)).toContainText('bar 1 is 1 beat later');
   await expect(row(third)).toContainText(/all beats \d+ ms later/);
+  // The letters in the name of a snapshot are not decisions.
+  await page.getByRole('button', { name: /^Snapshots/ }).click();
+  await page.keyboard.type('vk');
+  await expect(page.getByRole('textbox', { name: /snapshot/ })).toHaveValue('vk');
+  await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: `Take VirtualDJ for all ${otherBar1} where bar 1 is different` }).click();
   await expect(rows.filter({ hasText: 'Keep Musicky' })).toHaveCount(all - otherBar1);

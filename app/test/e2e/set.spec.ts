@@ -22,11 +22,14 @@ test('draft a set and move a track with a key, also on a small screen, and the o
   await expect.poll(() => order(page)).toEqual(moved);
 });
 
-test('a click plays a track, and the keys go on to the next track and to the change into it', async ({ page, request }) => {
+test('collected songs go into all phases with one click, a click plays a track, and the keys go on to the next track and to the change into it', async ({ page, request }) => {
   const { id } = await newSession(request, 'Listen');
-  const ids = (await libraryOf(request)).tracks.slice(0, 4).map((t) => t.id);
+  const ids = (await libraryOf(request)).tracks.slice(0, 6).map((t) => t.id);
   await act(request, id, { type: 'add', ids });
   await openStep(page, id, 'build');
+  await page.getByRole('button', { name: 'Put in a good order' }).click();
+  await expect.poll(async () => new Set((await sessionOf(request, id)).state.set.map((s) => s.phase)).size).toBe(5);
+  await expect(page.getByRole('button', { name: 'Put in a good order' })).toHaveCount(0);
   await page.getByRole('button', { name: 'List', exact: true }).click();
   const deck = page.getByRole('region', { name: 'Deck' });
   const titleOf = (place: number) => rows(page).nth(place).locator('.set-name strong').innerText();
