@@ -3,7 +3,7 @@ import { constants, type Stats } from 'node:fs';
 import { copyFile, open, rename, rm, stat, type FileHandle } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { toCamelot } from '../core/keys';
+import { toCamelot } from '../core/key';
 import type { HiddenTag } from '../core/types';
 import { buildTag, decodeText, encodeText, encodingFor, frameBody, makeFrame, parseTag, splitText, tagLength, textEnd, type Frame, type Tag } from './id3';
 
