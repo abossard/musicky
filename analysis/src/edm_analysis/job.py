@@ -176,7 +176,7 @@ def _library_candidate(name, label):
     return work
 
 
-SEPARATE_COST = 6    # times the work of a track that has a stem file of VirtualDJ
+SEPARATE_COST = 5    # times the work of a track that has a stem file of VirtualDJ
 
 
 def waves(out_dir, folders):
