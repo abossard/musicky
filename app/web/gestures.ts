@@ -25,12 +25,15 @@ export interface Change {
 export interface GestureHandlers {
   onChange(change: Change): void;
   /** A press without a drag. */
-  onTap?(at: Point, event: PointerEvent): void;
+  onTap?(at: Point): void;
+  /** The second of two fast taps at one place. The first one is a tap. */
+  onDoubleTap?(at: Point): void;
   /** Return false to keep a drag for something else, such as a selection. */
   mayDrag?(event: PointerEvent): boolean;
 }
 
 const TAP_DISTANCE = { mouse: 4, pen: 6, touch: 10 } as const;
+const DOUBLE_TAP = { time: 300, distance: 24 };
 const PINCH_SPEED = 0.01;
 const WHEEL_SPEED = 0.0016;
 const LINE = 16;
@@ -41,20 +44,38 @@ const SPEED_WINDOW = 80;
 
 type WheelInput = Pick<WheelEvent, 'deltaX' | 'deltaY' | 'deltaMode' | 'ctrlKey' | 'metaKey' | 'shiftKey'>;
 
-/** A mouse wheel sends whole, large steps in one direction. A touchpad sends small or two-way steps. */
+/** The smallest step of a mouse wheel on a Mac: a tenth of 40, in binary parts. */
+const MAC_STEP = 4 + 1 / 4096;
+
+/** A mouse wheel sends 100, 120, or steps of a Mac. A touchpad starts with small whole steps, or moves to the side too. */
 export function isMouseWheel(e: WheelInput): boolean {
   if (e.deltaMode !== 0) return true;
-  return e.deltaX === 0 && Math.abs(e.deltaY) >= 100 && Number.isInteger(e.deltaY);
+  if (e.deltaX !== 0 || e.deltaY === 0) return false;
+  return Number.isInteger(e.deltaY) ? Math.abs(e.deltaY) >= 100 : Number.isInteger(e.deltaY / MAC_STEP);
 }
 
 /** What one wheel event means. Browsers report a touchpad pinch as a wheel event with ctrlKey. */
-export function readWheel(e: WheelInput): Omit<Change, 'at'> {
+export function readWheel(e: WheelInput, mouse = isMouseWheel(e)): Omit<Change, 'at'> {
   const unit = e.deltaMode === 0 ? 1 : LINE;
   const [x, y] = [e.deltaX * unit, e.deltaY * unit];
   const pinch = e.ctrlKey || e.metaKey;
-  if (pinch && !isMouseWheel(e)) return { dx: 0, dy: 0, zoom: Math.exp(-y * PINCH_SPEED) };
-  if (pinch || (isMouseWheel(e) && !e.shiftKey)) return { dx: 0, dy: 0, zoom: Math.exp(-Math.max(-300, Math.min(300, y)) * WHEEL_SPEED) };
+  if (pinch && !mouse) return { dx: 0, dy: 0, zoom: Math.exp(-y * PINCH_SPEED) };
+  if (pinch || (mouse && !e.shiftKey)) return { dx: 0, dy: 0, zoom: Math.exp(-Math.max(-300, Math.min(300, y)) * WHEEL_SPEED) };
   return e.shiftKey && x === 0 ? { dx: -y, dy: 0, zoom: 1 } : { dx: -x, dy: -y, zoom: 1 };
+}
+
+/** After this time without a wheel event, in milliseconds, a new gesture starts. */
+const WHEEL_PAUSE = 200;
+
+/** Reads all wheel events of one element. The start of a gesture shows the device, because a fast swipe later has steps as large as a mouse wheel. */
+export function createWheelReader(): (e: WheelInput & Pick<Event, 'timeStamp'>) => Omit<Change, 'at'> {
+  let mouse = false;
+  let last = -Infinity;
+  return (e) => {
+    if (e.timeStamp - last > WHEEL_PAUSE) mouse = isMouseWheel(e);
+    last = e.timeStamp;
+    return readWheel(e, mouse);
+  };
 }
 
 const middle = (points: Point[]): Point => ({
@@ -71,11 +92,14 @@ export function readFingers(before: Point[], after: Point[]): Change {
 }
 
 /** Follow all gestures on an element. Returns a function that stops it. */
-export function watchGestures(element: HTMLElement, { onChange, onTap, mayDrag }: GestureHandlers): () => void {
+export function watchGestures(element: HTMLElement, { onChange, onTap, onDoubleTap, mayDrag }: GestureHandlers): () => void {
   const fingers = new Map<number, Point>();
   let drawn: Point[] = [];
   let start: Point | null = null;
+  /** This press moves the view, or it only stops a view that glides. So it is not a tap. */
   let moved = false;
+  let lastTap = { time: -Infinity, at: { x: 0, y: 0 } };
+  const readOne = createWheelReader();
   let wheel: Change | null = null;
   let frame = 0;
   let trail: { time: number; at: Point }[] = [];
@@ -128,16 +152,26 @@ export function watchGestures(element: HTMLElement, { onChange, onTap, mayDrag }
 
   const onWheel = (e: WheelEvent) => {
     e.preventDefault();
-    addWheel(readWheel(e), place(e));
+    addWheel(readOne(e), place(e));
   };
 
+  function tap(at: Point) {
+    const time = performance.now();
+    const again = time - lastTap.time < DOUBLE_TAP.time && Math.hypot(at.x - lastTap.at.x, at.y - lastTap.at.y) < DOUBLE_TAP.distance;
+    lastTap = { time: again ? -Infinity : time, at };
+    if (again) onDoubleTap?.(at);
+    else onTap?.(at);
+  }
+
   const onDown = (e: PointerEvent) => {
-    if ((e.pointerType === 'mouse' && e.button !== 0) || mayDrag?.(e) === false) return;
+    // On a Mac, Ctrl and a click open the menu of the system.
+    if ((e.pointerType === 'mouse' && (e.button !== 0 || e.ctrlKey)) || mayDrag?.(e) === false) return;
+    const glided = glide !== 0;
     stopGlide();
     flush();
     if (!fingers.size) {
       start = place(e);
-      moved = false;
+      moved = glided;
       trail = [];
     }
     fingers.set(e.pointerId, place(e));
@@ -148,6 +182,8 @@ export function watchGestures(element: HTMLElement, { onChange, onTap, mayDrag }
 
   const onMove = (e: PointerEvent) => {
     if (!fingers.has(e.pointerId)) return;
+    // The release of the button did not arrive, for example because a menu of the system took it.
+    if (e.pointerType === 'mouse' && !e.buttons) return leave(e.pointerId);
     const at = place(e);
     fingers.set(e.pointerId, at);
     if (!moved && start && Math.hypot(at.x - start.x, at.y - start.y) > TAP_DISTANCE[e.pointerType as keyof typeof TAP_DISTANCE]) moved = true;
@@ -156,16 +192,20 @@ export function watchGestures(element: HTMLElement, { onChange, onTap, mayDrag }
     plan();
   };
 
-  const onUp = (e: PointerEvent) => {
-    if (!fingers.has(e.pointerId)) return;
-    flush();
-    fingers.delete(e.pointerId);
+  function leave(id: number) {
+    fingers.delete(id);
     drawn = [...fingers.values()];
     // The finger that stays after a pinch must not flick the view.
     if (fingers.size) trail = [];
-    else if (e.type === 'pointercancel') moved = false;
-    else if (moved) startGlide(place(e));
-    else onTap?.(place(e), e);
+  }
+
+  const onUp = (e: PointerEvent) => {
+    if (!fingers.has(e.pointerId)) return;
+    flush();
+    leave(e.pointerId);
+    if (fingers.size) return;
+    if (moved) startGlide(place(e));
+    else tap(place(e));
   };
 
   // Safari on the Mac reports a touchpad pinch with its own events.
@@ -183,7 +223,7 @@ export function watchGestures(element: HTMLElement, { onChange, onTap, mayDrag }
     ['pointerdown', onDown as EventListener],
     ['pointermove', onMove as EventListener],
     ['pointerup', onUp as EventListener],
-    ['pointercancel', onUp as EventListener],
+    ['pointercancel', ((e: PointerEvent) => leave(e.pointerId)) as EventListener],
     ['gesturestart', onSafariPinch],
     ['gesturechange', onSafariPinch],
     ['gestureend', onSafariPinch],
@@ -197,4 +237,10 @@ export function watchGestures(element: HTMLElement, { onChange, onTap, mayDrag }
     element.style.touchAction = touchAction;
     listeners.forEach(([type, f]) => element.removeEventListener(type, f));
   };
+}
+
+/** The browser never zooms the page itself. styles.css stops the other gestures of the browser. */
+export function guardPage() {
+  addEventListener('wheel', (e) => e.ctrlKey && e.preventDefault(), { passive: false });
+  for (const type of ['gesturestart', 'gesturechange']) addEventListener(type, (e) => e.preventDefault(), { passive: false });
 }

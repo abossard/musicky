@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isMouseWheel, readFingers, readWheel } from './gestures';
+import { createWheelReader, isMouseWheel, readFingers, readWheel } from './gestures';
 
 const wheel = (change: Partial<WheelEvent>) => ({ deltaX: 0, deltaY: 0, deltaMode: 0, ctrlKey: false, metaKey: false, shiftKey: false, ...change });
 
@@ -19,7 +19,17 @@ describe('readWheel', () => {
   });
 
   it('knows a mouse wheel from a touchpad', () => {
-    expect([wheel({ deltaY: 120 }), wheel({ deltaY: 2 }), wheel({ deltaY: 130.5 }), wheel({ deltaX: 4, deltaY: 140 })].map(isMouseWheel)).toEqual([true, false, false, false]);
+    const inputs = [{ deltaY: 120 }, { deltaY: -4.000244140625 }, { deltaY: 40.00244140625 }, { deltaY: 2 }, { deltaY: 130.5 }, { deltaX: 4, deltaY: 140 }];
+    expect(inputs.map((input) => isMouseWheel(wheel(input)))).toEqual([true, true, true, false, false, false]);
+  });
+
+  it.each([
+    ['a fast swipe on a touchpad stays a swipe', [2, 6, 31, 92, 118, 156, 138, 101, 44, 7, 1], 'moves'],
+    ['a fast turn of a mouse wheel stays a zoom', [120, 240, 60, 12, 120], 'zooms'],
+  ])('%s', (_, steps, wanted) => {
+    const read = createWheelReader();
+    const changes = steps.map((deltaY, i) => read({ ...wheel({ deltaY }), timeStamp: 1000 + i * 12 }));
+    expect(new Set(changes.map(({ zoom }) => (zoom === 1 ? 'moves' : 'zooms')))).toEqual(new Set([wanted]));
   });
 });
 

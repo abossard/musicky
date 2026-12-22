@@ -16,14 +16,13 @@ export interface MapHandlers {
   drawsLasso(): boolean;
 }
 
-const DOUBLE_TAP = { time: 300, distance: 24, zoom: 2.5 };
+const DOUBLE_TAP_ZOOM = 2.5;
 
 /** Connects the pointer with the map. The map moves at once, without React. Returns a function that stops it. */
 export function watchMap(stage: Stage, paper: HTMLElement, on: MapHandlers): () => void {
   const stop = new AbortController();
   let under: TrackId | null = null;
   let line: Point[] | null = null;
-  let lastTap = { time: 0, at: { x: 0, y: 0 } };
 
   const place = (event: MouseEvent): Point => ({ x: event.offsetX, y: event.offsetY });
   const listen = (name: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel' | 'pointerleave', handler: (event: PointerEvent) => void) =>
@@ -76,14 +75,10 @@ export function watchMap(stage: Stage, paper: HTMLElement, on: MapHandlers): () 
       point(null);
       stage.look(zoomAt(panBy(stage.camera(), stage.size(), dx, dy), stage.size(), at, zoom));
     },
-    onTap(at) {
-      if (press.isLong()) return;
-      const time = performance.now();
-      const again = time - lastTap.time < DOUBLE_TAP.time && Math.hypot(at.x - lastTap.at.x, at.y - lastTap.at.y) < DOUBLE_TAP.distance;
-      lastTap = { time: again ? 0 : time, at };
-      if (!again) return on.onTap(stage.hit(at));
+    onTap: (at) => press.isLong() || on.onTap(stage.hit(at)),
+    onDoubleTap(at) {
       point(null);
-      stage.look(zoomAt(stage.camera(), stage.size(), at, DOUBLE_TAP.zoom), true);
+      stage.look(zoomAt(stage.camera(), stage.size(), at, DOUBLE_TAP_ZOOM), true);
     },
   });
 
