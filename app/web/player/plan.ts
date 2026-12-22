@@ -45,7 +45,6 @@ export function dropPart(track: Track, previous: Part | null): Part {
 }
 
 const LEAD = 8;
-const OVERLAP = 16;
 const AFTER = 8;
 
 /** Bars of `to` that pass during one bar of `from`: 2 or 0.5 when half or double time needs the smaller change of tempo. */
@@ -54,10 +53,14 @@ export function foldOf(from: Track, to: Track): number {
   return [1, 2, 0.5].reduce((best, fold) => (change(fold) < change(best) ? fold : best));
 }
 
-/** Whole groups of 4 bars, and not more than half of a short track. */
+/** The server cuts excerpts up to this length, in seconds. */
+const LONGEST = 60;
+
+/** A phrase, or a part of it when a track is short or very slow. */
 function overlapBars(from: Track, to: Track, fold: number): number {
-  const most = Math.floor(Math.min(OVERLAP, from.bars / 2, to.bars / fold / 2));
-  return most >= 4 ? most - (most % 4) : Math.max(1, most);
+  const bar = Math.max(barLength(from.grid), barLength(to.grid) * fold);
+  const most = Math.min(from.bars / 2, to.bars / fold / 2, LONGEST / bar - Math.max(LEAD, AFTER));
+  return [16, 8, 4, 2].find((bars) => bars <= most) ?? 1;
 }
 
 /** How `from` goes into `to`. Both parts have the tempo of `from`, and their downbeats are at the same time. */

@@ -48,6 +48,7 @@ describe('transition', () => {
     ['starts before an outro that is too short', track({ sections: outroAt(92) }), track(), { mix: 84, overlap: 16, fold: 1, rate: 1 }],
     ['goes to double time', track({ bpm: 87 }), track({ bpm: 174 }), { mix: 84, overlap: 16, fold: 2, rate: 1 }],
     ['goes to half time', track({ bpm: 140 }), track({ bpm: 72 }), { mix: 84, overlap: 16, fold: 0.5, rate: 70 / 72 }],
+    ['has a slow track', track({ bpm: 88 }), track({ bpm: 90 }), { mix: 92, overlap: 8, fold: 1, rate: 88 / 90 }],
     ['has a short first track', track({ bars: 18, sections: [['drop', 0]] }), track(), { mix: 10, overlap: 8, fold: 1, rate: 1 }],
     ['has a short second track', track(), track({ bars: 20, sections: [['drop', 0]] }), { mix: 92, overlap: 8, fold: 1, rate: 1 }],
   ])('%s', (_, from, to, { mix, overlap, fold, rate }) => {
@@ -62,6 +63,7 @@ describe('transition', () => {
       expect(barOf(b, b.at + n * bar)).toBeCloseTo(n * fold);
     }
     expect(endOf(b) - endOf(a)).toBeCloseTo(8 * bar);
+    for (const part of [a, b]) expect(part.to - part.from).toBeLessThanOrEqual(60);
     expect(a.to).toBeLessThanOrEqual(barTime(from.grid, from.bars) + 1e-9);
     expect([a.bassOut, b.fadeIn]).toEqual([b.bassIn, a.fadeOut]);
   });

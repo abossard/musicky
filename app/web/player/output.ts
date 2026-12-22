@@ -34,6 +34,9 @@ export function speakers() {
   return output;
 }
 
+/** The first start of the speakers is slow. So it begins with the first touch, before the click is complete. */
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, speakers, { once: true, capture: true });
+
 /** Seconds from the sound in the browser to the sound in the ear. */
 export const latency = () => (output ? output.context.baseLatency + (output.context.outputLatency || 0) : 0);
 
