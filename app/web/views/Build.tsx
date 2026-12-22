@@ -1,14 +1,13 @@
 import { IconPlayerPlayFilled } from '@tabler/icons-react';
-import { useDeferredValue, useEffect, useEffectEvent, useMemo, useState } from 'react';
-import { graphOf, waysOn, type Graph } from '../../core/graph';
+import { useEffect, useMemo, useState } from 'react';
+import { graphOf } from '../../core/graph';
 import { lengthOf, timesOf } from '../../core/route';
-import { apply, count, inScope, routeOf } from '../../core/session';
-import type { SessionState, Track, TrackId } from '../../core/types';
+import { count, routeOf } from '../../core/session';
+import type { TrackId } from '../../core/types';
 import { Dialog } from '../Dialog';
 import { registerKeys } from '../Help';
 import { attempt, notify } from '../notice';
 import { usePlaying } from '../player';
-import { playOrStop } from '../playOrStop';
 import { act, getState, load, useStore } from '../store';
 import './Build.css';
 import { changesToCheck, inGoodOrder } from './build/arrange';
@@ -16,19 +15,21 @@ import { BuildHead, type Mode } from './build/BuildHead';
 import { DraftForm } from './build/DraftForm';
 import { EmptySet } from './build/EmptySet';
 import { ListView } from './build/ListView';
-import { isLive, keepFor, useLive } from './build/live/live';
+import { keepFor, useLive } from './build/live/live';
 import { LiveBar } from './build/live/LiveBar';
-import { onRoute, trackList } from './build/order';
+import { onRoute, trackList, tracksOf } from './build/order';
 import { deadEndsOf } from './build/river/content';
-import { River, RIVER_KEYS } from './build/river/River';
+import { RIVER_KEYS } from './build/river/River';
+import { RiverView } from './build/RiverView';
 import { Evening } from './build/route/Evening';
-import { createPlanning, usePlan, type Planning, type Songs } from './build/route/planning';
 import { RoutePanel } from './build/route/RoutePanel';
+import { usePlanning } from './build/route/usePlanning';
 import type { Naming } from './build/SetList';
 import { BUILD_KEYS, useBuildKeys } from './build/useBuildKeys';
 import { LIST_KEYS } from './build/useSetEditor';
+import { useWays } from './build/ways/useWays';
 import { WaysPanel } from './build/ways/WaysPanel';
-import { add, focusOf, focusOn, link, playLive, setFocus, songNow, useWork } from './build/work';
+import { add, focusOn, playLive, setFocus, songNow, useWork } from './build/work';
 
 export function Build() {
   const empty = useStore((s) => !s.session.state.set.length);
@@ -134,95 +135,6 @@ function SetWork() {
 }
 
 const NONE: TrackId[] = [];
-const tracksOf = (ids: TrackId[], byId: ReadonlyMap<TrackId, Track>) => ids.flatMap((id) => byId.get(id) ?? []);
-
-/** The songs that can come after this one. The set reacts at once to each key, and this list follows a moment later. */
-function useWays(after: Track | undefined, route: TrackId[], inSet: ReadonlySet<TrackId>) {
-  const tracks = useStore((s) => s.tracks);
-  const byId = useStore((s) => s.byId);
-  const graph = useStore((s) => s.graph);
-  const scope = useStore((s) => s.session.state.scope);
-  const energy = useWork((w) => w.energy);
-  const from = useDeferredValue(after);
-  const library = useMemo(() => tracks.filter((t) => inScope(t, { scope })), [tracks, scope]);
-  return useMemo(
-    () => (from ? waysOn(from, { graph, set: tracksOf([...inSet], byId), library, played: tracksOf(route.slice(0, route.indexOf(from.id) + 1), byId), energy }) : []),
-    [from, graph, inSet, byId, library, route, energy],
-  );
-}
-
-/** The wish and the route while the person shapes them. Null when they do not. */
-function usePlanning(shaping: boolean, state: SessionState, byId: ReadonlyMap<TrackId, Track>, graph: Graph): Planning | null {
-  const { phases, set, wish } = state;
-  // The songs and their phases stay while only the route changes, so the planner does not prepare them again.
-  const key = set.map((s) => `${s.id} ${phases.indexOf(s.phase)}`).toSorted().join();
-  const songs = useMemo((): Songs => {
-    const phaseOf = new Map(key.split(',').map((entry): [TrackId, number] => [entry.slice(0, entry.lastIndexOf(' ')), Number(entry.slice(entry.lastIndexOf(' ') + 1))]));
-    return { pool: tracksOf([...phaseOf.keys()], byId), graph, phaseOf };
-  }, [key, byId, graph]);
-  return useMemo(() => (shaping ? createPlanning(wish, () => songs, keepRoute) : null), [shaping, wish, songs]);
-}
-
-function keepRoute(wish: SessionState['wish'], ids: TrackId[]) {
-  const { state } = getState().session;
-  if (routeOf(state.set).map((s) => s.id).join() === ids.join()) notify('This is the best route for this length and this energy.');
-  act({ type: 'together', name: `find a route of ${count(ids.length, 'song')}`, actions: [{ type: 'wish', wish }, { type: 'route', ids }] });
-}
-
-interface RiverViewProps {
-  state: SessionState;
-  planning: Planning | null;
-  ways: TrackId[];
-  song: TrackId | null;
-}
-
-function RiverView({ state, planning, ways, song }: RiverViewProps) {
-  const byId = useStore((s) => s.byId);
-  const graph = useStore((s) => s.graph);
-  const pair = useStore((s) => s.change);
-  const [chosen, setChosen] = useState<ReadonlySet<TrackId>>(new Set());
-  const plan = usePlan(planning ?? NO_PLANNING);
-  const set = useMemo(() => (planning && plan.route ? apply(state, { type: 'route', ids: plan.route }).set : state.set), [state, planning, plan.route]);
-  const focus = useMemo(() => focusOf(song, pair), [song, pair]);
-
-  const onKey = useEffectEvent((event: KeyboardEvent) => {
-    if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented || (event.target as HTMLElement).matches('input, textarea') || document.querySelector('dialog[open]')) return;
-    const ids = chosen.size ? [...chosen] : song ? [song] : [];
-    if (!ids.length) return;
-    if (event.key === 'Delete' || event.key === 'Backspace') act({ type: 'remove', ids });
-    else if (event.key === 'a') act({ type: 'aside', ids, aside: ids.some((id) => state.set.some((s) => s.id === id && !s.aside)) });
-    else return;
-    event.preventDefault();
-    setChosen(new Set());
-  });
-  useEffect(() => {
-    const listen = (event: KeyboardEvent) => onKey(event);
-    addEventListener('keydown', listen);
-    return () => removeEventListener('keydown', listen);
-  }, []);
-
-  return (
-    <River
-      phases={state.phases}
-      set={set}
-      tracks={byId}
-      graph={graph}
-      focus={focus}
-      ways={ways}
-      chosen={chosen}
-      wish={planning ? plan.wish.energy : state.wish.energy}
-      onFocus={setFocus}
-      onOpen={(id) => !isLive() && playOrStop(byId.get(id)!)}
-      onLink={(from, to) => link({ from, to })}
-      onMove={(ids, landing, aside) => act({ type: 'move', ids, ...landing, aside: aside || undefined })}
-      onChoose={(ids) => setChosen(new Set(ids))}
-      onWish={planning ? (energy, isDone) => planning.shape({ energy }, isDone) : undefined}
-    />
-  );
-}
-
-const EMPTY_PLAN = { wish: { minutes: 0, energy: [] }, route: null };
-const NO_PLANNING: Planning = { now: () => EMPTY_PLAN, subscribe: () => () => undefined, shape() {}, another() {} };
 
 /** After the song that goes on, or as the first song. */
 function addSong(id: TrackId, after: TrackId | undefined) {

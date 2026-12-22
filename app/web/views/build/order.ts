@@ -11,6 +11,9 @@ export interface Row {
   place: number;
 }
 
+/** The tracks of these songs, without the ones that left the library. */
+export const tracksOf = (ids: TrackId[], byId: ReadonlyMap<TrackId, Track>): Track[] => ids.flatMap((id) => byId.get(id) ?? []);
+
 /** One phase with its tracks, in play order. */
 export interface Part {
   phase: string;
