@@ -1,0 +1,105 @@
+import { expect, test, type Page } from '@playwright/test';
+import type { Library, PersonLayer } from '../../core/types';
+import { newSession, openStep } from './work';
+
+/* The person corrects a track in the deck: its sections and its beat grid. */
+
+const deck = (page: Page) => page.getByRole('region', { name: 'Deck' });
+const picture = (page: Page) => page.getByRole('slider', { name: 'Place in the track' });
+const editsOf = async (page: Page) => ((await (await page.request.get('/api/person')).json()) as PersonLayer).person.edits;
+const changed = (page: Page) => deck(page).getByRole('button', { name: /changed by you/ });
+
+/** Drops a track into the deck by its name in the list, without sound. */
+async function load(page: Page, title: string) {
+  await page.getByRole('searchbox', { name: 'Search' }).fill(title);
+  await page.locator('.result').filter({ hasText: title }).first().click();
+  await expect(deck(page).getByRole('heading')).toContainText(title);
+  await deck(page).getByRole('button', { name: 'Stop' }).click();
+}
+
+/** The person moves the mouse to the right from the playhead, until the arrow says that something can move. 16 bars are in view. */
+async function startOfDrop(page: Page) {
+  const box = (await picture(page).boundingBox())!;
+  const names = 58;
+  const bar = (box.width - names) / 16;
+  const y = box.y + 60;
+  for (let x = box.x + names + (box.width - names) / 3 + 5; x < box.x + box.width; x += 5) {
+    await page.mouse.move(x, y);
+    if ((await picture(page).evaluate((element) => element.style.cursor)) === 'ew-resize') return { x: x + 5, y, bar };
+  }
+  throw new Error('There is no start of a section to the right of the playhead.');
+}
+
+test('drag the start of a section, name it with a key, and bring the original back', async ({ page, request, isMobile }) => {
+  test.skip(isMobile, 'A mouse and keys.');
+  const { id } = await newSession(request, `Sections ${Date.now()}`);
+  await openStep(page, id, 'explore');
+  await load(page, 'Hold The Line');
+  const [track] = ((await (await request.get('/api/library')).json()) as Library).tracks.filter((t) => t.title.startsWith('Hold The Line'));
+
+  const start = await startOfDrop(page);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 2 * start.bar, start.y, { steps: 6 });
+  await page.mouse.up();
+  await expect(changed(page)).toHaveText(/Sections changed by you/);
+  const drop = track.sections.findIndex((s) => s.label === 'drop');
+  const at = track.grid.firstDownbeat + (track.sections[drop].start + 2) * track.grid.period * 4;
+  await expect.poll(async () => (await editsOf(page))[track.id]?.sections?.length).toBe(track.sections.length);
+  expect((await editsOf(page))[track.id]!.sections![drop]).toEqual({ label: 'drop', at: expect.closeTo(at, 3) });
+  await deck(page).getByRole('button', { name: 'Stop' }).click();
+
+  await page.keyboard.press('e');
+  const row = deck(page).getByRole('group', { name: 'Section', exact: true });
+  await page.keyboard.press('5');
+  await expect(row.getByRole('button', { name: 'outro' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(/#explore/);
+  await page.keyboard.press('Escape');
+  await expect(row).toHaveCount(0);
+
+  await changed(page).click();
+  await expect(changed(page)).toHaveCount(0);
+  await expect.poll(async () => (await editsOf(page))[track.id]).toBeUndefined();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(changed(page)).toBeVisible();
+  await changed(page).click();
+  // Without an open part of the deck, a number goes to a step again.
+  await page.keyboard.press('4');
+  await expect(page).toHaveURL(/#build/);
+});
+
+test('go through the beat grids that are different in VirtualDJ: take one, keep one, take all with a different bar 1', async ({ page, request, isMobile }) => {
+  test.skip(isMobile, 'Keys.');
+  const { id } = await newSession(request, `Beat grids ${Date.now()}`);
+  await openStep(page, id, 'collect');
+  await page.getByRole('button', { name: 'Beat grids: 3 tracks are different in VirtualDJ' }).click();
+  const list = page.getByRole('list', { name: /different beat grid/ });
+  const rows = list.getByRole('listitem');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText('bar 1 is 2 beats later');
+  await expect(rows.nth(1)).toContainText('bar 1 is 1 beat later');
+  await expect(rows.nth(2)).toContainText(/all beats \d+ ms later/);
+
+  await page.getByRole('button', { name: /^Take VirtualDJ for all 2/ }).click();
+  await expect(rows.filter({ hasText: 'Keep Musicky' })).toHaveCount(1);
+  await expect.poll(async () => Object.values(await editsOf(page)).filter((edit) => edit.grid?.source === 'virtualdj').length).toBe(2);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(rows.filter({ hasText: 'Keep Musicky' })).toHaveCount(3);
+
+  await rows.nth(0).getByRole('button', { name: /^Hear/ }).click();
+  await expect(rows.nth(0)).toHaveAttribute('aria-current', 'true');
+  await page.keyboard.press('v');
+  await expect(rows.nth(0)).toContainText('VirtualDJ');
+  await expect(rows.nth(1)).toHaveAttribute('aria-current', 'true');
+  await page.keyboard.press('k');
+  await expect(rows.nth(1).getByRole('button', { name: 'Keep Musicky' })).toHaveCount(0);
+  await expect(changed(page)).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'to decide' })).toHaveText('1 of 3 tracks to decide');
+
+  await page.getByRole('button', { name: 'Back to Collect' }).click();
+  await page.getByRole('button', { name: 'Beat grids: 1 track is different in VirtualDJ' }).click();
+  await expect(rows).toHaveCount(1);
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => Object.values(await editsOf(page)).some((edit) => edit.grid)).toBe(false);
+});

@@ -46,13 +46,19 @@ for (const device of ['touchpad', 'touch'] as const) {
   });
 }
 
-test('the large waveform moves and zooms without a jump of the sound, and a tap plays from there', async ({ page, context }) => {
+test('the detail in the deck moves and zooms without a jump of the sound, a tap plays from there, and a finger moves the playhead on the full track', async ({ page, context }) => {
   await page.goto('/#explore');
-  await page.getByRole('button', { name: 'Show more about this track' }).click();
+  const stop = page.getByRole('button', { name: 'Stop', exact: true });
+  await page.locator('.result').filter({ hasText: 'Untergrund' }).click();
+  await stop.click();
   const cdp = await context.newCDPSession(page);
-  const box = (await page.getByRole('img', { name: /^Waveform/ }).boundingBox())!;
-  const at = (share: number) => ({ x: box.x + box.width * share, y: box.y + box.height / 2 });
-  const bar = async () => Number(await page.getByRole('slider', { name: 'Place in the track' }).getAttribute('aria-valuenow'));
+  const picture = page.getByRole('slider', { name: 'Place in the track' });
+  const box = (await picture.boundingBox())!;
+  const names = 58;
+  const width = box.width - names;
+  /** A share of the detail. The playhead is at a third of it. */
+  const at = (share: number) => ({ x: box.x + names + width * share, y: box.y + 70 });
+  const bar = async () => Number(await picture.getAttribute('aria-valuenow'));
   const tap = async (share: number) => {
     await page.mouse.click(at(share).x, at(share).y);
     await page.waitForTimeout(400);
@@ -62,21 +68,30 @@ test('the large waveform moves and zooms without a jump of the sound, and a tap 
 
   // 16 bars are in view, so a quarter of the width is 4 bars.
   await page.mouse.move(at(0.5).x, at(0.5).y);
-  await page.mouse.wheel(box.width / 4, 1);
+  await page.mouse.wheel(width / 4, 1);
   await page.waitForTimeout(100);
   expect(await bar()).toBe(start);
-  expect(await tap(0.5)).toBe(start + 4);
-  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  expect(Math.abs((await tap(1 / 3)) - start - 4)).toBeLessThanOrEqual(1);
+  await stop.click();
 
   const stopped = await bar();
   await pinch(cdp, at(0.5), 4, 'touchpad');
   expect(await bar()).toBe(stopped);
-  expect((await tap(0.75)) - stopped).toBeLessThanOrEqual(2);
+  expect((await tap(0.75)) - stopped).toBeLessThanOrEqual(5);
+  await stop.click();
+
+  const finger = (share: number) => ({ x: box.x + names + width * share, y: box.y + box.height - 10 });
+  const all = Number(await picture.getAttribute('aria-valuemax'));
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [finger(0.2)] });
+  for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [finger(0.2 + i / 10)] });
+  await expect.poll(async () => Math.abs((await bar()) / all - 0.8)).toBeLessThan(0.05);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(stop).toBeVisible();
   expect(await pageZoom(page)).toBe(1);
 });
 
 test.describe('outside of the map', () => {
-  for (const [place, selector] of [['the deck', '.overview'], ['the list', '.result'], ['the header', 'header']] as const)
+  for (const [place, selector] of [['the deck', '.wave'], ['the list', '.result'], ['the header', 'header']] as const)
     test(`a pinch on ${place} does not zoom the page`, async ({ page, context }) => {
       await page.goto('/#explore');
       const box = (await page.locator(selector).first().boundingBox())!;

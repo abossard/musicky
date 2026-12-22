@@ -33,7 +33,7 @@ type Work = 'song' | 'grid';
 const bars: Record<Work, number> = { song: 0, grid: 2 };
 const BARS = 16;
 /** Pixels for each bar on a small screen. */
-const SMALL_BAR = 72;
+const SMALL_BAR = 45;
 const DOUBLE_TAP_ZOOM = 2;
 /** The distance to a border that still counts, in pixels. */
 const REACH = { mouse: 7, pen: 12, touch: 22 } as const;
