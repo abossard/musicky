@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
+import { changeGrid, changeSections, withEdit, type TrackEdit } from '../core/edits';
+import { linkId, newLink } from '../core/graph';
 import type { ExportTargets } from '../core/types';
 import { prepareLibrary } from '../test/fixtures/make-library';
 import { openDatabase } from './database';
@@ -91,6 +93,63 @@ test('an export writes the tags, the cues and the list, and undo gives all files
   expect(look(music, virtualDjDir)).toEqual(before);
   await expect(exporter.undo(run.id)).rejects.toThrow('not in the files any more');
   expect(exporter.runs()).toMatchObject([{ id: run.id, state: { is: 'undone', written: 3 }, canUndo: false }]);
+});
+
+test('the decisions of the person go to VirtualDJ and travel in the files to a different library, and undo takes only them out', async () => {
+  const { id, act, tracks, paths, exporter, sessions, home, analysisDir, virtualDjDir, music } = await start('person', { ...ALL, grids: true });
+  const [first, second, third] = tracks;
+  const before = look(music, virtualDjDir);
+  const database = join(virtualDjDir, 'database.xml');
+  const gridIn = (path: string) => readCollection(virtualDjDir).get(path)!.grid!;
+  // A beat grid that came from VirtualDJ, and one that the person moved by one beat.
+  const same: TrackEdit['grid'] = { source: 'virtualdj', bpm: 124, period: gridIn(paths[0]).period, firstDownbeat: gridIn(paths[0]).phase + 40 * gridIn(paths[0]).period };
+  const sections = changeSections(first, { type: 'split', bar: 2, label: 'breakdown' });
+  const edits = { [first.id]: { grid: same, sections }, [second.id]: { grid: changeGrid(second.grid, { beats: 1 }) } };
+  const link = { ...newLink(first.id, second.id), rating: 3 as const, out: 40.5, note: 'on the voice' };
+  act({ type: 'edit', edits });
+  act({ type: 'link', link });
+  act({ type: 'aside', ids: [first.id], aside: true });
+
+  const plan = await exporter.plan(id);
+  expect(plan).toMatchObject({ list: 'Night one two', more: 'Night one two, more' });
+  expect(plan.changes.map((c) => [c.id, c.aside, c.mp3, c.virtualDj, c.gridStays])).toEqual([
+    [second.id, undefined, ['analysis', 'beat grid changed by you', '#peak #dark'], ['8 new cues', 'beat grid: bar 1 is 1 beat later', 'place 1'], undefined],
+    [third.id, undefined, ['analysis', '#peak'], ['new in the collection', '5 new cues', 'place 2'], undefined],
+    [first.id, true, ['analysis', 'beat grid of VirtualDJ', '1 section changed by you', '1 link', '#peak #vocal #deep_house'], ['8 new cues', 'place 1'], undefined],
+  ]);
+  const old = gridIn(paths[0]);
+  const run = await exporter.run(id);
+  expect(run).toMatchObject({ state: { is: 'done', written: 3, failed: [] }, more: 'Night one two, more' });
+  expect((await exporter.plan(id)).changes.map((c) => [c.mp3, c.virtualDj, c.upToDate])).toEqual(paths.map(() => [[], [], true]));
+  expect([gridIn(paths[0]), gridIn(paths[1]).phase]).toEqual([old, expect.closeTo(second.grid.firstDownbeat + second.grid.period, 5)]);
+  const listed = (name: string) => [...readFileSync(join(virtualDjDir, `MyLists/${name}.vdjfolder`), 'utf8').matchAll(/ path="([^"]*)"/g)].map(([, path]) => path);
+  expect([listed('Night one two'), listed('Night one two, more')]).toEqual([[paths[1], paths[2]], [paths[0]]]);
+
+  // A new Musicky with the same files, as on a different computer.
+  const db = openDatabase(join(home, 'other.db'));
+  onTestFinished(() => void db.close());
+  const send = vi.fn();
+  const library = createLibrary(db, { port: 0, production: false, pythonProject: '', home, analysisDir, virtualDjDir }, { send });
+  await library.refresh();
+  const other = createSessions(db);
+  const { person } = other.person();
+  expect(tracks.map((t) => withEdit(t, person.edits[t.id]))).toEqual(tracks.map((t) => withEdit(t, sessions.person().person.edits[t.id])));
+  expect(person.links).toEqual({ [linkId(first.id, second.id)]: link });
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'person' }));
+  // The original that the person brings back there stays, also when the file changes again.
+  const { id: night } = other.create('Other');
+  other.act(night, { type: 'edit', edits: { [first.id]: null } }, 0);
+  const { before: tag, after } = await previewMp3(paths[0], { tags: ['peak', 'other'] });
+  await replaceTag(paths[0], hashOf(tag), after);
+  await library.refresh();
+  expect(Object.keys(other.person().person.edits)).toEqual([second.id]);
+  await replaceTag(paths[0], hashOf(after), tag);
+
+  // VirtualDJ saves its file after the export. Only the work of Musicky goes away.
+  writeFileSync(database, readFileSync(database, 'utf8').replace('<Infos ', '<Infos PlayCount="3" '));
+  await expect(exporter.undo(run.id)).resolves.toMatchObject({ state: { is: 'undone', failed: [] } });
+  writeFileSync(database, readFileSync(database, 'utf8').replace(' PlayCount="3"', '').replace(/ <Song FilePath="[^"]*Glasshouse[^]*?<\/Song>\r\n/, ''));
+  expect(look(music, virtualDjDir)).toEqual(before);
 });
 
 test('a second export writes only what changed, and it replaces only the cues of Musicky', async () => {
