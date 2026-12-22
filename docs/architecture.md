@@ -33,6 +33,12 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 - `app/web/player.ts` is the one sound output. `player/machine.ts` says what can follow what: silent, loading, playing. Each sound has a number, so a late message of an earlier sound changes nothing. The clicks on the beats are exact: the clock of the browser can be 26 ms wrong in an MP3 file, so a short exact excerpt from the server tells where the file is.
 - `app/web/deck` is the work on one track. `editing.ts` is the machine of what is open and what the person holds, `camera.ts` is the machine of the seconds in view, and `changes.ts` says what a change makes of the edit. `surface.ts` connects them with the gestures and the picture, without React.
 
+## The river
+
+- `River.tsx` in `app/web/views/build/river` is the only interface. It gets the set, the links and the focus, and it says what the person did. It changes nothing itself.
+- `content.ts`, `layout.ts`, `camera.ts`, `focus.ts` and `hand.ts` are calculations with table tests. `focus.ts` and `hand.ts` are the two state machines. `stage.ts` connects them with the canvas and the gestures, and `painter.ts` draws one frame.
+- The same set always gives the same layout. The route and the links in a phase go on in time, and no cover is on another one.
+
 ## Writes to files of the person
 
 - Only the Export step writes to MP3 files and to VirtualDJ, and only after a click on Write.
