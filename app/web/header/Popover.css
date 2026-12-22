@@ -1,0 +1,10 @@
+.popover {
+  position-area: block-end span-inline-end; margin: 6px 0 0; padding: 14px; width: 380px; max-width: calc(100vw - 16px); max-height: min(560px, 78dvh);
+  border: 1px solid var(--line); border-radius: 8px; background: var(--raised); color: var(--ink); box-shadow: 0 10px 30px #0009;
+}
+.popover button:not(.quiet, .go, .danger) { background: var(--panel); }
+.popover button.quiet:hover:not(:disabled) { background: var(--line); }
+
+@media (max-width: 600px) {
+  .popover { position-area: block-end span-all; justify-self: stretch; margin-inline: 8px; width: auto; }
+}

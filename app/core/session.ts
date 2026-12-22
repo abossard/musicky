@@ -113,7 +113,7 @@ function regroup(groups: SessionState['groups'], ids: TrackId[], into: GroupId):
   return { ...groups, moves, added: groups.added.filter((id) => used.has(id)) };
 }
 
-const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+export const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Short words for undo, redo and the history. */
 export function describe(action: Action): string {

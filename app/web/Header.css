@@ -1,0 +1,51 @@
+.top h1.mark { flex: none; }
+.top-end { display: flex; align-items: center; gap: 4px 8px; margin-left: auto; }
+.top-end .segments { flex: none; }
+.top > button { flex: 0 1 auto; }
+.session-button { max-width: 340px; }
+.session-button > :not(.cut), .top .icon { flex: none; }
+.session-button .cut { font-weight: 600; }
+button.danger { background: var(--bad); border-color: var(--bad); color: var(--on-ink); font-weight: 700; }
+
+/* Panels of the header */
+.popover-part { border-top: 1px solid var(--line); padding-top: 12px; }
+.session-name { overflow-wrap: anywhere; }
+.name-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.popover .list > li:last-child, .popover .list > li:last-child > button { border-bottom: 0; }
+.popover .list { max-height: 300px; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.popover .list > li:has(> button.line) { border-bottom: 0; }
+.popover .list > li > button.line { padding-inline: 8px; border-radius: 4px; }
+.sessions { margin-inline: -8px; }
+.popover .list > li > button.line > small:last-child { grid-column: 1; }
+.snapshot { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: center; min-height: 60px; line-height: 1.25; }
+
+/* The sign of a running job */
+.job-sign { justify-content: flex-end; width: 260px; color: var(--dim); }
+.job-sign svg { flex: none; }
+.job-sign circle { fill: none; stroke: var(--line); stroke-width: 3; }
+.job-sign circle + circle { stroke: var(--ink); }
+.job-sign .turns { animation: turn 1.6s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+
+/* A snapshot against now */
+.compare { gap: 20px; }
+.compare-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.compare-head p { flex: 1 1 320px; }
+.compare-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 20px 32px; align-items: start; }
+.compare-parts h3 { margin-bottom: 4px; }
+.change { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 14px; align-items: center; padding: 8px 0; line-height: 1.25; }
+.change canvas { width: 110px; height: 30px; }
+
+@media (max-width: 900px) {
+  .job-sign { width: 40px; padding: 6px; justify-content: center; }
+  .job-sign .cut { display: none; }
+}
+@media (max-width: 600px) {
+  .top { gap: 6px; }
+  .top .mark { font-size: 26px; margin-right: 2px; }
+  .top .wide-only { display: none; }
+  .top > button { padding-inline: 10px; }
+  .top-end { gap: 2px; }
+  /* No space here. The step Collect shows that a job runs. */
+  .job-sign { display: none; }
+}
