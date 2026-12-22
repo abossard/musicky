@@ -10,7 +10,7 @@ if (config.production) {
 } else {
   await server.register(await import('@fastify/middie'));
   const { createServer } = await import('vite');
-  const vite = await createServer({ server: { middlewareMode: true, hmr: { server: server.server } } });
+  const vite = await createServer({ cacheDir: join(config.home, 'vite'), server: { middlewareMode: true, hmr: { server: server.server } } });
   server.use((req, res, next) => (req.url?.startsWith('/api/') ? next() : vite.middlewares(req, res, next)));
   server.addHook('onClose', () => vite.close());
 }
