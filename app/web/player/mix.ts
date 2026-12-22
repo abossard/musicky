@@ -114,14 +114,15 @@ export function playMix(first: Part, parts: AsyncGenerator<LoadedPart>, events: 
   const gate = createGate();
   const sources = new Set<AudioBufferSourceNode>();
   let heardAt = 0;
-  // A file that does not play has no effect: the parts tell the person what is wrong.
-  const file: Pick<SoundEvents, 'playing' | 'waiting' | 'ended' | 'failed'> = { ...events, ended() {}, failed() {} };
   let opening: FileSound | null = playFile(first.track.id, first.from, {
-    ...file,
     playing() {
       heardAt = context.currentTime;
       events.playing();
     },
+    waiting: events.waiting,
+    // A file that does not play has no effect here. Its excerpt then tells the person what is wrong.
+    ended() {},
+    failed() {},
   });
   /** Clock time of the start of the timeline. */
   let origin = NaN;
@@ -130,9 +131,10 @@ export function playMix(first: Part, parts: AsyncGenerator<LoadedPart>, events: 
 
   const reached = (time: number) => wait(Math.max(0, origin + time - context.currentTime));
 
-  /** The excerpt goes on where the file is now, or it starts at its beginning. */
+  /** The excerpt goes on where the file is now. It starts at its beginning when the file is silent, or when the excerpt comes much too late. */
   function takeOver({ part, buffer }: LoadedPart, soon: number) {
-    const now = part.track === first.track && opening?.now();
+    const file = part.track === first.track ? opening?.now() : null;
+    const now = file && file.end < part.to - part.fadeOut - 1 ? file : null;
     const clock = context.currentTime;
     const place = now ? endIn(channelsOf(buffer), now.piece, now.end - part.from, buffer.sampleRate) : clock - soon;
     origin = clock - place - part.at;

@@ -108,6 +108,7 @@ button.quiet.group-tools:hover { border-color: transparent; background: none; }
   .chosen-bar { bottom: 0; margin-bottom: 0; }
 }
 @media (max-width: 500px) {
+  .track-search { flex-basis: calc(100% - 104px); }
   .explore-top .drops { min-width: 44px; padding: 6px; }
   .drops .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
