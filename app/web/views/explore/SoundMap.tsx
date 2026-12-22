@@ -107,8 +107,11 @@ export function SoundMap(props: Props) {
   const follows = playing.mode === 'drops' && playing.playing;
   useEffect(() => {
     const track = current ? latest.current.byId.get(current) : undefined;
-    if (isPlaced(track)) stage.current?.visit(track, follows);
+    if (isPlaced(track)) stage.current?.[follows ? 'follow' : 'visit'](track);
   }, [current, follows]);
+  useEffect(() => {
+    if (follows) return () => stage.current?.follow(null);
+  }, [follows]);
 
   useEffect(() => {
     if (!lassoOn) return;

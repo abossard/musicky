@@ -21,23 +21,30 @@
 /* The blue of the set, bright enough for text. */
 .is-in-set { color: #7db4f2; }
 
-/* The panel beside the map: one scroll area, the search stays at the top */
-.explore-panel { display: flex; flex-direction: column; gap: 12px; margin: -16px -8px -16px -8px; padding: 0 8px 16px; scroll-padding: 120px 0 72px; }
+/* The panel beside the map: one scroll area. The search, the main action and the order stay at the top. */
+.explore-panel { display: flex; flex-direction: column; gap: 10px; margin: -16px -8px -16px -8px; padding: 0 8px 16px; scroll-padding: 118px 0 72px; }
 .explore-panel > * { flex: none; }
-.explore-top { position: sticky; top: 0; z-index: 2; display: grid; gap: 8px; margin-inline: -8px; padding: 16px 8px 10px; background: var(--panel); }
-.track-search { position: relative; }
+.explore-top { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 -8px -6px; padding: 16px 8px 8px; background: var(--panel); }
+.track-search { position: relative; flex: 1 1 130px; }
 .track-search svg { position: absolute; left: 12px; top: 11px; color: var(--dim); pointer-events: none; }
 .track-search input { padding-left: 38px; }
 .track-search input::placeholder { color: var(--dim); opacity: 1; }
+.explore-top .drops { min-width: 156px; }
+/* The start of the second line. */
+.result-count { flex: 1 0 calc(100% - 270px); }
+.filter-open { background: var(--bg); width: 104px; justify-content: space-between; }
+.filter-open svg { color: var(--dim); }
+.filter-open[aria-expanded='true'] svg { transform: rotate(180deg); }
+.explore-top select { width: 150px; }
 
-.tag-filter { display: flex; gap: 6px; padding-bottom: 4px; }
-.tag-filter button { flex: none; min-height: 34px; padding: 3px 12px; }
+.active-filters { gap: 6px; }
+.active-filters button { min-height: 34px; padding: 3px 10px 3px 12px; max-width: 100%; }
+.active-filters svg { flex: none; color: var(--dim); }
+.filters { display: grid; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.tag-filter { gap: 6px; }
+.tag-filter button { min-height: 34px; padding: 3px 12px; }
 
-.group-line { display: flex; gap: 4px; }
-.group-open { flex: 1; justify-content: space-between; background: var(--bg); }
-.group-open svg { flex: none; color: var(--dim); }
-.group-open[aria-expanded='true'] svg { transform: rotate(180deg); }
-.sound-groups { margin-top: 6px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+.sound-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
 .sound-groups li { position: relative; display: grid; border-bottom: 1px solid var(--line); }
 .sound-group { justify-content: space-between; min-height: 38px; padding: 4px 8px; border: 0; border-radius: 0; background: none; font: 800 19px/1.1 var(--title); letter-spacing: 0.01em; }
 .sound-group small { flex: none; font: 400 15px/1 var(--body); }
@@ -62,9 +69,6 @@ button.quiet.group-tools:hover { border-color: transparent; background: none; }
 .tag-choice button { min-height: 34px; padding: 3px 12px; }
 
 /* The list of tracks */
-.result-head { margin-bottom: -6px; }
-.result-head label { color: var(--dim); }
-.result-head select { width: auto; }
 .result-after { flex-wrap: nowrap; margin-block: -6px; }
 .result-after button { flex: none; margin-right: -8px; padding-inline: 8px; }
 .results { margin-inline: -8px; user-select: none; -webkit-touch-callout: none; }
@@ -87,8 +91,8 @@ button.quiet.group-tools:hover { border-color: transparent; background: none; }
 .no-result { padding: 24px 0; }
 .reveal { scroll-margin: 4px; }
 
-.chosen-bar { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 8px 8px 8px 14px; border: 1px solid var(--dim); border-radius: 8px; background: var(--raised); box-shadow: 0 6px 24px #000a; }
-.chosen-count { margin-right: auto; white-space: nowrap; }
+.chosen-bar { position: sticky; bottom: -16px; z-index: 2; display: flex; align-items: center; gap: 8px; margin: auto -8px -16px; padding: 8px; border-top: 1px solid var(--dim); background: var(--raised); }
+.chosen-count { margin-right: auto; }
 
 @media (max-width: 1240px) {
   .result { grid-template-columns: 42px minmax(0, 1fr) 46px 40px; }
@@ -97,10 +101,11 @@ button.quiet.group-tools:hover { border-color: transparent; background: none; }
 @media (max-width: 900px) {
   /* The sticky parts need a scroll area without padding. */
   .view.explore { height: 100%; overflow: auto; padding-block: 0; grid-template-rows: auto auto; gap: 0; }
-  .explore-map { height: 40dvh; min-height: 260px; margin-top: 14px; }
+  .explore-map { height: 34dvh; min-height: 230px; margin-top: 14px; }
   .tone-legend, .map-tools .map-zoom { display: none; }
   .explore-panel { overflow: visible; margin: 0; padding: 0 0 14px; }
   .explore-top { padding-top: 12px; }
+  .chosen-bar { bottom: 0; margin-bottom: 0; }
 }
 @media (hover: none) {
   /* No pointer can show the tools, so they are always there, in the place of the number. */

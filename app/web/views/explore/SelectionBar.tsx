@@ -2,24 +2,29 @@ import { IconTag, IconX } from '@tabler/icons-react';
 import { useState } from 'react';
 import { count } from '../../../core/session';
 import type { Track } from '../../../core/types';
-import { addToSet, notify, toggleTag, useStore } from '../../store';
+import { toggleTag, useStore } from '../../store';
 import { Menu } from './Menu';
 
+interface Props {
+  chosen: Track[];
+  tags: string[];
+  /** The list shows only these tracks. */
+  only: boolean;
+  onOnly(only: boolean): void;
+  onAdd(tracks: Track[]): void;
+  onClear(): void;
+}
+
 /** What the person can do with the tracks that are chosen in the list or on the map. */
-export function SelectionBar({ chosen, tags, onClear }: { chosen: Track[]; tags: string[]; onClear(): void }) {
+export function SelectionBar({ chosen, tags, only, onOnly, onAdd, onClear }: Props) {
   const set = useStore((s) => s.session.state.set);
   if (!chosen.length) return null;
   const inSet = new Set(set.map((item) => item.id));
-  const fresh = chosen.filter((t) => !inSet.has(t.id)).map((t) => t.id);
-  const add = () => {
-    addToSet(fresh);
-    notify(`${count(fresh.length, 'track')} added to the set.`);
-    onClear();
-  };
+  const fresh = chosen.filter((t) => !inSet.has(t.id));
   return (
     <div className="chosen-bar" role="group" aria-label="Chosen tracks">
-      <span className="chosen-count">{chosen.length} chosen</span>
-      <button className="go" disabled={!fresh.length} onClick={add}>{fresh.length ? `Add ${fresh.length} to the set` : 'All are in the set'}</button>
+      <button className="chosen-count" aria-pressed={only} title={only ? 'Show all tracks in the list' : 'Show only these tracks in the list'} onClick={() => onOnly(!only)}>{chosen.length} chosen</button>
+      <button className="go" disabled={!fresh.length} onClick={() => onAdd(fresh)}>{fresh.length ? `Add ${fresh.length} to the set` : 'All are in the set'}</button>
       <Menu label="Tag the chosen tracks" className="icon" face={<IconTag size={18} stroke={1.75} />}>
         <Tags chosen={chosen} tags={tags} />
       </Menu>

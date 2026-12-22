@@ -12,8 +12,10 @@ export interface Stage {
   size(): Size;
   /** Move the view, at once or softly. */
   look(camera: Camera, softly?: boolean): void;
-  /** Bring a point into view. `follow` puts it in the middle and comes nearer. */
-  visit(point: Point, follow: boolean): void;
+  /** Bring a point into view. */
+  visit(point: Point): void;
+  /** Put a point in the middle and come nearer. Null: go back to the view from before, if the person did not move it. */
+  follow(point: Point | null): void;
   hit(at: Point): Hit;
   tracksInside(lasso: readonly Point[]): TrackId[];
   dispose(): void;
@@ -29,6 +31,8 @@ export function createStage(canvas: HTMLCanvasElement, paper: HTMLCanvasElement,
   let scene: Scene = { dots: [], names: [], set: [], loaded: null, pointed: null, beat: null, lasso: [] };
   let camera = start;
   let goal: Camera | null = null;
+  /** The view from before the map followed the sound. */
+  let home: Camera | null = null;
   let size: Size = { width: paper.clientWidth, height: paper.clientHeight };
   let places = indexPlaces<TrackDot>([]);
   let brightest: TrackDot[] = [];
@@ -88,12 +92,24 @@ export function createStage(canvas: HTMLCanvasElement, paper: HTMLCanvasElement,
     },
     camera: () => camera,
     size: () => size,
-    look,
-    visit(point, follow) {
+    look(next, softly) {
+      home = null;
+      look(next, softly);
+    },
+    visit(point) {
       const { x, y } = screen(point);
       const inView = x > 40 && y > 70 && x < size.width - 40 && y < size.height - 40;
+      if (!inView) look({ ...point, zoom: (goal ?? camera).zoom }, true);
+    },
+    follow(point) {
       const { zoom } = goal ?? camera;
-      if (follow || !inView) look({ ...point, zoom: follow ? Math.max(FOLLOW_ZOOM, zoom) : zoom }, true);
+      if (point) {
+        home ??= goal ?? camera;
+        look({ ...point, zoom: Math.max(FOLLOW_ZOOM, zoom) }, true);
+      } else if (home) {
+        look(home, true);
+        home = null;
+      }
     },
     hit(at) {
       const name = names.find(({ box }) => at.x >= box.x && at.y >= box.y && at.x <= box.x + box.width && at.y <= box.y + box.height);

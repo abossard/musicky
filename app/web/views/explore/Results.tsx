@@ -6,6 +6,7 @@ import type { Track, TrackId } from '../../../core/types';
 import { Canvas } from '../../Canvas';
 import { Cover } from '../../Cover';
 import { drawStrip } from '../../draw/strip';
+import { hasKeyFocus } from '../../focus';
 import { player, usePlaying } from '../../player';
 import { act, addToSet, load, useStore } from '../../store';
 import type { Sorted } from './find';
@@ -21,38 +22,42 @@ interface Props {
   onSelect(ids: TrackId[]): void;
   /** Put the track into the choice, or take it out. */
   onChoose(id: TrackId): void;
-  /** Play the track, or stop it when it plays. */
-  onPlay(track: Track): void;
-  /** Play the drops from this track to the end of the list. */
-  onPlayDrops(from: Track): void;
+  /** The person pressed the track to hear it. */
+  onPress(track: Track): void;
+  onAdd(tracks: Track[]): void;
   onPoint(track: TrackId | null): void;
 }
 
 const ROW_HEIGHT = 58;
 const ROW_HEIGHT_WITH_FIT = 80;
 const KEY_REST = 110;
+/** The track in the deck when this list was last in view. */
+let lastCurrent: TrackId | null | undefined;
 const rowId = (id: TrackId) => `track-${id}`;
 const idUnder = (target: EventTarget | null) => (target as Element).closest<HTMLElement>('[data-track]')?.dataset.track;
 const typesText = (target: EventTarget | null) => target instanceof Element && !!target.closest('input, select, textarea, dialog, [popover]');
 
 /** The tracks as a list. The arrow keys work in the full view, not only when the list has the focus. */
-export function Results({ found, fits, notesUnplaced, selected, onSelect, onChoose, onPlay, onPlayDrops, onPoint }: Props) {
+export function Results({ found, fits, notesUnplaced, selected, onSelect, onChoose, onPress, onAdd, onPoint }: Props) {
   const set = useStore((s) => s.session.state.set);
   const current = useStore((s) => s.current);
   const playing = usePlaying();
-  const [reveal, setReveal] = useState<{ index: number } | null>(null);
+  const height = fits ? ROW_HEIGHT_WITH_FIT : ROW_HEIGHT;
+  const place = (id: TrackId | null) => found.findIndex((t) => t.id === id);
+  const placeOnScreen = (index: number) => (index < 0 ? null : { top: index * height, height });
+  const [reveal, setReveal] = useState(() => (lastCurrent === undefined || current === lastCurrent ? null : placeOnScreen(place(current))));
   /** The row for the keys. It goes to the track in the deck, but it can be ahead while the person holds an arrow key. */
   const [cursor, setCursor] = useState(current);
   const [seen, setSeen] = useState(current);
   if (seen !== current) {
     setSeen(current);
     setCursor(current);
+    setReveal(placeOnScreen(place(current)));
   }
   const anchor = useRef<TrackId | null>(null);
   const rest = useRef(0);
   const inSet = new Set(set.map((item) => item.id));
 
-  const place = (id: TrackId | null) => found.findIndex((t) => t.id === id);
   function selectRange(to: number) {
     const from = Math.max(0, place(anchor.current ?? cursor));
     anchor.current = found[from].id;
@@ -66,12 +71,12 @@ export function Results({ found, fits, notesUnplaced, selected, onSelect, onChoo
     if (range) selectRange(index);
     else anchor.current = track.id;
     setCursor(track.id);
-    setReveal({ index });
+    setReveal(placeOnScreen(index));
     // The deck and the sound follow when the person rests on a track.
     clearTimeout(rest.current);
     rest.current = window.setTimeout(() => {
       const { playing: sounds, mode } = player.state();
-      if (sounds && mode === 'drops') return onPlayDrops(track);
+      if (sounds && mode === 'drops') return player.skipTo(track);
       load(track.id);
       if (sounds) player.play(track);
     }, KEY_REST);
@@ -83,8 +88,8 @@ export function Results({ found, fits, notesUnplaced, selected, onSelect, onChoo
     if (event.key === 'ArrowDown') step(1, event.shiftKey);
     else if (event.key === 'ArrowUp') step(-1, event.shiftKey);
     else if (event.key === 'Enter' && cursor && place(cursor) >= 0) {
-      if ((event.target as Element).closest('button')) return;
-      addToSet(selected.has(cursor) ? found.filter((t) => selected.has(t.id)).map((t) => t.id) : [cursor]);
+      if (event.repeat || hasKeyFocus(event.target as Element)) return;
+      onAdd(found.filter((t) => (selected.has(cursor) ? selected.has(t.id) : t.id === cursor)));
     } else if (event.key === 'a' && command) onSelect(found.map((t) => t.id));
     else if (event.key === 'Escape' && selected.size) onSelect([]);
     else return;
@@ -100,6 +105,8 @@ export function Results({ found, fits, notesUnplaced, selected, onSelect, onChoo
       clearTimeout(rest.current);
     };
   }, []);
+
+  useEffect(() => void (lastCurrent = current), [current]);
 
   const list = useRef<HTMLDivElement>(null);
   const choose = useRef(onChoose);
@@ -120,10 +127,10 @@ export function Results({ found, fits, notesUnplaced, selected, onSelect, onChoo
     if (event.shiftKey) return selectRange(place(track.id));
     anchor.current = track.id;
     if (event.metaKey || event.ctrlKey) return onChoose(track.id);
-    onPlay(track);
+    // The second click of a double click must not stop the sound.
+    if (event.detail < 2) onPress(track);
   };
 
-  const height = fits ? ROW_HEIGHT_WITH_FIT : ROW_HEIGHT;
   return (
     <div
       ref={list}

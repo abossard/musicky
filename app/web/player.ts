@@ -130,6 +130,7 @@ function dropsFrom(place: number) {
   if (!tracks.length) return player.stop();
   const first = dropPart(tracks[0], null);
   begin({ id: first.track.id, mode: 'drops' }, first.from, (events) => playMix(first, dropParts(tracks), events), { onTrack: drops.onTrack });
+  drops.onTrack(first.track);
 }
 
 export const player: Player = {

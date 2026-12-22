@@ -50,7 +50,11 @@ const NAME_FONT = '800 20px "Sofia Sans Extra Condensed Variable", "Arial Narrow
 const SMALL_NAME_FONT = NAME_FONT.replace('20px', '17px');
 const TITLE_FONT = '600 14px "Sofia Sans Variable", sans-serif';
 const NAME_HEIGHT = 26;
+/** On a small map, the names of the largest groups are enough until the person comes nearer. */
+const SMALL_MAP = { width: 500, names: 4, zoom: 1.6 };
 const MAX_TITLES = 45;
+/** A set with more tracks has a quiet line, and only the way to and from the track in the deck is clear. */
+const LONG_SET = 20;
 /** The mean distance between dots, in pixels: from the first title to all titles. */
 const TITLE_SPACE = { first: 52, all: 72 };
 /** The buttons are here. No text goes behind them. */
@@ -87,25 +91,36 @@ export function createPainter(paper: HTMLCanvasElement, onFonts: () => void): (s
   });
 
   const screen = (point: Point) => toScreen(view.camera, size, point);
-  const nameFont = () => (size.width < 500 ? SMALL_NAME_FONT : NAME_FONT);
+  const nameFont = () => (size.width < SMALL_MAP.width ? SMALL_NAME_FONT : NAME_FONT);
 
   function around(point: Point, radius: number): Box {
     const { x, y } = screen(point);
     return { x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius };
   }
 
-  function paintSet() {
-    const line = scene.set.map(screen);
-    g.strokeStyle = g.fillStyle = COLOR.drop;
-    g.lineWidth = 2;
-    g.lineJoin = 'round';
+  function paintLine(line: readonly Point[], width: number, alpha: number) {
+    g.lineWidth = width;
+    g.globalAlpha = alpha;
     g.beginPath();
     line.forEach(({ x, y }) => g.lineTo(x, y));
     g.stroke();
+    g.globalAlpha = 1;
+  }
+
+  function paintSet() {
+    const line = scene.set.map(screen);
+    g.strokeStyle = g.fillStyle = COLOR.drop;
+    g.lineJoin = 'round';
+    const isLong = line.length > LONG_SET;
+    paintLine(line, isLong ? 1.5 : 2, isLong ? 0.3 : 1);
+    const { loaded } = scene;
+    const now = loaded ? scene.set.findIndex(({ x, y }) => x === loaded.x && y === loaded.y) : -1;
+    if (isLong && now >= 0) paintLine(line.slice(Math.max(0, now - 1), now + 2), 2.5, 1);
     g.strokeStyle = GROUND;
+    g.lineWidth = 2;
     for (const { x, y } of line) {
       g.beginPath();
-      g.arc(x, y, 6.5, 0, 7);
+      g.arc(x, y, Math.max(4, 6.5 * dotSize), 0, 7);
       g.fill();
       g.stroke();
     }
@@ -160,12 +175,21 @@ export function createPainter(paper: HTMLCanvasElement, onFonts: () => void): (s
   function paintName({ text, state }: GroupName, { x, y, width, height }: Box) {
     g.font = nameFont();
     g.textBaseline = 'middle';
-    g.fillStyle = state === 'chosen' ? INK : GROUND;
-    g.beginPath();
-    g.roundRect(x, y, width, height, 4);
-    g.fill();
+    const at = [x + 7, y + height / 2 + 1] as const;
+    if (state === 'chosen') {
+      g.fillStyle = INK;
+      g.beginPath();
+      g.roundRect(x, y, width, height, 4);
+      g.fill();
+    } else {
+      // Only an edge around the letters, so that the dots behind the name stay in view.
+      g.strokeStyle = GROUND;
+      g.lineWidth = 6;
+      g.lineJoin = 'round';
+      g.strokeText(text, ...at);
+    }
     g.fillStyle = { plain: INK, quiet: DIM, chosen: GROUND }[state];
-    g.fillText(text, x + 7, y + height / 2 + 1);
+    g.fillText(text, ...at);
   }
 
   function paintLasso() {
@@ -192,15 +216,17 @@ export function createPainter(paper: HTMLCanvasElement, onFonts: () => void): (s
     if (scene.pointed) ring(scene.pointed, 9, 2);
     if (scene.loaded) ring(scene.loaded, 11 + (scene.beat && !stillness.matches ? 5 * (1 - scene.beat()) ** 3 : 0), 3);
     const playing = scene.loaded && scene.beat && titleBox(scene.loaded, RING_SPACE);
+    const isSmall = size.width < SMALL_MAP.width && view.camera.zoom < SMALL_MAP.zoom;
+    const names = isSmall ? scene.names.slice(0, SMALL_MAP.names) : scene.names;
     const boxes = placeNames(
-      scene.names.map((name) => ({ at: screen(name), width: widthOf(name.text, nameFont()) + 14 })),
+      names.map((name) => ({ at: screen(name), width: widthOf(name.text, nameFont()) + 14 })),
       NAME_HEIGHT,
       { x: 0, y: TOOLS_HEIGHT, width: size.width, height: size.height - TOOLS_HEIGHT },
       [...(playing ? [playing] : []), ...(scene.loaded ? [around(scene.loaded, 12)] : [])],
     );
-    const placed = scene.names.flatMap(({ id }, i) => (boxes[i] ? [{ id, box: boxes[i] }] : []));
+    const placed = names.flatMap(({ id }, i) => (boxes[i] ? [{ id, box: boxes[i] }] : []));
     paintTitles(placed.map((n) => n.box), playing);
-    scene.names.forEach((name, i) => boxes[i] && paintName(name, boxes[i]));
+    names.forEach((name, i) => boxes[i] && paintName(name, boxes[i]));
     paintLasso();
     return placed;
   };

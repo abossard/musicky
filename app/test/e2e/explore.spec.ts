@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { Session } from '../../core/types';
+import type { Library, Session, SessionInfo } from '../../core/types';
 
 /** Each test works in its own new session, so it never sees the changes of a different test. */
 test.beforeEach(async ({ page, request }) => {
@@ -11,19 +11,59 @@ test.beforeEach(async ({ page, request }) => {
 
 const found = (page: Page) => page.getByRole('region', { name: 'Find tracks' }).getByRole('status');
 const tracks = (page: Page) => page.getByRole('listbox', { name: 'Tracks' }).getByRole('option');
+const playButton = (page: Page) => page.getByRole('region', { name: 'Deck' }).getByRole('button', { name: /^(Play|Stop)$/ });
 const inSet = (page: Page, text: string) => expect(page.getByRole('button', { name: /^Build/ })).toContainText(text);
 
 test('find a track, hear it, put it into the set, and undo', async ({ page }) => {
   await page.getByRole('searchbox', { name: 'Search' }).fill('grusse 121-122');
   await expect(found(page)).toHaveText('1 track');
-  await tracks(page).first().click();
+  // From the search to the set without the pointer.
+  await page.keyboard.press('Enter');
   await expect(page.locator('.deck')).toContainText('Ålesund');
+  await expect(playButton(page)).toHaveText('Stop');
   await page.keyboard.press('Enter');
   await inSet(page, '1 in set');
   await page.getByRole('button', { name: 'Remove Ålesund from the set' }).click();
   await inSet(page, '0 in set');
   await page.reload();
   await expect(found(page)).toHaveText('1 track');
+});
+
+test('the drops go on from a track in the list, and Enter adds the track after a click on a button', async ({ page, isMobile }) => {
+  await page.getByRole('button', { name: 'Play the drops' }).click();
+  await expect(tracks(page).and(page.locator('[data-sounds]'))).toBeInViewport();
+  await page.getByRole('button', { name: 'Next drop' }).click();
+  const row = page.locator('.result:not([data-sounds])').first();
+  const title = (await row.locator('.result-name span').textContent())!;
+  await row.click();
+  await expect(page.locator('.deck')).toContainText(title);
+  await expect(page.getByRole('button', { name: 'Stop the drops' })).toBeVisible();
+  // The second click of a double click does not stop the sound.
+  await page.getByRole('button', { name: 'Stop the drops' }).click();
+  await row.dblclick();
+  await expect(playButton(page)).toHaveText('Stop');
+  if (isMobile) return;
+  await page.getByRole('button', { name: 'Surprise me' }).click();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(/^Added: /)).toBeVisible();
+  await inSet(page, '1 in set');
+  await expect(playButton(page)).toHaveText('Stop');
+});
+
+test('a filter that hides a track says so, and one click shows it', async ({ page, request }) => {
+  const { tracks: all } = (await (await request.get('/api/library')).json()) as Library;
+  const [track] = all;
+  const other = all.find((t) => t.folder !== track.folder)!.folder;
+  const [session] = (await (await request.get('/api/sessions')).json()) as SessionInfo[];
+  const { step } = (await (await request.get(`/api/sessions/${session.id}`)).json()) as Session;
+  await request.post(`/api/sessions/${session.id}/actions`, { data: { action: { type: 'scope', folders: [other] }, step } });
+  await page.reload();
+  await page.getByRole('searchbox', { name: 'Search' }).fill(track.title);
+  await expect(found(page)).toHaveText('0 tracks');
+  await expect(page.getByRole('button', { name: `Folder ${other}` })).toBeVisible();
+  await page.getByRole('button', { name: /^Show \d+ tracks? from all music$/ }).click();
+  await expect(tracks(page).filter({ hasText: track.title }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: `Folder ${other}` })).toHaveCount(0);
 });
 
 test('a line around the map chooses all tracks for the set', async ({ page }) => {
@@ -45,7 +85,7 @@ test('rename, split and merge a sound group, each with one undo', async ({ page 
     await page.getByRole('button', { name: `Change the group ${name}` }).click();
     await page.locator('[popover]:popover-open').getByRole('button', { name: action, exact: true }).click();
   };
-  await page.getByRole('button', { name: 'All sound groups' }).click();
+  await page.getByRole('button', { name: 'Filter' }).click();
   const groups = page.getByRole('list', { name: 'Sound groups' }).getByRole('listitem');
   await expect(groups).toHaveCount(3);
 

@@ -5,8 +5,8 @@ interface Props<T> {
   rowHeight: number;
   /** The element for one row. It must have a key, and `top` as its distance from the start of the list. */
   row(item: T, top: number): ReactNode;
-  /** Scroll this row into view when the value changes. */
-  reveal: { index: number } | null;
+  /** Scroll this part of the list into view when the value changes. */
+  reveal: { top: number; height: number } | null;
 }
 
 const SPARE_ROWS = 4;
@@ -40,11 +40,11 @@ export function VirtualList<T>({ items, rowHeight, row, reveal }: Props<T>) {
     if (!reveal) return;
     const marker = document.createElement('i');
     marker.className = 'reveal';
-    marker.style.cssText = `position:absolute;top:${reveal.index * rowHeight}px;height:${rowHeight}px`;
+    marker.style.cssText = `position:absolute;top:${reveal.top}px;height:${reveal.height}px`;
     list.current!.append(marker);
     marker.scrollIntoView({ block: 'nearest' });
     marker.remove();
-  }, [reveal, rowHeight]);
+  }, [reveal]);
 
   return (
     <div ref={list} role="presentation" style={{ position: 'relative', height: items.length * rowHeight }}>

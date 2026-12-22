@@ -3,6 +3,7 @@ import type { Track } from '../../../core/types';
 import { matcher, sortTracks, tagsOf, type Sort } from './find';
 import { splitGroup } from './split';
 import { toneScale } from './tone';
+import { mixedOrder } from './tour';
 
 type Change = Partial<Track> & { bpm?: number };
 const track = (id: string, { bpm = 124, ...change }: Change = {}): Track => ({
@@ -14,7 +15,7 @@ const track = (id: string, { bpm = 124, ...change }: Change = {}): Track => ({
 describe('search', () => {
   const tracks = [
     track('Cola', { artist: 'CamelPhat & Elderbrook', bpm: 122, key: '5B', genres: ['Melodic House & Techno', 'Tech House'] }),
-    track('Déjà Vu 1999', { artist: 'Beyoncé', bpm: 125.6, key: '8A', tags: ['Warm up'] }),
+    track('Déjà Vu 1999', { artist: 'Beyoncé', bpm: 125.6, key: '8A', tags: ['Warm up'], folder: '_03_BANGERS' }),
     track('Bad 8A', { artist: 'Tiësto & KØLSCH', bpm: 126, key: '1B' }),
   ];
   test.each([
@@ -32,6 +33,7 @@ describe('search', () => {
     ['#warm', 1],
     ['tech house', 1],
     ['warm 8A 125-126', 1],
+    ['bangers', 1],
     ['nothing', 0],
   ])('"%s" finds %d', (text, count) => expect(tracks.filter(matcher(text, [])).length).toBe(count));
 
@@ -62,6 +64,13 @@ describe('sort', () => {
     expect(next.map((t) => t.id)).not.toContain('b');
     expect(fits?.get('best')?.good).toBe(true);
   });
+});
+
+test('the tour plays one version of each song, and the groups take turns', () => {
+  const songs = ['a', 'b', 'c', 'd', 'e', 'f'].flatMap((name, i) => [track(`${name} (Radio Edit)`, { group: i % 2 }), track(`${name} (Remix)`, { group: i % 2 })]);
+  const tour = mixedOrder(songs);
+  expect(tour.map((t) => t.title[0]).toSorted().join('')).toBe('abcdef');
+  for (const i of [0, 2, 4]) expect(tour[i].group).not.toBe(tour[i + 1].group);
 });
 
 describe('split of a group', () => {

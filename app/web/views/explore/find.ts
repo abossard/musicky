@@ -11,7 +11,7 @@ const words = new WeakMap<Track, string>();
 function wordsOf(track: Track): string {
   const known = words.get(track);
   if (known !== undefined) return known;
-  const text = plain([track.artist, track.title, ...track.tags.map((t) => `#${t}`), ...(track.genres ?? [])].join(' '));
+  const text = plain([track.artist, track.title, ...track.tags.map((t) => `#${t}`), ...(track.genres ?? []), track.folder].join(' '));
   words.set(track, text);
   return text;
 }
@@ -30,13 +30,13 @@ function testFor(word: string): Test {
   return hasWord;
 }
 
-/** Reads a search such as "camelphat 8A 124-126". Each word must match the artist, title, tag, genre, key or BPM. `tags` are tags or genres. */
+/** Reads a search such as "camelphat 8A 124-126". Each word must match the artist, title, tag, genre, folder, key or BPM. `tags` are tags or genres. */
 export function matcher(text: string, tags: readonly string[]): Test {
   const tests = plain(text).replace(/(\d)\s*[-–]\s*(\d)/g, '$1-$2').split(/\s+/).filter(Boolean).map(testFor);
   return (track) => tags.every((tag) => track.tags.includes(tag) || track.genres?.includes(tag)) && tests.every((test) => test(track));
 }
 
-export const SORTS = { name: 'Name', bpm: 'BPM', key: 'Key', energy: 'Energy', next: 'Good next track' } as const;
+export const SORTS = { name: 'By name', bpm: 'By BPM', key: 'By key', energy: 'By energy', next: 'Good next track' } as const;
 export type Sort = keyof typeof SORTS;
 
 const { compare } = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
