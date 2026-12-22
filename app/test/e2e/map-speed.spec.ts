@@ -1,0 +1,71 @@
+import { expect, test, type Page } from '@playwright/test';
+import type { Library, Track } from '../../core/types';
+
+const COUNT = 10_000;
+/** The full version of Chromium uses the graphics card, also without a window. */
+test.use({ channel: 'chromium' });
+
+/** 10,000 tracks in 12 clouds, the same in each run. */
+function largeLibrary(): Library {
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const clouds = Array.from({ length: 12 }, (_, id) => ({ id, name: `Cloud ${id + 1}`, words: [], x: 0.1 + 0.8 * random(), y: 0.1 + 0.8 * random() }));
+  const tracks = Array.from({ length: COUNT }, (_, i): Track => {
+    const cloud = clouds[i % clouds.length];
+    const near = (middle: number) => Math.min(1, Math.max(0, middle + (random() + random() + random() - 1.5) * 0.2));
+    return {
+      id: `track-${i}`, file: `${i}.mp3`, folder: 'large', artist: `Artist ${i % 700}`, title: `Track ${i}`, key: `${1 + (i % 12)}A`, energy: 4 + (i % 5), duration: 300,
+      grid: { bpm: 120 + (i % 12), period: 0.5, firstDownbeat: 0, confidence: 99 }, bars: 100, sections: [{ label: 'drop', start: 32, end: 100, energy: 10, confidence: 90, nominal: false }],
+      loud: '5'.repeat(100), x: near(cloud.x), y: near(cloud.y), group: cloud.id, tags: [], cues: 0, inVirtualDj: false, answers: 0, sources: [], missing: false,
+    };
+  });
+  const coverage = { tracks: COUNT, missing: 0, candidates: {}, withKey: COUNT, withEnergy: COUNT, inVirtualDj: 0, withAnswers: 0 };
+  return { tracks, groups: clouds.map(({ id, name, words }) => ({ id, name, words })), coverage, version: 'large' };
+}
+
+/** Records the time between frames while `work` runs. */
+async function framesDuring(page: Page, work: () => Promise<void>): Promise<number[]> {
+  await page.evaluate(() => {
+    const times: number[] = [];
+    const tick = (now: number) => {
+      times.push(now);
+      if (times.length < 2000) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    Object.assign(window, { frameTimes: times });
+  });
+  await work();
+  const times = await page.evaluate(() => (window as unknown as { frameTimes: number[] }).frameTimes);
+  return times.slice(1).map((time, i) => time - times[i]).sort((a, b) => a - b);
+}
+
+test('the sound map stays fast with 10,000 tracks', async ({ page, browserName }, testInfo) => {
+  test.skip(browserName !== 'chromium' || !!testInfo.project.use.isMobile, 'One desktop browser is enough for this measurement.');
+  await page.route('**/api/library', (route) => route.fulfill({ json: largeLibrary() }));
+  await page.goto('/#explore');
+  await expect(page.getByText('10000 tracks').last()).toBeVisible();
+  const renderer = await page.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    const info = gl?.getExtension('WEBGL_debug_renderer_info');
+    return info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'none';
+  });
+  test.skip(/none|SwiftShader|llvmpipe/i.test(renderer), `There is no graphics card: ${renderer}`);
+
+  // The first press starts the sound output of the computer. That is not a part of this measurement.
+  await page.getByRole('button', { name: 'Show the full map' }).click();
+  const box = (await page.getByRole('img', { name: /Sound map/ }).boundingBox())!;
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(middle.x, middle.y);
+  const frames = await framesDuring(page, async () => {
+    for (let i = 0; i < 40; i++) await page.mouse.wheel(0, i < 30 ? -40 : 40);
+    await page.mouse.down();
+    for (let i = 0; i < 80; i++) await page.mouse.move(middle.x + 200 * Math.sin(i / 9), middle.y + 120 * Math.cos(i / 7));
+    await page.mouse.up();
+  });
+  const at = (share: number) => frames[Math.floor(share * (frames.length - 1))];
+  const report = `${frames.length} frames, median ${at(0.5).toFixed(1)} ms, 95% below ${at(0.95).toFixed(1)} ms, longest ${at(1).toFixed(1)} ms, ${renderer}`;
+  console.log(report);
+  testInfo.annotations.push({ type: 'speed', description: report });
+  expect(at(0.5)).toBeLessThan(18);
+  expect(at(0.95)).toBeLessThan(34);
+});

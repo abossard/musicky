@@ -17,8 +17,9 @@ export function VirtualList<T>({ items, rowHeight, row, reveal }: Props<T>) {
   const [range, setRange] = useState({ from: 0, to: 20 });
 
   useEffect(() => {
+    const element = list.current!;
     const measure = () => {
-      const { top } = list.current!.getBoundingClientRect();
+      const { top } = element.getBoundingClientRect();
       const from = Math.max(0, Math.floor(-top / rowHeight) - SPARE_ROWS);
       const to = Math.max(0, Math.ceil((innerHeight - top) / rowHeight) + SPARE_ROWS);
       setRange((old) => (old.from === from && old.to === to ? old : { from, to }));
@@ -28,7 +29,7 @@ export function VirtualList<T>({ items, rowHeight, row, reveal }: Props<T>) {
     addEventListener('scroll', measure, { capture: true, passive: true });
     const observer = new ResizeObserver(measure);
     observer.observe(document.body);
-    observer.observe(list.current!.parentElement!);
+    observer.observe(element.parentElement!);
     return () => {
       removeEventListener('scroll', measure, { capture: true });
       observer.disconnect();
