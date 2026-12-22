@@ -64,7 +64,7 @@ function Loaded({ track }: { track: Track }) {
           <Cover id={track.id} size={isSmall ? 48 : 92} opens />
           <div className="deck-name">
             <h3 title={track.title}>{track.title}</h3>
-            <small className="cut"><ArtistNames track={track} /></small>
+            <small className="cut"><ArtistNames track={track} /><Release track={track} /></small>
           </div>
           <Facts track={track} />
           <div className="deck-actions">
@@ -83,6 +83,12 @@ function Loaded({ track }: { track: Track }) {
       </div>
     </>
   );
+}
+
+/** Year, genre and label. The click on the picture shows all of it. */
+function Release({ track: { release, genres = [] } }: { track: Track }) {
+  const text = [release?.year, ...genres.slice(0, 2), release?.label].filter(Boolean).join(' · ');
+  return text && <span className="deck-release cut" title={text}>{text}</span>;
 }
 
 const NAMES = { grid: 'Beat grid', sections: 'Sections' } as const;
