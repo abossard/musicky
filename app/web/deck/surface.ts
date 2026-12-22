@@ -99,7 +99,11 @@ export function createSurface({ box, canvas, back }: Parts): Surface {
   const stopWatching = editing.subscribe(() => {
     const state = editing.now();
     if (!picture) return;
-    if (work !== workOf(state)) zoomTo(bars[(work = workOf(state))]);
+    if (work !== workOf(state)) {
+      work = workOf(state);
+      zoomTo(bars[work]);
+      change({ type: 'back' });
+    }
     if (state.is === 'border' || state.is === 'beats') {
       const track = draft(state);
       wave.show({ ...picture, track });

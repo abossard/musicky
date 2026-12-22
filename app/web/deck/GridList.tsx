@@ -57,6 +57,7 @@ export function GridList({ onClose }: { onClose: () => void }) {
   const byId = useStore((s) => s.byId);
   const edits = useStore((s) => s.person.edits);
   const decisions = useMemo(() => new Map(all.map(({ track }) => [track.id, decisionOf(sourceOf(track.id) ?? track, edits[track.id])])), [all, edits]);
+  const left = [...decisions.values()].filter((decision) => decision === null).length;
   const list = useRef<HTMLOListElement>(null);
   const rest = useRef(0);
   const place = rows.findIndex((row) => row.track.id === current);
@@ -128,7 +129,7 @@ export function GridList({ onClose }: { onClose: () => void }) {
           <IconArrowLeft size={18} stroke={1.75} />
         </button>
         <h2>Beat grids in VirtualDJ</h2>
-        <span className="dim" role="status">{open.length ? `${open.length} of ${count(all.length, 'track')} to decide` : 'All decided'}</span>
+        <span className="dim" role="status">{left ? `${left} of ${count(all.length, 'track')} to decide` : 'All decided'}</span>
       </div>
       <p className="dim grids-how">Play a track to hear its clicks, first the ones of Musicky, then the ones of VirtualDJ. Keep the grid that is on the beat. The files do not change.</p>
       <div className="row">

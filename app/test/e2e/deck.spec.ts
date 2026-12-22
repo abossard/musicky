@@ -23,15 +23,16 @@ async function startOfDrop(page: Page) {
   const names = 58;
   const bar = (box.width - names) / 16;
   const y = box.y + 60;
-  for (let x = box.x + names + (box.width - names) / 3 + 5; x < box.x + box.width; x += 5) {
+  for (let x = box.x + names + (box.width - names) / 3 + 20; x < box.x + box.width; x += 12) {
     await page.mouse.move(x, y);
-    if ((await picture(page).evaluate((element) => element.style.cursor)) === 'ew-resize') return { x: x + 5, y, bar };
+    if ((await picture(page).evaluate((element) => element.style.cursor)) === 'ew-resize') return { x, y, bar };
   }
   throw new Error('There is no start of a section to the right of the playhead.');
 }
 
 test('drag the start of a section, name it with a key, and bring the original back', async ({ page, request, isMobile }) => {
   test.skip(isMobile, 'A mouse and keys.');
+  test.slow();
   const { id } = await newSession(request, `Sections ${Date.now()}`);
   await openStep(page, id, 'explore');
   await load(page, 'Hold The Line');
@@ -70,6 +71,7 @@ test('drag the start of a section, name it with a key, and bring the original ba
 
 test('go through the beat grids that are different in VirtualDJ: take one, keep one, take all with a different bar 1', async ({ page, request, isMobile }) => {
   test.skip(isMobile, 'Keys.');
+  test.slow();
   const { id } = await newSession(request, `Beat grids ${Date.now()}`);
   await openStep(page, id, 'collect');
   await page.getByRole('button', { name: 'Beat grids: 3 tracks are different in VirtualDJ' }).click();

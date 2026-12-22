@@ -19,7 +19,8 @@
 @media (max-width: 900px) {
   .grids-rows > li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding-block: 8px; }
   .grids-track { min-height: 44px; }
-  .grids-words { grid-column: 1 / -1; grid-row: 2; }
+  .grids-track { grid-column: 1 / -1; }
+  .grids-words { font-size: 14px; }
   .grids-words small { display: none; }
   .grids kbd { display: none; }
   .grids-kinds { overflow-x: auto; scrollbar-width: none; }
@@ -29,4 +30,5 @@
   .grids-how { display: none; }
   /* The list needs the space. Its rows have the two decisions, so only the clicks stay in the deck. */
   .app:has(.grids) .deck-row > :is(.deck-group:nth-of-type(-n + 3), .grid-original, .grid-take) { display: none; }
+  .app:has(.grids) .deck-row > .push { order: 3; }
 }
