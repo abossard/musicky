@@ -18,6 +18,7 @@ export function Coverage() {
   const sections = Math.max(allin1, edmformer);
   const parts: Part[] = [
     { name: 'On the sound map', tracks: tracks.filter((t) => t.x != null).length, job: 'map' },
+    { name: 'Full waveform', tracks: coverage.withWave, job: 'waves' },
     { name: 'Drops with a second look', tracks: dropdetector, job: 'dropdetector' },
     // The program for this needs more memory than most computers have, so there is no button for it.
     ...(sections ? [{ name: 'Sections with a second look', tracks: sections }] : []),
@@ -29,6 +30,7 @@ export function Coverage() {
   return (
     <>
       <dl className="meter knows">{parts.map((part) => <Row key={part.name} part={part} all={coverage.tracks} busy={busy} />)}</dl>
+      {coverage.withWave < coverage.tracks && <p className="dim">A full waveform shows the voice, the melody and the drums at each moment. It can take some hours for all tracks. You can stop it and continue later. A track that you open comes first.</p>}
       {dropdetector < coverage.tracks && <p className="dim">A second look makes the drops more exact. It can take hours. You can stop it and continue later.</p>}
       <p className="dim">Key and energy come from the tags of Mixed In Key.</p>
     </>

@@ -64,6 +64,15 @@ export const api = {
   folders: (path?: string) => get<T.FolderListing>(`/folders${path ? `?path=${encodeURIComponent(path)}` : ''}`),
 };
 
+/**
+ * The fine curves of the stems, for `createWave`. Null: there are none yet. Then Musicky makes them now, and the event "wave" and a new version of the library say that they are ready.
+ * `version` is the one of the library.
+ */
+export async function fetchCurves(id: T.TrackId, version: string): Promise<ArrayBuffer | null> {
+  const answer = await fetch(`/api/tracks/${id}/wave?v=${encodeURIComponent(version)}`).catch(() => null);
+  return answer?.ok ? answer.arrayBuffer().catch(() => null) : null;
+}
+
 export const audioUrl = (id: T.TrackId) => `/api/tracks/${id}/audio`;
 const sizeFor = (pixels: number) => (pixels <= 96 ? 96 : pixels <= 192 ? 192 : 384);
 /** The picture in the smallest size that is sharp in a square of `pixels` screen pixels. `version` is Track.cover. */

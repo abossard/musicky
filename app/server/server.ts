@@ -14,6 +14,7 @@ import { registerMedia } from './media';
 import { createOnline } from './online';
 import { createSessions, registerSessions } from './sessions';
 import { UserError } from './userError';
+import { registerWaves } from './waves';
 
 /** Only pages from this machine can use the API. This stops other web sites from writing to the music files. */
 function guardLocal(server: FastifyInstance) {
@@ -51,6 +52,7 @@ export async function buildServer(config: Config): Promise<FastifyInstance> {
   const artists = registerArtists(server, library, online, artwork, covers, events);
   registerSessions(server, sessions, events);
   registerAnalysis(server, analysis);
+  registerWaves(server, library, analysis, events, config);
   registerExport(server, exporter);
   server.addHook('onClose', async () => {
     online.close();

@@ -1,12 +1,15 @@
 import { readFile, readdir, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import type { TrackId } from '../core/types';
+import type { Grid, TrackId } from '../core/types';
 import { nameFolders, type Surroundings } from './composeLibrary';
 import type { Config } from './config';
 import { isOnlyInCloud } from './files';
+import { gridOfAnalysis } from './grids';
 import { readMp3Info } from './mp3';
 import { importTrack, type FinalFile, type RawFile, type StoredDetail, type TrackRow } from './trackImport';
 import { readCollection, type VirtualDjSong } from './virtualdj';
+import { kicksAfterBeats, stemsOfBars, tracksWithWave, waveFile } from './waves';
+import { barsToEnd, completeLevels, loudnessOfBars, type Levels } from './wholeTrack';
 
 /** One track as it is on the disk now. */
 export interface TrackFile {
@@ -33,7 +36,7 @@ export interface LibrarySources {
 }
 
 /** Change this number when the import makes different rows from the same files. */
-const IMPORT_RULES = '7';
+const IMPORT_RULES = '8';
 
 /** Python writes NaN for a bar without a value. That is not JSON. */
 const PYTHON_NUMBERS = /(?<=[[:,]\s*)(?:NaN|-?Infinity)(?=\s*[,\]}])/g;
@@ -70,6 +73,7 @@ export function createLibrarySources(config: Config, readers = { readMp3Info, re
   const collectionFile = join(config.virtualDjDir, 'database.xml');
   const rawFile = (id: TrackId) => inAnalysis(`${id}.json`);
   const finalFile = (id: TrackId) => inAnalysis('final', `${id}.json`);
+  const waves = (id: TrackId) => waveFile(config.analysisDir, id);
 
   /** Reading the collection takes time, so it stays in memory until the file changes. While VirtualDJ writes the file, the last good songs stay. */
   let collection = { stamp: null as string | null, songs: new Map<string, VirtualDjSong>() };
@@ -83,6 +87,14 @@ export function createLibrarySources(config: Config, readers = { readMp3Info, re
       }
     }
     return collection.songs;
+  }
+
+  /** The levels of all bars of the track. The curves of the stems are a large file, so Musicky reads them only when levels are missing. */
+  async function levelsOf({ bars: { levels }, peaks }: RawFile, grid: Grid, curves: string): Promise<Levels> {
+    const known = levels.loud ?? [];
+    const bars = Math.max(known.length, barsToEnd(grid, peaks));
+    if (bars === known.length && known.some((level) => level != null)) return levels;
+    return completeLevels(levels, bars, { ...(await stemsOfBars(curves, grid, bars)), loud: loudnessOfBars(peaks, grid, bars) });
   }
 
   async function candidates(): Promise<Surroundings['candidates']> {
@@ -100,7 +112,8 @@ export function createLibrarySources(config: Config, readers = { readMp3Info, re
         oneForEachFile(index, known).map(async ([id, path]) => {
           const last = known.get(id)?.stamp;
           const [, oldAnalysis = '', oldMp3 = ''] = last?.split(' ') ?? [];
-          const analysis = await stampOf(rawFile(id), finalFile(id));
+          const results = await stampOf(rawFile(id), finalFile(id));
+          const analysis = results && `${results}|${await stampOf(waves(id))}`;
           const mp3 = await stampOf(path);
           const inCloud = await stat(path).then(isOnlyInCloud, () => false);
           const stamp = [IMPORT_RULES, analysis ?? oldAnalysis, mp3 ?? oldMp3].join(' ');
@@ -122,7 +135,8 @@ export function createLibrarySources(config: Config, readers = { readMp3Info, re
       try {
         const [raw, final] = await Promise.all([parseFile<RawFile>(rawFile(id)), parseFile<FinalFile>(finalFile(id))]);
         const tag = missing || inCloud ? null : await readers.readMp3Info(path).catch(() => null);
-        return importTrack(id, file, raw, final, tag);
+        const grid = gridOfAnalysis(final.grid, await kicksAfterBeats(waves(id)));
+        return importTrack(id, file, raw, final, grid, await levelsOf(raw, grid, waves(id)), tag);
       } catch (error) {
         console.warn(`The analysis of "${file}" cannot be read. ${(error as Error).message}`);
         return null;
@@ -137,6 +151,7 @@ export function createLibrarySources(config: Config, readers = { readMp3Info, re
         map: await parseFile<Surroundings['map']>(mapFile).catch(() => ({ tracks: {}, groups: [] })),
         answers: countEach(Object.values(answers).map((a) => a.track)),
         candidates: await candidates(),
+        waves: await tracksWithWave(config.analysisDir),
         songs: new Map(files.flatMap((f) => { const song = songs.get(f.realPath); return song ? [[f.id, song]] : []; })),
       };
     },

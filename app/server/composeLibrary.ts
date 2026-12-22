@@ -1,6 +1,7 @@
 import { dirname } from 'node:path';
 import { toCamelot } from '../core/key';
 import type { GroupId, Library, SoundGroup, Track, TrackId } from '../core/types';
+import { gridOfVirtualDj } from './grids';
 import type { TrackRow } from './trackImport';
 import type { VirtualDjSong } from './virtualdj';
 
@@ -14,6 +15,8 @@ export interface Surroundings {
   /** The tracks that each Candidate analysed. */
   candidates: Map<string, Set<TrackId>>;
   songs: Map<TrackId, VirtualDjSong>;
+  /** The tracks with fine curves of the stems. */
+  waves: Set<TrackId>;
 }
 
 export interface KnownFile {
@@ -36,6 +39,7 @@ export function composeLibrary(files: KnownFile[], around: Surroundings): Omit<L
       answers: around.answers.get(row.id) ?? 0,
       cues: song?.cues.length ?? 0,
       inVirtualDj: song != null,
+      virtualDjGrid: song?.grid ? gridOfVirtualDj(song.grid) : undefined,
       sources: [...around.candidates.keys()].filter((name) => around.candidates.get(name)!.has(row.id)),
       missing,
     };
@@ -52,6 +56,7 @@ export function composeLibrary(files: KnownFile[], around: Surroundings): Omit<L
       withEnergy: count((t) => t.energy != null),
       inVirtualDj: count((t) => t.inVirtualDj),
       withAnswers: count((t) => t.answers > 0),
+      withWave: count((t) => around.waves.has(t.id)),
     },
   };
 }

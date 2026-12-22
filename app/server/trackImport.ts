@@ -1,12 +1,13 @@
 import { toCamelot } from '../core/key';
-import { LANES, type Lane, type Release, type Section, type Track, type TrackDetail } from '../core/types';
+import { LANES, type Grid, type Lane, type Release, type Section, type Track, type TrackDetail } from '../core/types';
 import type { Mp3Info } from './mp3';
+import type { Curve, Levels } from './wholeTrack';
 
 /** The analysis files of one track, as the Python side writes them. Only the parts that Musicky reads. */
 export interface RawFile {
   track: { duration: number };
-  bars: { levels: Partial<Record<Lane, (number | null)[]>>; descriptors?: { mfcc?: (number | null)[][] } };
-  peaks: { rate: number; values: number[] };
+  bars: { levels: Levels; descriptors?: { mfcc?: (number | null)[][] } };
+  peaks: Curve & { values: number[] };
 }
 export interface FinalFile {
   grid: { bpm: number; period: number; first_downbeat: number; confidence: number | null };
@@ -64,9 +65,9 @@ export function readFileName(file: string): { artist: string; title: string; key
   return { artist: artist.trim(), title: title.trim(), key: toCamelot(suffix?.[1]) };
 }
 
-export function importTrack(id: string, file: string, raw: RawFile, final: FinalFile, tag: Mp3Info | null): { row: TrackRow; detail: StoredDetail } {
+/** `grid` is the one of `final` with its beats on the kicks. `levels` go to the end of the sound, also when the ones of `raw` stop before it. */
+export function importTrack(id: string, file: string, raw: RawFile, final: FinalFile, grid: Grid, levels: Levels, tag: Mp3Info | null): { row: TrackRow; detail: StoredDetail } {
   const named = readFileName(file);
-  const { levels } = raw.bars;
   const lanes = Object.fromEntries(LANES.map((lane) => [lane, digits(levels[lane])])) as Record<Lane, string>;
   const row: TrackRow = {
     id,
@@ -77,12 +78,12 @@ export function importTrack(id: string, file: string, raw: RawFile, final: Final
     energy: tag?.energy ?? null,
     power: powerOf(raw.bars),
     duration: raw.track.duration,
-    grid: { bpm: final.grid.bpm, period: final.grid.period, firstDownbeat: final.grid.first_downbeat, confidence: final.grid.confidence },
+    grid,
     bars: lanes.loud.length,
-    sections: final.sections.map((s) => ({
+    sections: final.sections.map((s, i) => ({
       label: s.label,
       start: s.start_bar,
-      end: s.end_bar,
+      end: i === final.sections.length - 1 ? lanes.loud.length : s.end_bar,
       energy: s.energy,
       confidence: s.confidence ?? null,
       nominal: s.nominal ?? false,
@@ -98,6 +99,6 @@ export function importTrack(id: string, file: string, raw: RawFile, final: Final
     release: cleanRelease(tag?.release),
     cover: tag?.cover ?? undefined,
   };
-  const events = final.events.map((e) => ({ kind: e.kind, bar: e.bar, time: e.time, confidence: e.confidence ?? null }));
+  const events = final.events.map((e) => ({ kind: e.kind, bar: e.bar, time: e.time + grid.firstDownbeat - final.grid.first_downbeat, confidence: e.confidence ?? null }));
   return { row, detail: { lanes, peaks: peakBytes(raw.peaks.values), peakRate: raw.peaks.rate, events, hiddenTag: tag?.hidden ?? null } };
 }

@@ -15,6 +15,9 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 ## Data
 
 - The analysis files are the source for beats and sections. QLC+ reads the same folder.
+- The analysis also owns the stems. It takes them from the stem file of VirtualDJ when this file has the whole track, else it separates the track itself. It keeps only their curves, in `waves/<id>.bin`. The job `waves` makes the curves that are missing. A track that the person opens comes before all others.
+- `app/server/grids.ts` puts the beats of the analysis on the kicks: the beat model is 12 ms late. The curves say the exact time for each track. The beats of VirtualDJ need no correction. The result files stay as they are, because QLC+ reads them.
+- `app/server/wholeTrack.ts` adds the bars that an older analysis did not write, up to the end of the sound.
 - The MP3 tags are the source for artist, title, key, energy, and hashtags. The hidden tag carries the analysis with the file.
 - The server answers at once, and `GET /api/library` waits for the first import. While a file is only in the cloud, Musicky does not read it, because that starts a download.
 - The database holds a copy of both for speed, and it holds the sessions. Musicky can build the library part again from the files.
@@ -53,6 +56,7 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 | `GET /api/library` | `Library` |
 | `GET /api/tracks/:id` | `TrackDetail` |
 | `GET /api/tracks/:id/audio` | MP3, with ranges |
+| `GET /api/tracks/:id/wave?v` | the curves of the five stems, 150 values for each second. `analysis/src/edm_analysis/waves.py` describes the bytes. With `v`, the version of the library, the browser keeps them. 404 when there are none yet: then Musicky makes them now, and the event `wave` says when they are ready |
 | `GET /api/tracks/:id/clip?from&to&clicks&shift` | exact excerpt as WAV. `clicks=1` adds a click on each beat, `shift` moves the strong click by this number of beats |
 | `GET /api/tracks/:id/cover?size&v` | picture, or an empty answer (204) when there is none. `size` is 96, 192 or 384 pixels, without it the picture has its full size. With `v`, which is `Track.cover`, the browser keeps it |
 | `GET, POST /api/sessions`, `GET, PATCH, DELETE /api/sessions/:id` | `SessionInfo[]`, `Session` |

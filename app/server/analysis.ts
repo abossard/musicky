@@ -1,7 +1,7 @@
 import { statSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import type { Accuracy, JobName, JobStatus, Probe, Round } from '../core/types';
+import type { Accuracy, JobName, JobStatus, Probe, Round, TrackId } from '../core/types';
 import type { Config } from './config';
 import type { Events } from './events';
 import { createPythonService } from './python';
@@ -12,13 +12,15 @@ export interface Analysis {
   round(): Promise<Round | null>;
   answer(probe: string, answer: string): Promise<void>;
   accuracy(): Promise<Accuracy>;
+  /** Makes the fine curves of one track, also while a job runs. Ends when they are ready. */
+  makeWave(id: TrackId): Promise<void>;
   job(): JobStatus;
   start(job: JobName, folders?: string[]): Promise<JobStatus>;
   stop(): Promise<JobStatus>;
   close(): Promise<void>;
 }
 
-const JOBS: JobName[] = ['analyze', 'map', 'dropdetector', 'allin1', 'tune', 'round'];
+const JOBS: JobName[] = ['analyze', 'waves', 'map', 'dropdetector', 'allin1', 'tune', 'round'];
 const POLL = 500;
 /** A long job shows its first results in the library after this time, and then again and again. */
 const READ_AGAIN = 60_000;
@@ -134,6 +136,7 @@ export function createAnalysis(config: Config, events: Events, onChange: () => P
     },
     answer: (probe, answer) => python.request('POST', `/answers/${encodeURIComponent(probe)}`, { answer }),
     accuracy: async () => toAccuracy(await python.request<RawReport>('GET', '/report')),
+    makeWave: (id) => python.request('POST', '/wave', { id }),
     job: () => status,
     async start(job, folders = []) {
       if (status.running) throw new UserError('Musicky already analyzes music. Wait until it is ready, or stop it.', 409);

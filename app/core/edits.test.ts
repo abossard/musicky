@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { barTime } from './bars';
-import { changeGrid, changeSections, compareGrids, tidy, withEdit, type SectionChange, type SectionStart } from './edits';
+import { changeGrid, changeSections, compareGrids, otherGrids, tidy, withEdit, type SectionChange, type SectionStart } from './edits';
 import type { Label, Section, Track } from './types';
 
 const section = (label: Label, start: number, end: number): Section => ({ label, start, end, energy: 5, confidence: 80, nominal: false });
@@ -47,6 +47,17 @@ describe('beat grid', () => {
     expect(later.bars).toBe(32);
   });
 
+  test.each([
+    ['a small move', 5.5, 0.02, 5.52],
+    ['a small move before the start of the file', 0.01, -0.02, -0.01],
+    ['two beats earlier', 5.5, -1, 4.5],
+    ['two beats earlier than the start of the file', 0.5, -1, 1.5],
+    ['many bars later', 0.5, 20, 0.5],
+  ])('bar 1 stays near the one of the source: %s', (_, first, seconds, wanted) => {
+    const source = { ...track, grid: { ...track.grid, firstDownbeat: first } };
+    expect(withEdit(source, { grid: changeGrid(source.grid, { seconds }) }).grid.firstDownbeat).toBeCloseTo(wanted);
+  });
+
   test('edited sections stay at their time under a new grid', () => {
     const sections = changeSections(track, { type: 'move', index: 1, bar: 12 });
     const both = withEdit(track, { sections, grid: { source: 'virtualdj', bpm: 60, period: 1, firstDownbeat: 0.5 } });
@@ -54,15 +65,26 @@ describe('beat grid', () => {
   });
 
   test.each([
-    ['the same grid', changeGrid(track.grid, { beats: 4 }), { bar1: 0, offset: 0, tempo: 0, same: true }],
-    ['bar 1 two beats later', changeGrid(track.grid, { beats: 2 }), { bar1: 2, offset: 0, tempo: 0, same: false }],
-    ['30 ms later', changeGrid(track.grid, { seconds: 0.03 }), { bar1: 0, offset: 30, tempo: 0, same: false }],
-    ['a different tempo', changeGrid(track.grid, { bpm: 122 }), { bar1: null, tempo: 2, same: false }],
+    ['the same grid', changeGrid(track.grid, { beats: 4 }), { bar1: 0, offset: 0, tempo: 0, apart: 0, same: true }],
+    ['bar 1 two beats later', changeGrid(track.grid, { beats: 2 }), { bar1: 2, offset: 0, tempo: 0, apart: 2, same: false }],
+    ['bar 1 one beat earlier', changeGrid(track.grid, { beats: 3 }), { bar1: 3, offset: 0, tempo: 0, apart: 1, same: false }],
+    ['30 ms later', changeGrid(track.grid, { seconds: 0.03 }), { bar1: 0, offset: 30, tempo: 0, apart: 0.06, same: false }],
+    ['a tempo that goes away slowly', changeGrid(track.grid, { bpm: 120.1 }), { bar1: null, tempo: 0.1, apart: 0.1075, same: false }],
+    ['a different tempo', changeGrid(track.grid, { bpm: 122 }), { bar1: null, tempo: 2, apart: 2, same: false }],
+    ['half the tempo', changeGrid(track.grid, { bpm: 60 }), { bar1: null, tempo: -60, apart: 0, same: false }],
+    ['double the tempo', changeGrid({ ...changeGrid(track.grid, { beats: 2 }), confidence: null }, { bpm: 240 }), { bar1: null, tempo: 120, apart: 0, same: false }],
   ])('compare: %s', (_, other, wanted) => {
-    const { offset, tempo, ...rest } = compareGrids(track.grid, other, track.duration);
-    const { offset: wantedOffset = offset, tempo: wantedTempo, ...wantedRest } = wanted as typeof wanted & { offset?: number };
+    const { offset, tempo, apart, ...rest } = compareGrids(track.grid, other, track.duration);
+    const { offset: wantedOffset = offset, tempo: wantedTempo, apart: wantedApart, ...wantedRest } = wanted as typeof wanted & { offset?: number };
     expect(rest).toEqual(wantedRest);
+    expect(apart).toBeCloseTo(wantedApart, 3);
     expect(offset).toBeCloseTo(wantedOffset, 3);
     expect(tempo).toBeCloseTo(wantedTempo, 6);
+  });
+
+  test('the strongest difference comes first, and the same grid is not in the list', () => {
+    const others = { half: { bpm: 60 }, same: { beats: 4 }, 'one beat': { beats: 1 }, 'two beats': { beats: 2 }, 'some ms': { seconds: 0.03 } };
+    const tracks = Object.entries(others).map(([id, change]) => ({ ...track, id, virtualDjGrid: changeGrid(track.grid, change) }));
+    expect(otherGrids([track, ...tracks]).map((other) => other.track.id)).toEqual(['two beats', 'one beat', 'some ms', 'half']);
   });
 });

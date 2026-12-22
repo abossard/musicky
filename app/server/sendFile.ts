@@ -19,11 +19,11 @@ export function readRange(header: string | undefined, size: number): { start: nu
   return start < size ? { start, end } : null;
 }
 
-/** Send a file so that a player can jump in it. The stream closes when the browser goes away. */
-export async function sendFile(request: FastifyRequest, reply: FastifyReply, path: string, type: string) {
+/** Send a file so that a player can jump in it. The stream closes when the browser goes away. `isForever`: the address of the file changes with its content, so the browser keeps it. */
+export async function sendFile(request: FastifyRequest, reply: FastifyReply, path: string, type: string, isForever = false) {
   const { size, mtimeMs } = await stat(path);
   const etag = `"${size}-${mtimeMs}"`;
-  reply.headers({ 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'no-cache', etag });
+  reply.headers({ 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': isForever ? 'private, max-age=31536000, immutable' : 'no-cache', etag });
   const changed = request.headers['if-range'] != null && request.headers['if-range'] !== etag;
   const range = readRange(changed ? undefined : request.headers.range, size);
   if (range === null) return reply.code(416).header('content-range', `bytes */${size}`).send();

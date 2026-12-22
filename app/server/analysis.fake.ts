@@ -36,6 +36,7 @@ const routes: Partial<Record<string, (body: { answer: string; job: string }) => 
   'GET /job': () => job,
   'POST /job': (body) => (run(body.job), job),
   'POST /job/stop': () => (job = { ...job, running: false, message: 'Stopped' }),
+  'POST /wave': () => null,
   'POST /answers/r02-p001': (body) => void (probe.answer = body.answer),
 };
 

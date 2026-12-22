@@ -3,11 +3,13 @@ import { join } from 'node:path';
 import Fastify from 'fastify';
 import { afterAll, expect, onTestFinished, test } from 'vitest';
 import type { Library, ServerEvent } from '../core/types';
+import { writeCurves } from '../test/fixtures/curves';
 import { prepareLibrary, type TestLibrary } from '../test/fixtures/make-library';
 import { nameFolders } from './composeLibrary';
 import { openDatabase } from './database';
 import { createLibrary, registerLibrary } from './library';
 import { readFileName } from './trackImport';
+import { waveFile } from './waves';
 
 const FOLDER = join(import.meta.dirname, '../../.work/tests/library', String(process.pid));
 afterAll(() => rm(FOLDER, { recursive: true, force: true }));
@@ -51,7 +53,7 @@ test('the first import knows all about the tracks', async () => {
 
   expect(sent).toEqual([{ type: 'library', version }]);
   expect(groups.map((g) => g.name)).toEqual(['Vocal house', 'Dark techno', 'Calm melodies']);
-  expect(coverage).toEqual({ tracks: 14, missing: 0, candidates: { allin1: 10, dropdetector: 10 }, withKey: 14, withEnergy: 12, inVirtualDj: 9, withAnswers: 3 });
+  expect(coverage).toEqual({ tracks: 14, missing: 0, candidates: { allin1: 10, dropdetector: 10 }, withKey: 14, withEnergy: 12, inVirtualDj: 9, withAnswers: 3, withWave: 0 });
   expect(new Set(tracks.map((t) => t.folder))).toEqual(new Set(['Starters', '2026-01/Club', '2026-02/Club']));
 
   const [hold] = byTitle(library.read(), 'Hold The Line');
@@ -85,6 +87,14 @@ const changes: [string, Change, object | null][] = [
     const file = join(analysisDir, `${id}.json`);
     await writeFile(file, (await readFile(file, 'utf8')).replace(/"loud":\[[^,]+,/, '"loud":[NaN,'));
   }, { loud: expect.stringMatching(/^0\d{47}$/) }],
+  ['the curves of the stems are ready, and they say where the kicks are', async ({ analysisDir }, id) => writeCurves(waveFile(analysisDir, id), { seconds: 95, kicks: -0.021 }), { grid: expect.objectContaining({ firstDownbeat: expect.closeTo(-0.001, 6) }) }],
+  ['an older analysis stops before the end of the sound', async ({ analysisDir }, id) => {
+    const file = join(analysisDir, `${id}.json`);
+    const raw = JSON.parse(await readFile(file, 'utf8'));
+    raw.bars.levels = Object.fromEntries(Object.entries<number[]>(raw.bars.levels).map(([lane, levels]) => [lane, levels.slice(0, 20)]));
+    await writeFile(file, JSON.stringify(raw));
+    writeCurves(waveFile(analysisDir, id), { seconds: 95 });
+  }, { bars: 48, loud: expect.stringMatching(/^\d{8}9{8}\d{31}[1-9]$/), kick: expect.stringMatching(/^\d{20}[1-9]{28}$/) }],
   ['the track is not in the index', async ({ analysisDir }, id) => {
     const index = JSON.parse(await readFile(join(analysisDir, 'index.json'), 'utf8'));
     delete index[id];

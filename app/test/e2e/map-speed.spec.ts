@@ -20,7 +20,7 @@ function largeLibrary(): Library {
       loud: '5'.repeat(100), x: near(cloud.x), y: near(cloud.y), group: cloud.id, tags: [], cues: 0, inVirtualDj: false, answers: 0, sources: [], missing: false,
     };
   });
-  const coverage = { tracks: COUNT, missing: 0, candidates: {}, withKey: COUNT, withEnergy: COUNT, inVirtualDj: 0, withAnswers: 0 };
+  const coverage = { tracks: COUNT, missing: 0, candidates: {}, withKey: COUNT, withEnergy: COUNT, inVirtualDj: 0, withAnswers: 0, withWave: 0 };
   return { tracks, groups: clouds.map(({ id, name, words }) => ({ id, name, words })), coverage, version: 'large' };
 }
 

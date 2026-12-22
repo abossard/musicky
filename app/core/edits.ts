@@ -31,13 +31,23 @@ export function tidy(edit: TrackEdit): TrackEdit | null {
   return grid || sections ? { ...(grid && { grid }), ...(sections && { sections }) } : null;
 }
 
-/** The first bar 1 that is not before the start of the file. */
-function firstBar({ period, firstDownbeat }: GridEdit): number {
+/** Some files start with a kick that is already on, so its beat is some milliseconds before the file. */
+const BEFORE_FILE = 0.05;
+
+/** The first bar 1 of the file. */
+export function firstBar({ period, firstDownbeat }: Pick<Grid, 'period' | 'firstDownbeat'>): number {
   const bar = period * 4;
-  return firstDownbeat - Math.floor(firstDownbeat / bar + 1e-6) * bar;
+  return firstDownbeat - Math.floor((firstDownbeat + BEFORE_FILE) / bar) * bar;
 }
 
-const gridOf = (track: Track, edit: GridEdit): Grid => ({ bpm: edit.bpm, period: edit.period, firstDownbeat: firstBar(edit), confidence: track.grid.confidence });
+/** Some tracks have bar 1 later in the file. An edit starts near the same bar 1, so the bars keep their numbers. */
+function barNear(edit: GridEdit, source: Grid): number {
+  const bar = edit.period * 4;
+  const first = firstBar(edit);
+  return first + Math.max(0, Math.ceil((source.firstDownbeat - first) / bar - 0.5)) * bar;
+}
+
+const gridOf = (track: Track, edit: GridEdit): Grid => ({ bpm: edit.bpm, period: edit.period, firstDownbeat: barNear(edit, track.grid), confidence: track.grid.confidence });
 
 /** Values that belong to bars, moved to the bars of another grid. Each new bar takes the value of the old bar at its middle. */
 export function moveToGrid<T>(values: ArrayLike<T>, from: Grid, to: Grid, bars: number): T[] {
@@ -144,18 +154,43 @@ export interface GridDifference {
   offset: number;
   /** How many beats later its bar 1 is, 0 to 3. Null when the tempo is different. */
   bar1: number | null;
+  /** The longest way from a bar 1 of the other grid to the nearest bar 1 of this one, in beats, 0 to 2. Half and double the tempo have the same bars, so the way is short. */
+  apart: number;
   same: boolean;
 }
 
 const SAME_TEMPO = 0.05;
 const SAME_PLACE = 20;
 
+type Beats = Omit<Grid, 'confidence'>;
+
+/** Half and double tempo are the same music, counted in a different way. */
+const sameCount = (ratio: number) => [2, 0.5].find((factor) => Math.abs(ratio / factor - 1) < 0.01) ?? 1;
+
+/** With a different tempo, the bars go apart by the same time with each beat. So the longest way is at the start or at the end. */
+function barsApart(grid: Grid, other: Beats, duration: number): number {
+  const count = sameCount(other.period / grid.period);
+  const bar = 4 * Math.min(1, count);
+  const start = (firstBar(other) - grid.firstDownbeat) / grid.period;
+  const nearest = start - Math.round(start / bar) * bar;
+  const drift = duration * (1 / grid.period - count / other.period);
+  return Math.min(bar / 2, Math.max(Math.abs(nearest), Math.abs(nearest + drift)));
+}
+
 /** How another beat grid, such as the one of VirtualDJ, sits on this one. */
-export function compareGrids(grid: Grid, other: Pick<Grid, 'bpm' | 'period' | 'firstDownbeat'>, duration: number): GridDifference {
+export function compareGrids(grid: Grid, other: Beats, duration: number): GridDifference {
   const tempo = other.bpm - grid.bpm;
   const middle = other.firstDownbeat + Math.round(duration / 2 / (other.period * 4)) * other.period * 4;
   const beats = (middle - grid.firstDownbeat) / grid.period;
   const offset = (beats - Math.round(beats)) * grid.period * 1000;
   const bar1 = Math.abs(tempo) < SAME_TEMPO ? ((Math.round(beats) % 4) + 4) % 4 : null;
-  return { tempo, offset, bar1, same: bar1 === 0 && Math.abs(offset) < SAME_PLACE };
+  return { tempo, offset, bar1, apart: barsApart(grid, other, duration), same: bar1 === 0 && Math.abs(offset) < SAME_PLACE };
+}
+
+/** The tracks where VirtualDJ has a different beat grid, the strongest difference first. */
+export function otherGrids(tracks: Track[]): { track: Track; difference: GridDifference }[] {
+  return tracks
+    .flatMap((track) => (track.virtualDjGrid ? [{ track, difference: compareGrids(track.grid, track.virtualDjGrid, track.duration) }] : []))
+    .filter(({ difference }) => !difference.same)
+    .sort((a, b) => b.difference.apart - a.difference.apart);
 }
