@@ -61,7 +61,7 @@ type Cell = { time: number; energy: number };
 /** A small set does not get larger covers than this. */
 export const MOST_ZOOM = 1.25;
 /** The least distance in time, in cells: from a song to the next one, along a link, and along the route, so that the route is easy to follow. */
-const STEP = { next: 0.2, link: 0.45, route: 0.8 };
+const STEP = { next: 0.1, link: 0.25, route: 0.6 };
 /** Free space before the first song and after the last song of a phase, in cells. On a phone, the name of the phase is above its first song. */
 const EDGE = { wide: { start: 0.6, end: 0.6 }, upright: { start: 0.95, end: 0.72 } };
 /** The bands that are always there, so that the height has a meaning in a small set too. */
@@ -79,9 +79,10 @@ export function layoutRiver(map: RiverMap, room: Room): Layout {
   const low = Math.min(BANDS.low, ...levels);
   const high = Math.max(BANDS.high, ...levels);
 
+  const into = Map.groupBy(map.links, (l) => l.to);
   /** The river when each band has space for this number of songs at the same time. */
   const riverWith = (layers: number[]) => {
-    const flat = along(map, rows, layers, low, cell, room.upright);
+    const flat = along(map.phases, rows, into, layers, low, cell, room.upright);
     return { layers, ...flat, ...stackSongs(map.songs, flat.times, low, high, cell) };
   };
   type River = ReturnType<typeof riverWith>;
@@ -134,9 +135,8 @@ export function inTime(songs: PlacedSong[], links: RiverMap['links']): PlacedSon
 }
 
 /** Phases and songs in the direction of time, as short as possible. `layers` is the number of songs of each band that can be at the same time. */
-function along({ phases, links }: RiverMap, rows: PlacedSong[][], layers: number[], low: number, cell: Cell, upright: boolean) {
+function along(phases: string[], rows: PlacedSong[][], into: Map<TrackId, { from: TrackId }[]>, layers: number[], low: number, cell: Cell, upright: boolean) {
   const edge = upright ? EDGE.upright : EDGE.wide;
-  const into = Map.groupBy(links, (l) => l.to);
   const times = new Map<TrackId, number>();
   let from = 0;
   const areas = phases.map((phase, i): Area => {

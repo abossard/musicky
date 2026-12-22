@@ -3,13 +3,13 @@ import { keyColour } from '../../../../core/key';
 import type { TrackId } from '../../../../core/types';
 import { DIM, GROUND, INK } from '../../../draw/strip';
 import type { Point } from '../../../gestures';
-import { coverSize, curveBetween, pointOn, toRiver, toScreen, type Camera, type Curve, type Size } from './camera';
+import { coverSize, curveBetween, FOOT, footHeight, pointOn, TITLE, toRiver, toScreen, type Camera, type Curve, type Size } from './camera';
 import { wishToEnergy, type Content, type RiverLine, type RiverSong, type Way } from './content';
 import type { Focus } from './focus';
 import type { Hand } from './hand';
 import { heightOf, type Layout, type Place } from './layout';
 import { drawNames, halo, NAME } from './names';
-import { FOOT, TITLE, type Pictures } from './pictures';
+import type { Pictures } from './pictures';
 import type { Water } from './water';
 
 export interface Scene {
@@ -33,14 +33,11 @@ const BODY = '"Sofia Sans Variable", sans-serif';
 const LEAST_TITLE = 58;
 /** With fewer songs than this, the picture shows free places too. */
 const FEW_SONGS = 3;
-/** From this size on, the foot has words. */
-const WORDS = 41;
 
 const trace = (g: CanvasRenderingContext2D, c: Curve) => {
   g.moveTo(c[0], c[1]);
   g.bezierCurveTo(c[2], c[3], c[4], c[5], c[6], c[7]);
 };
-const foot = (side: number) => (side >= WORDS ? FOOT : Math.max(3, side * 0.1));
 
 /** The place of a point of the energy line. The points have equal distances on the route, so each phase gets a part of the line as long as the phase is. */
 export const wishPlace = (content: Content, { bands, length }: Layout, wish: number[], part: number): Place => {
@@ -62,7 +59,7 @@ export function paint(canvas: HTMLCanvasElement, size: Size, camera: Camera, sce
   const { content, layout, places, focus, hand, match, ways } = scene;
   const side = coverSize(camera);
   const half = side / 2;
-  const below = foot(side);
+  const below = footHeight(side);
   const screen = (id: TrackId) => toScreen(camera, places.get(id)!);
   const curve = (from: TrackId, to: TrackId) => curveBetween(camera, places.get(from)!, places.get(to)!);
   const present = focus.is === 'song' ? focus.song : focus.is === 'way' ? focus.from : null;
@@ -204,7 +201,7 @@ export function paint(canvas: HTMLCanvasElement, size: Size, camera: Camera, sce
     g.beginPath();
     g.roundRect(left, top + side - 0.5, side, below + 0.5, [0, 0, Math.min(5, below), Math.min(5, below)]);
     g.fill();
-    const words = side >= WORDS ? pictures.foot(song, side) : null;
+    const words = below === FOOT ? pictures.foot(song, side) : null;
     if (words) g.drawImage(words.bitmap, Math.round((x - words.width / 2) * density) / density, Math.round((top + side) * density) / density, words.bitmap.width / density, words.bitmap.height / density);
   }
 
@@ -505,7 +502,7 @@ function drawPromise(g: CanvasRenderingContext2D, camera: Camera, content: Conte
   g.setLineDash([5, 6]);
   g.fillStyle = COLOUR.bank;
   for (const { x, y } of places) {
-    if (taken.some((p) => Math.hypot(p.x - x, p.y - y) < half * 3)) continue;
+    if (taken.some((p) => (camera.upright ? Math.abs(p.y - y) : Math.abs(p.x - x)) < half * 4)) continue;
     g.beginPath();
     g.roundRect(x - half, y - half, half * 2, half * 2, 6);
     g.fill();

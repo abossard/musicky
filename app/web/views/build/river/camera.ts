@@ -78,8 +78,16 @@ export const towards = (from: Camera, goal: Camera, share: number): Camera => ({
 /** The side of a cover in pixels. It grows slower than the river, so there is more space between the songs in a near view. */
 export function coverSize({ zoom, upright }: Camera): number {
   const cell = upright ? CELL.upright : CELL.wide;
-  return clamp(53 * zoom ** 0.6, 8, Math.min(112, Math.min(cell.time, cell.energy) * zoom - 6));
+  return clamp(53 * zoom ** 0.6, 8, Math.min(112, Math.min(cell.time, cell.energy) * zoom - 5));
 }
+
+/** The words below a cover: key and tempo in the foot, and then the title. */
+export const FOOT = 17;
+export const TITLE = 18;
+/** From this size on, the foot of a cover has words. */
+const WORDS = 41;
+/** The height of the foot. Below a small cover, it is only a line with the colour of the key. */
+export const footHeight = (side: number) => (side >= WORDS ? FOOT : Math.max(3, side * 0.1));
 
 /** Eight numbers: the start, two control points and the end. */
 export type Curve = [number, number, number, number, number, number, number, number];

@@ -1,6 +1,7 @@
 import type { TrackId } from '../../../../core/types';
 import { coverUrl } from '../../../api';
 import { COLOR, GROUND, INK } from '../../../draw/strip';
+import { FOOT, TITLE } from './camera';
 import type { RiverSong } from './content';
 
 /*
@@ -25,8 +26,6 @@ export interface Pictures {
   dispose(): void;
 }
 
-export const FOOT = 17;
-export const TITLE = 18;
 /** The covers are sharp up to this size. */
 const COVER = 112;
 const MOST_TITLE = 220;

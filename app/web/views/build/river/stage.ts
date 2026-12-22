@@ -2,7 +2,7 @@ import { bpmText } from '../../../../core/bars';
 import { reasonsFor } from '../../../../core/reasons';
 import type { TrackId } from '../../../../core/types';
 import { watchGestures, type Point } from '../../../gestures';
-import { bringIn, coverSize, curveBetween, distanceTo, fullView, moveBy, roomIn, toRiver, toScreen, towards, type Camera, type Size } from './camera';
+import { bringIn, coverSize, curveBetween, distanceTo, footHeight, fullView, moveBy, roomIn, TITLE, toRiver, toScreen, towards, type Camera, type Size } from './camera';
 import { contentOf, energyToWish, waysFrom, type Content, type RiverSong, type SetData, type Way } from './content';
 import { ALL, songIn, type Focus, type FocusEvent } from './focus';
 import { FREE, landingAt, nextHand, type Hand, type Landing, type Thing } from './hand';
@@ -222,11 +222,13 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
 
   function nearSongs(at: Point, not: ReadonlySet<TrackId>): { song: TrackId; distance: number }[] {
     const half = coverSize(camera) / 2;
+    // The foot and the title belong to the song, too.
+    const below = half + footHeight(2 * half) + TITLE;
     return [...places]
       .filter(([id]) => !not.has(id))
       .map(([song, place]) => {
         const p = toScreen(camera, place);
-        return { song, distance: Math.hypot(Math.max(0, Math.abs(p.x - at.x) - half), Math.max(0, Math.abs(p.y - at.y) - half)), middle: Math.hypot(p.x - at.x, p.y - at.y) };
+        return { song, distance: Math.hypot(Math.max(0, Math.abs(p.x - at.x) - half), Math.max(0, p.y - at.y - half, at.y - p.y - below)), middle: Math.hypot(p.x - at.x, p.y - at.y) };
       })
       .filter((n) => n.distance < 60)
       .sort((a, b) => a.distance - b.distance || a.middle - b.middle);

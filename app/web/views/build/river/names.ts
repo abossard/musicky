@@ -6,6 +6,8 @@ import type { Layout } from './layout';
 const COLOUR = { bad: '#ff8a75', way: '#2b3a42', edge: '#413d34' };
 const BODY = '"Sofia Sans Variable", sans-serif';
 export const NAME = '"Sofia Sans Extra Condensed Variable", "Arial Narrow", sans-serif';
+/** The space that a chip with words and its gaps take from the name of a phase, in pixels. */
+const CHIP = 90;
 /** Fewer ways than this into a phase is a thin place. */
 const FEW_WAYS = 3;
 
@@ -63,10 +65,13 @@ export function drawNames(g: CanvasRenderingContext2D, size: Size, camera: Camer
   g.fillStyle = COLOUR.edge;
   g.fillRect(0, 33, size.width, 1);
   // A chip with the ways stands on the border of two phases. The name of the phase starts after it.
-  const chips = layout.areas.map((_, i) => {
+  g.font = nameFont;
+  const isTight = layout.areas.some((area, i) => span(i)[1] - span(i)[0] < g.measureText(capital(area.phase)).width + CHIP);
+  const chip = (i: number) => {
     const [from] = span(i);
-    return i && hasSongsOnBothSides(layout, i) && from > 0 && from < size.width ? waysChip(g, waysInto[i], from, 17, 'center') : null;
-  });
+    return i && hasSongsOnBothSides(layout, i) && from > 0 && from < size.width ? waysChip(g, waysInto[i], from, 17, 'center', isTight) : null;
+  };
+  const chips = layout.areas.map((_, i) => chip(i));
   layout.areas.forEach((area, i) => {
     const [from, to] = span(i);
     if (to < 0 || from > size.width) return;
@@ -99,23 +104,25 @@ export function drawNames(g: CanvasRenderingContext2D, size: Size, camera: Camer
     g.restore();
   });
   // On top of the shade of the phase.
-  layout.areas.forEach((_, i) => chips[i] && waysChip(g, waysInto[i], span(i)[0], 17, 'center'));
+  if (landing) layout.areas.forEach((_, i) => chip(i));
 
   g.font = `600 14px ${BODY}`;
   g.textAlign = 'left';
   halo(g, 'Energy', 8, 48, DIM);
   for (const band of layout.bands) {
     const { y } = toScreen(camera, { t: 0, e: (band.from + band.to) / 2 });
-    if (y > 64 && y < size.height - 8) halo(g, String(band.energy), 10, y, DIM);
+    // The number of the highest band stays below the word.
+    const top = toScreen(camera, { t: 0, e: band.from }).y;
+    if (top > 72 && y < size.height - 8) halo(g, String(band.energy), 10, Math.max(y, 66), DIM);
   }
 }
 
 const hasSongsOnBothSides = ({ areas }: Layout, i: number) => areas[i].songs > 0 && areas.slice(0, i).some((a) => a.songs > 0);
 
-/** The number of ways into a phase. A thin place has the warning colour. */
-function waysChip(g: CanvasRenderingContext2D, ways: number, x: number, y: number, align: 'center' | 'right'): { left: number; right: number } {
+/** The number of ways into a phase. A thin place has the warning colour. In a tight space, only the number shows. */
+function waysChip(g: CanvasRenderingContext2D, ways: number, x: number, y: number, align: 'center' | 'right', isTight = false): { left: number; right: number } {
   g.font = `700 14px ${BODY}`;
-  const text = count(ways, 'way');
+  const text = isTight ? String(ways) : count(ways, 'way');
   const width = g.measureText(text).width + 14;
   const left = align === 'right' ? x - width : x - width / 2;
   g.beginPath();
