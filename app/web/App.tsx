@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import { count } from '../core/session';
 import { Deck } from './Deck';
 import { Header } from './Header';
 import { useStore, type View } from './store';
@@ -13,7 +14,6 @@ const CONTENT: Record<View, ComponentType> = { collect: Collect, explore: Explor
 export function App() {
   const status = useStore((s) => s.status);
   const view = useStore((s) => s.view);
-  const notice = useStore((s) => s.notice);
   const Content = CONTENT[view];
   return (
     <div className="app">
@@ -26,7 +26,16 @@ export function App() {
       ) : (
         <p style={{ padding: 40 }}>{status === 'loading' ? 'Musicky loads your library.' : 'Musicky cannot load the library. Look at the message, then reload the page.'}</p>
       )}
-      {notice && <div className={`notice${notice.failed ? ' failed' : ''}`} role={notice.failed ? 'alert' : 'status'}>{notice.text}</div>}
+      <Notice />
     </div>
   );
+}
+
+/** One short message at a time. A server that does not answer is the message that stays. */
+function Notice() {
+  const notice = useStore((s) => s.notice);
+  const unsaved = useStore((s) => s.unsaved);
+  const { text, failed } = notice ?? { text: `Musicky does not answer. ${count(unsaved, 'change is', 'changes are')} not saved yet. Musicky tries again until it can save.`, failed: true };
+  if (!notice && !unsaved) return null;
+  return <div className={`notice${failed ? ' failed' : ''}`} role={failed ? 'alert' : 'status'}>{text}</div>;
 }

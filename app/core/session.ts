@@ -32,7 +32,7 @@ export function apply(state: SessionState, action: Action): SessionState {
   return sameData(state, next) ? state : next;
 }
 
-const sameData = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+export const sameData = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 function change(state: SessionState, action: Action): SessionState {
   const chosen = new Set('ids' in action ? action.ids : []);
@@ -113,7 +113,8 @@ function regroup(groups: SessionState['groups'], ids: TrackId[], into: GroupId):
   return { ...groups, moves, added: groups.added.filter((id) => used.has(id)) };
 }
 
-export const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** "1 track", "3 tracks". Give `words` when the plural is not only an s. */
+export const count = (n: number, word: string, words = `${word}s`) => `${n} ${n === 1 ? word : words}`;
 
 /** Short words for undo, redo and the history. */
 export function describe(action: Action): string {

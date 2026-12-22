@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
-import { apply, inScope, sessionGroups, sessionTracks } from '../core/session';
-import type { Action, JobStatus, Library, ServerEvent, Session, SessionInfo, SoundGroup, Track, TrackId } from '../core/types';
-import { api, ApiError } from './api';
+import { inScope, sessionGroups, sessionTracks } from '../core/session';
+import type { JobStatus, Library, ServerEvent, Session, SessionInfo, SoundGroup, Track, TrackId } from '../core/types';
+import { api } from './api';
+import { createSaving } from './saving';
 
 export const VIEWS = ['collect', 'explore', 'check', 'build', 'export'] as const;
 export type View = (typeof VIEWS)[number];
@@ -11,6 +12,8 @@ export interface State {
   library: Library;
   sessions: SessionInfo[];
   session: Session;
+  /** Changes that wait because the server does not answer. */
+  unsaved: number;
   /** The library with the changes of this session. Derived, never set directly. */
   tracks: Track[];
   byId: Map<TrackId, Track>;
@@ -23,8 +26,9 @@ export interface State {
   notice: { text: string; failed: boolean } | null;
 }
 
+const VIEW_KEY = 'musicky.view';
 const listeners = new Set<() => void>();
-let state = { status: 'loading', view: viewFromHash(), current: null, job: null, notice: null } as unknown as State;
+let state = { status: 'loading', view: viewAtStart(), current: null, job: null, notice: null } as unknown as State;
 
 export const getState = () => state;
 
@@ -49,9 +53,10 @@ export const useStore = <R>(select: (s: State) => R): R => useSyncExternalStore(
 
 export const scopeTracks = (s: State = state) => s.tracks.filter((t) => inScope(t, s.session.state));
 
-function viewFromHash(): View {
-  const name = location.hash.slice(1) as View;
-  return VIEWS.includes(name) ? name : 'explore';
+/** The step in the address, else the step where the person stopped the last time. */
+function viewAtStart(): View {
+  const isView = (name: string | null) => VIEWS.includes(name as View);
+  return [location.hash.slice(1), localStorage.getItem(VIEW_KEY)].find(isView) as View | undefined ?? 'explore';
 }
 
 let noticeTimer = 0;
@@ -73,6 +78,7 @@ export async function attempt<R>(work: () => Promise<R>): Promise<R | undefined>
 
 export const goTo = (view: View) => {
   history.replaceState(null, '', `#${view}`);
+  localStorage.setItem(VIEW_KEY, view);
   update({ view });
 };
 
@@ -81,13 +87,14 @@ export const load = (id: TrackId | null) => update({ current: id });
 const SESSION_KEY = 'musicky.session';
 
 export async function start() {
-  addEventListener('hashchange', () => update({ view: viewFromHash() }));
+  addEventListener('hashchange', () => goTo(viewAtStart()));
+  addEventListener('beforeunload', (event) => state.unsaved && event.preventDefault());
   try {
     const [library, sessions] = await Promise.all([api.library(), api.sessions()]);
     const wanted = Number(localStorage.getItem(SESSION_KEY));
     const known = sessions.find((s) => s.id === wanted) ?? sessions[0];
-    const session = known ? await api.session(known.id) : await api.createSession('First session');
-    update({ library, session, sessions: known ? sessions : await api.sessions(), status: 'ready', current: session.state.set[0]?.id ?? library.tracks[0]?.id ?? null });
+    await saving.open(() => (known ? api.session(known.id) : api.createSession('First session')));
+    update({ library, sessions: known ? sessions : await api.sessions(), status: 'ready', current: state.session.state.set[0]?.id ?? library.tracks[0]?.id ?? null });
     listen();
   } catch (error) {
     update({ status: 'failed', notice: { text: error instanceof Error ? error.message : String(error), failed: true } });
@@ -105,60 +112,37 @@ function listen() {
   };
 }
 
-/* Session changes go to the server in order. The browser shows each change at once. */
-let queue: Promise<unknown> = Promise.resolve();
-let waiting = 0;
+/* The changes of the session */
+const saving = createSaving({ onSession: (session, unsaved) => update({ session, unsaved }), onNews: notify });
 
-function sync(work: () => Promise<Session>) {
-  waiting++;
-  queue = queue.then(async () => {
-    try {
-      const session = await work();
-      waiting--;
-      // While more changes wait, only the position in the history is news.
-      update({ session: waiting ? { ...session, state: state.session.state } : session });
-    } catch (error) {
-      waiting--;
-      const changedElsewhere = error instanceof ApiError && error.status === 409;
-      notify(changedElsewhere ? 'This session changed in a different window. Musicky loaded the newest state.' : (error as Error).message, !changedElsewhere);
-      const session = await api.session(state.session.id).catch(() => null);
-      if (session) update({ session });
-    }
+export const act = saving.act;
+
+/** The change belongs to the session that is open now, also when a different one opens before it is saved. */
+function changeSession(work: (id: number) => Promise<Session>) {
+  const { id } = state.session;
+  return attempt(() => saving.change(() => work(id)));
+}
+export const undo = () => changeSession(api.undo);
+export const redo = () => changeSession(api.redo);
+export const renameSession = (name: string) => changeSession((id) => api.renameSession(id, name));
+export const saveSnapshot = (name: string) => changeSession((id) => api.saveSnapshot(id, name));
+export const deleteSnapshot = (id: number) => changeSession((session) => api.deleteSnapshot(session, id));
+
+const show = (find: () => Promise<Session>) =>
+  attempt(async () => {
+    await saving.open(find);
+    localStorage.setItem(SESSION_KEY, String(state.session.id));
+    update({ sessions: await api.sessions() });
   });
-  return queue;
-}
 
-export function act(action: Action) {
-  const next = apply(state.session.state, action);
-  if (next === state.session.state) return;
-  update({ session: { ...state.session, state: next } });
-  void sync(() => api.act(state.session.id, action, state.session.step));
-}
-
-export const undo = () => sync(() => api.undo(state.session.id));
-export const redo = () => sync(() => api.redo(state.session.id));
-export const saveSnapshot = (name: string) => sync(() => api.saveSnapshot(state.session.id, name));
-export const deleteSnapshot = (id: number) => sync(() => api.deleteSnapshot(state.session.id, id));
-
-/** Open a session only after all changes to the present one are saved. */
-async function show(find: () => Promise<Session>) {
-  await queue;
-  const session = await find();
-  localStorage.setItem(SESSION_KEY, String(session.id));
-  update({ session, sessions: await api.sessions() });
-}
-
-export const openSession = (id: number) => attempt(() => show(() => api.session(id)));
-export const createSession = (name: string, copyOf?: number) => attempt(() => show(() => api.createSession(name, copyOf)));
-export const renameSession = (name: string) => attempt(() => show(() => api.renameSession(state.session.id, name)));
+export const openSession = (id: number) => show(() => api.session(id));
+export const createSession = (name: string, copyOf?: number) => show(() => api.createSession(name, copyOf));
 export const deleteSession = (id: number) =>
-  attempt(() =>
-    show(async () => {
-      await api.deleteSession(id);
-      const [next] = await api.sessions();
-      return next ? api.session(next.id) : api.createSession('First session');
-    }),
-  );
+  show(async () => {
+    await api.deleteSession(id);
+    const [next] = await api.sessions();
+    return next ? api.session(next.id) : api.createSession('First session');
+  });
 
 export const addToSet = (ids: TrackId[], at?: number) => act({ type: 'add', ids, at });
 export const toggleTag = (ids: TrackId[], tag: string) => {

@@ -6,13 +6,20 @@ export class ApiError extends Error {
   }
 }
 
+/** The status of an ApiError when no answer comes back. */
+export const NO_ANSWER = 0;
+export const noAnswer = () => new ApiError(NO_ANSWER, 'Musicky does not answer. Make sure that it runs on this computer.');
+
 async function call<R>(method: string, path: string, body?: unknown): Promise<R> {
-  const response = await fetch(`/api${path}`, {
+  const [response, text] = await fetch(`/api${path}`, {
     method,
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const text = await response.text();
+  })
+    .then(async (answer) => [answer, await answer.text()] as const)
+    .catch(() => {
+      throw noAnswer();
+    });
   const data = text ? JSON.parse(text) : null;
   if (!response.ok) throw new ApiError(response.status, data?.message ?? response.statusText);
   return data as R;
