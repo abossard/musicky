@@ -1,0 +1,104 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { routeOf } from '../../core/session';
+import type { PersonLayer } from '../../core/types';
+import { newSession, openStep, sessionOf } from './work';
+
+test.skip(({ isMobile }) => isMobile, 'The mouse and the keys of this test need a wide screen.');
+
+const rows = (page: Page) => page.getByRole('grid', { name: 'Set' }).locator('[data-id]');
+const order = (page: Page) => rows(page).evaluateAll((all) => all.map((row) => (row as HTMLElement).dataset.id!));
+const linksOf = async (request: APIRequestContext) => Object.values(((await (await request.get('/api/person')).json()) as PersonLayer).person.links);
+const routeIds = async (request: APIRequestContext, id: number) => routeOf((await sessionOf(request, id)).state.set).map((s) => s.id);
+const deck = (page: Page) => page.getByRole('region', { name: 'Deck' });
+const places = async (page: Page) => (await deck(page).locator('.change-song small:last-child').allInnerTexts()).join(' / ');
+
+test('draft a set, link songs, move the bars of a change, find a route, and take it back', async ({ page, request }) => {
+  test.slow();
+  const { id } = await newSession(request, `Route ${Date.now()}`);
+  await openStep(page, id, 'build');
+
+  // The draft follows the length and the energy line before the person takes it.
+  await page.getByRole('slider', { name: 'Length' }).fill('30');
+  await page.getByRole('button', { name: 'Draft a set for me' }).click();
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await expect(rows(page).nth(4)).toBeVisible();
+  const drafted = await order(page);
+
+  // The key 1 plays the change into the first way out. Enter links the songs and goes on.
+  await page.keyboard.press('ArrowDown');
+  const [first] = drafted;
+  await page.keyboard.press('Digit1');
+  await expect(deck(page).getByText(/^goes out at bar/).or(deck(page).getByText(/goes out at bar \d+/)).first()).toBeVisible();
+  await expect(deck(page).getByRole('button', { name: 'Stop' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await linksOf(request)).filter((l) => l.from === first).length).toBe(1);
+  // Shift and a number does both in one step.
+  const { to: second } = (await linksOf(request)).find((l) => l.from === first)!;
+  await page.keyboard.press('Shift+Digit2');
+  await expect.poll(async () => (await linksOf(request)).filter((l) => l.from === second).length).toBe(1);
+
+  // A drag of the second song changes the bar where it starts, and the link keeps it.
+  await rows(page).nth(2).getByRole('button', { name: /^Hear the change/ }).click();
+  await expect(deck(page).getByRole('button', { name: 'Stop' })).toBeVisible();
+  const before = await places(page);
+  const picture = (await deck(page).locator('.change-picture').boundingBox())!;
+  const at = { x: picture.x + picture.width * 0.6, y: picture.y + picture.height * 0.75 };
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x - picture.width * 0.2, at.y, { steps: 8 });
+  await expect.poll(() => places(page)).not.toBe(before);
+  const moved = await places(page);
+  await page.mouse.up();
+  const now = await order(page);
+  await expect.poll(async () => (await linksOf(request)).find((l) => l.from === now[1] && l.to === now[2])).toMatchObject({ bars: expect.any(Number), in: expect.any(Number) });
+  await page.reload();
+  await rows(page).nth(2).getByRole('button', { name: /^Hear the change/ }).click();
+  await expect.poll(() => places(page)).toBe(moved);
+  await deck(page).getByRole('button', { name: 'Musicky chooses the bars again' }).click();
+  await expect.poll(() => places(page)).toBe(before);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => places(page)).toBe(moved);
+  await page.keyboard.press('Escape');
+
+  // The route follows the energy line. One step back brings the route and the wish of before.
+  const route = await routeIds(request, id);
+  await page.keyboard.press('g');
+  const evening = (await page.locator('.evening canvas').boundingBox())!;
+  const point = { x: evening.x + evening.width - 18, y: evening.y + evening.height * 0.4 };
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  await page.mouse.move(point.x, evening.y + 20, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => (await sessionOf(request, id)).state.wish.energy.at(-1)).toBeGreaterThan(8);
+  await page.getByRole('button', { name: 'Another one' }).click();
+  await expect.poll(() => routeIds(request, id)).not.toEqual(route);
+  const found = await routeIds(request, id);
+  await page.reload();
+  await expect.poll(() => order(page)).toEqual(found);
+  await page.keyboard.press('ControlOrMeta+z');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => routeIds(request, id)).toEqual(route);
+});
+
+test('play live: the route plays by itself, a way out comes at the next phrase, and the way can stay as the route', async ({ page, request }) => {
+  test.slow();
+  const { id, step } = await newSession(request, `Live ${Date.now()}`);
+  const { tracks } = await (await request.get('/api/library')).json();
+  const ids: string[] = tracks.slice(0, 4).map((t: { id: string }) => t.id);
+  await request.post(`/api/sessions/${id}/actions`, { data: { action: { type: 'add', ids }, step } });
+  await openStep(page, id, 'build');
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await page.getByRole('button', { name: 'Play live' }).click();
+  const live = page.getByRole('region', { name: 'Live' });
+  const titleOf = (track: string) => tracks.find((t: { id: string }) => t.id === track).title as string;
+  await expect(live).toContainText(`${titleOf(ids[0])}, then ${titleOf(ids[1])}`);
+  // The person wants a different song now.
+  const way = page.locator('.way', { hasText: titleOf(ids[2]) }).or(page.locator('.way').nth(1)).first();
+  const wanted = await way.locator('strong').innerText();
+  await way.getByRole('button', { name: /^Hear/ }).click();
+  await expect(live).toContainText(`then ${wanted}`);
+  await expect(live.getByRole('listitem')).toHaveCount(2, { timeout: 60_000 });
+  await live.getByRole('button', { name: 'Stop' }).click();
+  await live.getByRole('button', { name: 'Keep this way as the route' }).click();
+  await expect.poll(async () => (await routeIds(request, id)).map(titleOf)).toEqual([titleOf(ids[0]), wanted]);
+});

@@ -26,7 +26,7 @@ export function EmptySet() {
       <div className="empty-ways">
         <section>
           <h3>Let Musicky begin</h3>
-          <p>Musicky picks tracks that fit in key, tempo, and sound. The energy rises to a peak and lands softly. Then you change what you want.</p>
+          <p>Musicky picks songs that fit in key, tempo and sound. Drag the yellow line to say where the energy goes.</p>
           <DraftForm />
         </section>
         <section>

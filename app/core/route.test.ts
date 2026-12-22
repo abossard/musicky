@@ -86,6 +86,11 @@ describe('findRoute', () => {
     expect(two.filter((t) => one.includes(t)).length).toBeLessThan(one.length * 0.8);
   });
 
+  test('with few songs that fit, the route is long and not good', () => {
+    const far = Array.from({ length: 6 }, (_, i) => track(`T${i}`, { key: `${1 + 2 * i}A`, grid: { bpm: 90 + 9 * i, period: 60 / (90 + 9 * i), firstDownbeat: 0, confidence: 90 } }));
+    expect(findRoute(far, none, { length: minutes(60), energy: LINE })).toHaveLength(6);
+  });
+
   test('a file that is not there is not on the route, and without songs there is no route', () => {
     expect(findRoute([track('A', { missing: true })], none, { length: minutes(10), energy: LINE })).toEqual([]);
   });

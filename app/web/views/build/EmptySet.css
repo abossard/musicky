@@ -1,4 +1,5 @@
 .empty-set { display: grid; gap: 22px; align-content: start; justify-items: start; padding-top: 34px; }
+@media (max-height: 850px) { .empty-set { padding-top: 14px; gap: 12px; } }
 .empty-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 440px)); }
 .empty-ways section { display: grid; gap: 14px; align-content: start; justify-items: start; padding-right: 48px; }
 .empty-ways section + section { padding: 0 0 0 48px; border-left: 1px solid var(--line); }

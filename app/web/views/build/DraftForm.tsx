@@ -37,7 +37,7 @@ export function DraftForm({ onDone }: { onDone?: () => void }) {
       <LengthSlider planning={planning} />
       <Evening state={drafted} byId={byId} graph={graph} focus={null} planning={planning} onSong={() => undefined} onPhase={() => undefined} />
       <small aria-live="polite">
-        {route ? `${count(route.length, 'song')}, ${clock(length)}, from ${count(pool.length, 'song')} in ${state.scope.length ? count(state.scope.length, 'folder') : 'all folders'}. Drag the yellow line to change the energy.` : 'Musicky looks for songs.'}
+        {route ? `${count(route.length, 'song')}, ${clock(length)}, from ${count(pool.length, 'song')} in ${state.scope.length ? count(state.scope.length, 'folder') : 'all folders'}.` : 'Musicky looks for songs.'}
       </small>
       <button className="go" disabled={!pool.length} onClick={submit}>Draft a set for me</button>
     </div>

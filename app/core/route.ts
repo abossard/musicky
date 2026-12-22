@@ -72,8 +72,8 @@ const COST = {
   phase: 0.7,
   /** The song leaves before the floor knows it. */
   short: 3,
-  /** At the end: for each minute that is missing or too much. */
-  minute: 0.4,
+  /** At the end: for the part of the wished length that is missing or too much. A route with some bad steps is better than half a route. */
+  length: 40,
   /** The random part that makes a different route. */
   variant: 1.2,
 };
@@ -212,7 +212,7 @@ export function findRoute(pool: Track[], graph: Graph, { length, energy, start, 
   while (walks.length) {
     for (const walk of walks) {
       const end = walk.time + seconds(walk.song, Math.max(0, songs[walk.song].bars - walk.bar));
-      const cost = walk.cost / walk.steps + (Math.abs(end - length) / 60) * COST.minute;
+      const cost = walk.cost / walk.steps + (Math.abs(end - length) / length) * COST.length;
       if (!best || cost < best.cost) best = { walk, cost };
     }
     walks = varied(walks.filter((walk) => walk.time < length).flatMap(goOn).sort(byCost));
