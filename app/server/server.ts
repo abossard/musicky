@@ -17,7 +17,7 @@ function guardLocal(server: FastifyInstance) {
     const host = (request.headers.host ?? '').replace(/:\d+$/, '');
     if (!['localhost', '127.0.0.1', '[::1]'].includes(host)) throw new UserError('Musicky answers only on this computer.', 403);
     const { origin } = request.headers;
-    if (origin && new URL(origin).host !== request.headers.host) throw new UserError('This request came from a different web site.', 403);
+    if (origin && origin !== `http://${request.headers.host}`) throw new UserError('This request came from a different web site.', 403);
   });
 }
 
