@@ -40,7 +40,7 @@ export function Curve({ parts, present, onTrack, onPhase }: CurveProps) {
         onClick={(event) => onTrack(pointAt(event))}
       />
       {under?.track && (
-        <span className="curve-tip cut" style={under.x < 0.5 ? { left: `${under.x * 100}%` } : { right: `${(1 - under.x) * 100}%` }}>
+        <span className="curve-tip cut" style={under.x < 0.5 ? { left: `calc(${under.x * 100}% + 14px)` } : { right: `calc(${(1 - under.x) * 100}% + 14px)` }}>
           {under.place + 1}. {under.track.title}
         </span>
       )}

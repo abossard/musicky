@@ -81,7 +81,7 @@
   .set-place { grid-area: place; height: 100%; }
   .set-place > span { align-self: start; padding-top: 3px; font-size: 14px; }
   .set-place > svg { align-self: end; }
-  .set-row .set-place > * { opacity: 1; }
+  .set-row .set-place > span, .set-row .set-place > svg { opacity: 1; }
   .set-cover { grid-area: cover; }
   .set-name { grid-area: name; }
   .set-numbers { grid-area: numbers; text-align: right; }

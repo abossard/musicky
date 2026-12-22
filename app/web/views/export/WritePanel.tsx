@@ -2,7 +2,8 @@ import { IconAlertTriangle, IconCheck } from '@tabler/icons-react';
 import { useState } from 'react';
 import type { ExportRun } from '../../../core/types';
 import { Dialog } from '../../Dialog';
-import { describeWrite, type Summary } from './changes';
+import { firstInDialog } from '../../focus';
+import { describeWrite, tracks, type Summary } from './changes';
 import { check, write } from './exporter';
 
 interface WritePanelProps {
@@ -11,8 +12,6 @@ interface WritePanelProps {
   busy: 'write' | 'undo' | null;
   last: ExportRun | null;
 }
-
-const tracks = (n: number) => `${n} track${n === 1 ? '' : 's'}`;
 
 /** The one button that writes, with everything that the person must know before and after. */
 export function WritePanel({ summary, stale, busy, last }: WritePanelProps) {
@@ -58,7 +57,7 @@ export function WritePanel({ summary, stale, busy, last }: WritePanelProps) {
             <p>{describeWrite(summary)}</p>
             {blocked > 0 && <p className="dim">{blocked === 1 ? '1 blocked track stays as it is.' : `${blocked} blocked tracks stay as they are.`}</p>}
             <div className="row">
-              <button className="go" disabled={stale || !ready} onClick={start}>{label}</button>
+              <button ref={firstInDialog} className="go" disabled={stale || !ready} onClick={start}>{label}</button>
               <button onClick={() => setAsking(false)}>Cancel</button>
             </div>
           </div>

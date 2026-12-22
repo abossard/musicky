@@ -1,8 +1,8 @@
 import { IconArrowDown, IconArrowUp, IconX } from '@tabler/icons-react';
-import { useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import type { TrackId } from '../../../core/types';
 import { player, usePlaying } from '../../player';
-import { act, getState, notify, useStore } from '../../store';
+import { act, getState, load, notify, useStore } from '../../store';
 import { useMenu, type MenuItem } from './Menu';
 import { count, moveOne, moveToEnd } from './order';
 import { PhaseField, PhaseHead, phaseMenu } from './PhaseHead';
@@ -35,6 +35,12 @@ export function SetList({ editor, naming, setNaming }: SetListProps) {
 
   const heardNow = playing.playing && playing.mode === 'transition' ? heard : null;
   const playingNow = playing.playing && playing.mode === 'track' ? playing.id : null;
+
+  // The deck shows the track that sounds: first the one before the change, then the one after it.
+  const inDeck = heardNow && playing.id;
+  useEffect(() => {
+    if (inDeck) load(inDeck);
+  }, [inDeck]);
 
   const saveName = (text: string) => {
     if (state.phases.includes(text)) {

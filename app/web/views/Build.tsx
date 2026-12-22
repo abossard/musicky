@@ -16,8 +16,7 @@ import { useSetEditor } from './build/useSetEditor';
 
 export function Build() {
   const empty = useStore((s) => !s.session.state.set.length);
-  const [beganEmpty] = useState(empty);
-  return empty ? <EmptySet takeFocus={!beganEmpty} /> : <SetWork />;
+  return empty ? <EmptySet /> : <SetWork />;
 }
 
 async function copyList() {
@@ -42,7 +41,10 @@ function SetWork() {
 
   const insert = (id: TrackId) => {
     addToSet([id], at + 1);
-    editor.show(id);
+    // In one column, a scroll to the new row moves the good next tracks out of view.
+    const oneColumn = matchMedia('(max-width: 900px)').matches;
+    editor.show(id, !oneColumn);
+    if (oneColumn) notify(`Track ${at + 2} of the set: ${byId.get(id)?.title}`);
   };
 
   return (
@@ -88,7 +90,12 @@ function SetWork() {
             <p>
               The new set replaces the {count(ids.length, 'track')} that you have now. To go back, use Undo.
             </p>
-            <DraftForm onDone={() => setDrafting(false)} />
+            <DraftForm
+              onDone={() => {
+                editor.chooseNone();
+                setDrafting(false);
+              }}
+            />
           </div>
         </Dialog>
       )}

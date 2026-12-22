@@ -1,6 +1,7 @@
 import { IconArrowBackUp } from '@tabler/icons-react';
 import type { ExportRun } from '../../../core/types';
 import { useStore } from '../../store';
+import { tracks } from './changes';
 import { undoWrite } from './exporter';
 
 /** The server uses this name in place of a track when it could not write the files of VirtualDJ. */
@@ -21,7 +22,7 @@ export function History({ runs, disabled }: { runs: ExportRun[]; disabled: boole
             <span>
               {date.format(new Date(run.at))}
               <small className="cut">
-                {run.written} track{run.written === 1 ? '' : 's'} written for “{run.list}”
+                {tracks(run.written)} written for “{run.list}”
               </small>
             </span>
             {run.undone ? (

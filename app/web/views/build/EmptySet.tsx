@@ -1,15 +1,16 @@
 import { useEffect, useRef } from 'react';
+import { focusIsFree } from '../../focus';
 import { goTo, useStore } from '../../store';
 import { DraftForm } from './DraftForm';
 import './EmptySet.css';
 
-/** The start of a set. `takeFocus` when the last track just left the set. */
-export function EmptySet({ takeFocus }: { takeFocus: boolean }) {
+/** The start of a set. */
+export function EmptySet() {
   const box = useRef<HTMLDivElement>(null);
   const noTracks = useStore((s) => !s.tracks.length);
   useEffect(() => {
-    if (takeFocus) box.current?.querySelector<HTMLElement>('.go')?.focus();
-  }, [takeFocus]);
+    if (focusIsFree()) box.current?.querySelector<HTMLElement>('.go')?.focus();
+  }, []);
   if (noTracks) {
     return (
       <div className="view empty-set">

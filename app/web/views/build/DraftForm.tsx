@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { Canvas } from '../../Canvas';
-import { act, notify, scopeTracks, useStore } from '../../store';
+import { firstInDialog } from '../../focus';
+import { act, load, notify, scopeTracks, useStore } from '../../store';
 import { draft, estimateCount, LIMITS, type Goal } from './draft';
 import './DraftForm.css';
 import { drawCurve, plannedPoints } from './drawCurve';
@@ -25,6 +26,7 @@ export function DraftForm({ onDone }: { onDone?: () => void }) {
     const set = draft(goal, pool, phases);
     if (!set.length) return notify('Musicky found no tracks for a set. Add folders in Collect.', true);
     act({ type: 'replaceSet', set });
+    load(set[0].id);
     onDone?.();
   };
 
@@ -34,6 +36,7 @@ export function DraftForm({ onDone }: { onDone?: () => void }) {
         <label htmlFor="draft-amount">Length</label>
         <input
           id="draft-amount"
+          ref={firstInDialog}
           type="number"
           required
           min={min}

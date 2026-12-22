@@ -35,7 +35,7 @@ export function summarize(plan: ExportPlan, targets: ExportTargets): Summary {
   };
 }
 
-const tracks = (n: number) => `${n} track${n === 1 ? '' : 's'}`;
+export const tracks = (n: number) => `${n} track${n === 1 ? '' : 's'}`;
 
 /** One sentence about the plan. */
 export function describePlan({ ready, blocked, current }: Summary): string {

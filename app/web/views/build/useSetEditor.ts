@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Action, SessionState, TrackId } from '../../../core/types';
+import { focusIsFree } from '../../focus';
 import { registerKeys } from '../../Help';
 import { player } from '../../player';
 import { act, getState, load, useStore } from '../../store';
@@ -36,11 +37,13 @@ export function useSetEditor() {
   const choice = useMemo(() => keepPresent(wanted, ids), [wanted, ids]);
   const reach = useReach(list, choice.cursor ? rowOf(choice.cursor) : '[data-id]');
 
-  const choose = (next: Choice, focus = true, block: ScrollLogicalPosition = 'nearest') => {
+  const select = (next: Choice) => {
     setWanted(next);
-    if (!next.cursor) return;
-    load(next.cursor);
-    reach(rowOf(next.cursor), focus, block);
+    if (next.cursor) load(next.cursor);
+  };
+  const choose = (next: Choice) => {
+    select(next);
+    if (next.cursor) reach(rowOf(next.cursor));
   };
   const run = (change: (state: SessionState, ids: TrackId[]) => Action | null, moved = [...choice.chosen]) => {
     const action = change(getState().session.state, moved);
@@ -97,9 +100,13 @@ export function useSetEditor() {
     active: choice.cursor ?? ids[0],
     /** The tracks that move together with this one. */
     together: (id: TrackId) => (choice.chosen.has(id) ? ids.filter((x) => choice.chosen.has(x)) : [id]),
+    chooseNone: () => setWanted(only(null)),
     pick: (id: TrackId, how: Pick = 'one') => choose(how === 'range' ? extend(choice, ids, id) : how === 'toggle' ? toggle(choice, id) : only(id)),
-    /** Choose a track and bring it to the middle. The focus stays where it is. */
-    show: (id: TrackId) => choose(only(id), false, 'center'),
+    /** Choose a track from outside of the list, and bring it to the middle. The focus stays where it is. */
+    show: (id: TrackId, scroll = true) => {
+      select(only(id));
+      if (scroll) reach(rowOf(id), false, 'center');
+    },
     drop: (moved: TrackId[], place: Place) => run((s, chosen) => moveTo(s, chosen, place), moved),
     run,
     remove,
@@ -122,8 +129,10 @@ function useReach(list: React.RefObject<HTMLElement | null>, home: string) {
 
   useEffect(() => {
     const box = list.current!;
+    if (focusIsFree()) box.querySelector<HTMLElement>('[role=row][tabindex="0"]')?.focus({ preventScroll: true });
     const enter = () => void (inside.current = true);
     const leave = (event: FocusEvent) => void (inside.current = !(event.target as HTMLElement).isConnected || box.contains(event.relatedTarget as Node));
+    inside.current = box.contains(document.activeElement);
     box.addEventListener('focusin', enter);
     box.addEventListener('focusout', leave);
     return () => {

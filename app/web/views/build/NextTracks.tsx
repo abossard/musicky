@@ -52,8 +52,8 @@ export function NextTracks({ after, onInsert }: { after: Track; onInsert: (id: T
           {found.map(({ track, fit }, i) => {
             const now = playing.playing && playing.id === track.id;
             return (
-              <li key={i} data-playing={now || undefined}>
-                <button className="quiet next-play" onClick={() => hear(track)} aria-label={`${now ? 'Stop' : 'Play'} ${track.title}, ${track.artist}, ${describeFit(fit)}`} title={`${track.title}\n${track.artist}`}>
+              <li key={i} data-playing={now || undefined} onPointerEnter={() => player.prepare(track)}>
+                <button className="quiet next-play" onClick={() => hear(track)} aria-label={`${now ? 'Stop' : 'Play'} ${track.title}, ${track.artist}, ${describeFit(fit)}`} title={`${track.title}\n${track.artist}\n${describeFit(fit)}`}>
                   <span className="next-cover">
                     <Cover id={track.id} size={44} />
                     {now ? <IconPlayerPauseFilled size={20} /> : <IconPlayerPlayFilled size={20} />}
