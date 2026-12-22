@@ -38,6 +38,8 @@ const STEMS: { lane: Lane; name: string }[] = [
 ];
 /** Space for the names of the stems at the left side. */
 export const GUTTER = 62;
+/** Space for the names of the sections at the top. */
+export const NAMES = 24;
 
 export interface LanesOptions {
   lanes: Record<Lane, string> | null;
@@ -46,16 +48,20 @@ export interface LanesOptions {
   /** Bars to show: from, to (without the last). */
   range: [number, number];
   mark?: number | null;
+  /** Without the stems, the picture has no names at its left side. */
+  stems?: boolean;
 }
 
 /** The large picture: section names, loudness, and one row for each stem. */
-export function drawLanes(canvas: HTMLCanvasElement, { lanes, sections, loud, range: [from, to], mark }: LanesOptions) {
+export function drawLanes(canvas: HTMLCanvasElement, { lanes, sections, loud, range: [from, to], mark, stems = true }: LanesOptions) {
   const { g, width, height } = prepare(canvas);
-  const column = (width - GUTTER) / (to - from);
-  const top = 24;
-  const row = Math.min(17, (height - top) * 0.095);
-  const waveHeight = height - top - row * STEMS.length - 10;
-  const x = (bar: number) => GUTTER + (bar - from) * column;
+  const left = stems ? GUTTER : 0;
+  const rows = stems ? STEMS : [];
+  const column = (width - left) / (to - from);
+  const top = NAMES;
+  const row = Math.min(17, (height - top) * 0.105);
+  const waveHeight = stems ? height - top - row * STEMS.length - 10 : height - top;
+  const x = (bar: number) => left + (bar - from) * column;
   const gap = column > 3 ? 1 : 0.4;
   g.font = '600 14px "Sofia Sans Variable", sans-serif';
   g.textBaseline = 'middle';
@@ -64,14 +70,14 @@ export function drawLanes(canvas: HTMLCanvasElement, { lanes, sections, loud, ra
     g.fillStyle = COLOR[sectionAt(sections, bar)?.label ?? 'intro'];
     g.fillRect(x(bar), top + waveHeight - h, Math.max(column - gap, 0.8), h);
     g.fillStyle = INK;
-    STEMS.forEach(({ lane }, i) => {
+    rows.forEach(({ lane }, i) => {
       g.globalAlpha = 0.1 + 0.9 * (lanes ? level(lanes[lane], bar) : 0);
       g.fillRect(x(bar), top + waveHeight + 6 + i * row, Math.max(column - gap, 0.8), row - 3);
     });
     g.globalAlpha = 1;
   }
   g.fillStyle = DIM;
-  STEMS.forEach(({ name }, i) => g.fillText(name, 0, top + waveHeight + 6 + i * row + (row - 3) / 2 + 1));
+  rows.forEach(({ name }, i) => g.fillText(name, 0, top + waveHeight + 6 + i * row + (row - 3) / 2 + 1));
   for (const s of sections) {
     const start = Math.max(s.start, from);
     const end = Math.min(s.end, to);
@@ -102,8 +108,8 @@ export function drawLanes(canvas: HTMLCanvasElement, { lanes, sections, loud, ra
 }
 
 /** The bar under a pointer in a picture made by drawLanes. */
-export function barUnder(canvas: HTMLElement, clientX: number, [from, to]: [number, number]): number {
+export function barUnder(canvas: HTMLElement, clientX: number, [from, to]: [number, number], gutter = GUTTER): number {
   const box = canvas.getBoundingClientRect();
-  const share = (clientX - box.left - GUTTER) / (box.width - GUTTER);
+  const share = (clientX - box.left - gutter) / (box.width - gutter);
   return from + Math.max(0, Math.min(1, share)) * (to - from);
 }

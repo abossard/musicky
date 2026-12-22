@@ -1,0 +1,64 @@
+.deck { position: relative; z-index: 2; border-top: 1px solid var(--line); background: var(--bg); }
+.deck > p { padding: 20px var(--gutter); }
+
+/* Closed: who, what, and the buttons at the left side. The picture gets the rest. */
+.deck-main {
+  display: grid; grid-template-columns: 64px 224px minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: 8px 12px;
+  padding: 12px var(--gutter);
+}
+.deck-name { align-self: center; display: grid; gap: 2px; }
+.deck-name h3 { font-size: 23px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.deck-numbers { grid-column: 1 / 3; align-self: center; display: flex; gap: 12px; white-space: nowrap; }
+.deck-time { margin-left: auto; color: var(--ink); }
+.deck-actions { grid-column: 1 / 3; display: flex; gap: 8px; }
+.deck-actions .go { width: 96px; }
+.deck-actions .icon { margin-left: auto; }
+.deck-actions .go[aria-busy='true'] svg { animation: deck-wait 0.9s 0.3s infinite alternate; }
+@keyframes deck-wait { to { opacity: 0.2; } }
+.deck-in-set { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; color: var(--dim); white-space: nowrap; }
+
+.overview { grid-column: 3; grid-row: 1 / 4; position: relative; height: 164px; margin-left: 8px; cursor: pointer; touch-action: pan-y; user-select: none; }
+.overview canvas { width: 100%; height: 100%; }
+.overview-area { position: absolute; inset: 0; pointer-events: none; container-type: inline-size; }
+.playhead { position: absolute; inset: 0 auto 0 0; width: 0; will-change: transform; }
+.playhead::before { content: ''; position: absolute; top: 18px; bottom: 0; left: -1px; width: 2px; background: var(--ink); box-shadow: 0 0 0 1px var(--bg); }
+.playhead::after { content: ''; position: absolute; top: 16px; left: -6px; border: 6px solid transparent; border-top: 8px solid var(--ink); border-bottom: 0; }
+.overview-line { position: absolute; top: 20px; bottom: 0; width: 1px; background: var(--dim); }
+.overview-tip { position: absolute; bottom: calc(100% + 4px); z-index: 5; padding: 4px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--raised); font-size: 14px; white-space: nowrap; }
+
+/* Open: the detail is above, so the buttons stay below the pointer. */
+.deck-detail { border-bottom: 1px solid var(--line); padding: 12px var(--gutter); display: grid; gap: 12px; }
+.zoom { width: 100%; height: 116px; cursor: grab; touch-action: pan-y; border-radius: 4px; }
+.zoom:active { cursor: grabbing; }
+.deck-facts { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 12px 28px; }
+.deck-facts section { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; height: 132px; }
+.deck-facts h3 { font-size: 20px; }
+.deck-facts li { font-size: 15px; }
+/* Space for the focus ring. */
+.deck-facts .scroll { margin: -5px; padding: 5px; }
+.tags button { min-height: 34px; padding: 3px 11px; }
+.tags form { flex-wrap: nowrap; }
+.tags input { width: 130px; min-height: 34px; padding: 3px 11px; }
+.places button { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 40px; gap: 9px; width: 100%; min-height: 30px; padding: 2px 6px; text-align: left; font-size: 15px; }
+.places i { width: 10px; height: 10px; border-radius: 2px; }
+.places small:last-child { text-align: right; }
+
+@media (max-width: 1150px) {
+  .deck-main { grid-template-columns: 64px 206px minmax(0, 1fr); }
+  .deck-facts { grid-template-columns: 1.3fr 1fr 1fr; }
+  .deck-facts section:last-child { display: none; }
+}
+@media (max-width: 700px) {
+  .deck-main { grid-template-columns: 48px minmax(0, 1fr) auto; grid-template-rows: auto; gap: 8px 10px; padding-block: 10px; }
+  .deck-name h3 { font-size: 20px; -webkit-line-clamp: 1; }
+  .deck-numbers { grid-column: 1 / -1; grid-row: 3; gap: 10px; }
+  .deck-actions { grid-column: 3; grid-row: 1; gap: 4px; }
+  .deck-actions button, .deck-actions .go, .deck-in-set { width: 44px; min-height: 44px; padding: 6px; }
+  .deck-in-set { justify-content: center; }
+  .deck-actions .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .overview { grid-column: 1 / -1; grid-row: 2; height: 72px; margin: 0; }
+  .deck-detail { max-height: 46dvh; overflow: auto; }
+  .zoom { height: 92px; }
+  .deck-facts { grid-template-columns: minmax(0, 1fr); }
+  .deck-facts section, .deck-facts section:last-child { display: grid; height: auto; max-height: 180px; }
+}

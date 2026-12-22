@@ -1,5 +1,5 @@
-import { IconX } from '@tabler/icons-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Dialog } from './Dialog';
 import './Help.css';
 import { useStore, VIEWS, type View } from './store';
 
@@ -32,7 +32,6 @@ export const openHelp = () => dispatchEvent(new Event('musicky:help'));
 
 /** All keys of the app, in a dialog. */
 export function Help() {
-  const dialog = useRef<HTMLDialogElement>(null);
   const view = useStore((s) => s.view);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -40,29 +39,19 @@ export function Help() {
     addEventListener('musicky:help', show);
     return () => removeEventListener('musicky:help', show);
   }, []);
-  useEffect(() => {
-    if (open) dialog.current?.showModal();
-  }, [open]);
   if (!open) return null;
-  const close = () => dialog.current?.close();
   const others = VIEWS.filter((v) => v !== view);
   return (
-    <dialog ref={dialog} className="help" aria-labelledby="help-title" onClose={() => setOpen(false)} onClick={(e) => e.target === dialog.current && close()}>
-      <div className="row">
-        <h2 id="help-title">Keys</h2>
-        <button className="quiet icon push" aria-label="Close" onClick={close}>
-          <IconX size={18} stroke={1.75} />
-        </button>
-      </div>
+    <Dialog title="Keys" onClose={() => setOpen(false)}>
       <Keys title="In all steps" list={EVERYWHERE} />
       {[view, ...others].map((v) => hints.has(v) && <Keys key={v} title={`In ${v[0].toUpperCase()}${v.slice(1)}`} list={hints.get(v)!} />)}
-    </dialog>
+    </Dialog>
   );
 }
 
 function Keys({ title, list }: { title: string; list: KeyHint[] }) {
   return (
-    <section>
+    <section className="keys">
       <h3>{title}</h3>
       <dl>
         {list.map((hint) => (
