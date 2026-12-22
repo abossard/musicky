@@ -11,7 +11,7 @@ const words = new WeakMap<Track, string>();
 function wordsOf(track: Track): string {
   const known = words.get(track);
   if (known !== undefined) return known;
-  const text = plain([track.artist, track.title, ...track.tags.map((t) => `#${t}`)].join(' '));
+  const text = plain([track.artist, track.title, ...track.tags.map((t) => `#${t}`), ...(track.genres ?? [])].join(' '));
   words.set(track, text);
   return text;
 }
@@ -30,10 +30,10 @@ function testFor(word: string): Test {
   return hasWord;
 }
 
-/** Reads a search such as "camelphat 8A 124-126". Each word must match the artist, title, tag, key or BPM. */
+/** Reads a search such as "camelphat 8A 124-126". Each word must match the artist, title, tag, genre, key or BPM. `tags` are tags or genres. */
 export function matcher(text: string, tags: readonly string[]): Test {
   const tests = plain(text).replace(/(\d)\s*[-–]\s*(\d)/g, '$1-$2').split(/\s+/).filter(Boolean).map(testFor);
-  return (track) => tags.every((tag) => track.tags.includes(tag)) && tests.every((test) => test(track));
+  return (track) => tags.every((tag) => track.tags.includes(tag) || track.genres?.includes(tag)) && tests.every((test) => test(track));
 }
 
 export const SORTS = { name: 'Name', bpm: 'BPM', key: 'Key', energy: 'Energy', next: 'Good next track' } as const;
@@ -63,9 +63,17 @@ export function sortTracks(tracks: Track[], sort: Sort, after: Track | null, set
   return { tracks: best.map((s) => s.track), fits: new Map(best.map((s) => [s.track.id, s.fit])) };
 }
 
-/** The tags of the tracks, the most used first. */
-export function tagsOf(tracks: Track[]): { tag: string; count: number }[] {
+type Counted = { tag: string; count: number }[];
+
+function byUse(words: string[]): Counted {
   const counts = new Map<string, number>();
-  for (const track of tracks) for (const tag of track.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  for (const word of words) counts.set(word, (counts.get(word) ?? 0) + 1);
   return [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || compare(a.tag, b.tag));
 }
+
+/** The tags of the tracks, the most used first. */
+export const tagsOf = (tracks: Track[]) => byUse(tracks.flatMap((t) => t.tags));
+
+/** Shops use a hundred genres. Only the most used ones help to choose. */
+const MOST_USED = 8;
+export const genresOf = (tracks: Track[]) => byUse(tracks.flatMap((t) => t.genres ?? [])).slice(0, MOST_USED);

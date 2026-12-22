@@ -3,7 +3,7 @@ import { withoutCopies, type Fit } from '../../../core/fit';
 import { EMPTY_SESSION, inScope } from '../../../core/session';
 import type { GroupId, Track, TrackId } from '../../../core/types';
 import { useStore } from '../../store';
-import { matcher, sortTracks, tagsOf, type Sort } from './find';
+import { genresOf, matcher, sortTracks, tagsOf, type Sort } from './find';
 import type { Measure } from './tone';
 
 /** What the person looks for, and how the result looks. */
@@ -27,6 +27,8 @@ export interface Result {
   /** The number of copies that are not in the result. */
   copies: number;
   tags: { tag: string; count: number }[];
+  /** The most used genres. They filter in the same way as the tags. */
+  genres: { tag: string; count: number }[];
   /** The number of tracks without a place on the map. */
   unplaced: number;
   /** The tracks that match, in the order of the sort. */
@@ -56,12 +58,13 @@ export function useSearch() {
   const inScopeTracks = useMemo(() => tracks.filter((t) => inScope(t, { ...EMPTY_SESSION, scope })), [tracks, scope]);
   const inFolders = useMemo(() => withoutCopies(inScopeTracks, new Set(set.map((item) => item.id))), [inScopeTracks, set]);
   const allTags = useMemo(() => tagsOf(inFolders), [inFolders]);
+  const genres = useMemo(() => genresOf(inFolders), [inFolders]);
   const unplacedCount = useMemo(() => inFolders.filter((t) => t.x == null).length, [inFolders]);
 
   const { sort } = wanted;
   const group = groups.some((g) => g.id === wanted.group) ? wanted.group : null;
   const unplaced = wanted.unplaced && unplacedCount > 0;
-  const tags = useMemo(() => wanted.tags.filter((tag) => allTags.some((known) => known.tag === tag)), [wanted.tags, allTags]);
+  const tags = useMemo(() => wanted.tags.filter((tag) => [...allTags, ...genres].some((known) => known.tag === tag)), [wanted.tags, allTags, genres]);
   const after = byId.get(wanted.after ?? '') ?? null;
 
   const setTracks = useMemo(() => set.flatMap((item) => byId.get(item.id) ?? []), [set, byId]);
@@ -75,6 +78,6 @@ export function useSearch() {
   const found = useMemo(() => sorted.tracks.filter((t) => shown.has(t.id)), [sorted, shown]);
 
   const search: Search = { ...wanted, group, unplaced, tags };
-  const result: Result = { inFolders, copies: inScopeTracks.length - inFolders.length, tags: allTags, unplaced: unplacedCount, found, shown, fits: sorted.fits, after };
+  const result: Result = { inFolders, copies: inScopeTracks.length - inFolders.length, tags: allTags, genres, unplaced: unplacedCount, found, shown, fits: sorted.fits, after };
   return { search, result, change, showAll: () => change(ALL) };
 }

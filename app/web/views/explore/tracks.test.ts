@@ -13,7 +13,7 @@ const track = (id: string, { bpm = 124, ...change }: Change = {}): Track => ({
 
 describe('search', () => {
   const tracks = [
-    track('Cola', { artist: 'CamelPhat & Elderbrook', bpm: 122, key: '5B' }),
+    track('Cola', { artist: 'CamelPhat & Elderbrook', bpm: 122, key: '5B', genres: ['Melodic House & Techno', 'Tech House'] }),
     track('Déjà Vu 1999', { artist: 'Beyoncé', bpm: 125.6, key: '8A', tags: ['Warm up'] }),
     track('Bad 8A', { artist: 'Tiësto & KØLSCH', bpm: 126, key: '1B' }),
   ];
@@ -30,11 +30,13 @@ describe('search', () => {
     ['126', 2],
     ['1999', 1],
     ['#warm', 1],
+    ['tech house', 1],
     ['warm 8A 125-126', 1],
     ['nothing', 0],
   ])('"%s" finds %d', (text, count) => expect(tracks.filter(matcher(text, [])).length).toBe(count));
 
-  test('a tag limits the result, and the tags in use are known', () => {
+  test('a tag or a genre limits the result, and the tags in use are known', () => {
+    expect(tracks.filter(matcher('', ['Tech House'])).map((t) => t.title)).toEqual(['Cola']);
     expect(tracks.filter(matcher('', ['Warm up'])).map((t) => t.artist)).toEqual(['Beyoncé']);
     expect(tagsOf([...tracks, track('x', { tags: ['dark', 'Warm up'] })])).toEqual([{ tag: 'Warm up', count: 2 }, { tag: 'dark', count: 1 }]);
   });

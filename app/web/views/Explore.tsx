@@ -63,6 +63,7 @@ export function Explore() {
 
   const toggleChoice = (id: TrackId) => setSelected((old) => new Set(old.has(id) ? [...old].filter((other) => other !== id) : [...old, id]));
   const toggleGroup = (id: GroupId) => change({ group: id === group ? null : id });
+  const filters = [...result.tags, ...result.genres];
   const toggleTag = (tag: string) => change({ tags: search.tags.includes(tag) ? search.tags.filter((t) => t !== tag) : [...search.tags, tag] });
 
   const drops = playing.playing && playing.mode === 'drops';
@@ -127,9 +128,9 @@ export function Explore() {
           </div>
         </div>
 
-        {result.tags.length > 0 && (
-          <div className="tag-filter scroll" role="group" aria-label="Tags">
-            {result.tags.map(({ tag, count: n }) => (
+        {filters.length > 0 && (
+          <div className="tag-filter scroll" role="group" aria-label="Tags and genres">
+            {filters.map(({ tag, count: n }) => (
               <button key={tag} aria-pressed={search.tags.includes(tag)} onClick={() => toggleTag(tag)}>{tag} <small>{n}</small></button>
             ))}
           </div>
