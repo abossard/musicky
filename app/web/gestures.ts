@@ -25,6 +25,8 @@ export interface Change {
 
 /** Something in the view that the person holds. The view does not move with this pointer. */
 export interface Grabbed {
+  /** A finger also drags it at once, without a long press. For a thing in a place where the view does not move. */
+  atOnce?: boolean;
   /** At the start of the drag, and then at most once for each frame. */
   move(at: Point): void;
   /** The person lets it go. Null: the drag did not come to its end. */
@@ -221,7 +223,7 @@ export function watchGestures(element: HTMLElement, { onChange, onTap, onDoubleT
     const under = fingers.size === 1 && !glided && grab?.(place(e), e);
     if (!under) return;
     thing = { is: under, id: e.pointerId, held: false };
-    if (e.pointerType === 'touch') hold = window.setTimeout(startHold, HOLD);
+    if (e.pointerType === 'touch' && !under.atOnce) hold = window.setTimeout(startHold, HOLD);
   };
 
   const onMove = (e: PointerEvent) => {
@@ -233,7 +235,7 @@ export function watchGestures(element: HTMLElement, { onChange, onTap, onDoubleT
     if (!moved && start && Math.hypot(at.x - start.x, at.y - start.y) > TAP_DISTANCE[e.pointerType as keyof typeof TAP_DISTANCE]) {
       moved = true;
       // A finger that moves at once moves the view.
-      if (thing && e.pointerType === 'touch' && !thing.held) release(null);
+      if (thing && e.pointerType === 'touch' && !thing.held && !thing.is.atOnce) release(null);
       else startHold();
     }
     if (!moved && !thing?.held) return;

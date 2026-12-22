@@ -1,27 +1,34 @@
-import { IconCheck, IconChevronDown, IconChevronUp, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus } from '@tabler/icons-react';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { IconArrowBackUp, IconCheck, IconGridDots, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus } from '@tabler/icons-react';
+import { useCallback, useEffect, useRef } from 'react';
 import { bpmText, clock } from '../core/bars';
 import type { Track } from '../core/types';
 import { Cover } from './Cover';
 import './Deck.css';
-import { Detail } from './deck/Detail';
-import { useDeckKeys } from './deck/keys';
-import { Overview } from './deck/Overview';
+import { bringBack } from './deck/edit';
+import { editing, useOpen } from './deck/editing';
+import { GridPanel } from './deck/GridPanel';
+import { openGrid, useDeckKeys } from './deck/keys';
 import { usePosition } from './deck/position';
+import { SectionMenu } from './deck/SectionMenu';
+import { Tags } from './deck/Tags';
+import { useMedia } from './deck/useMedia';
+import { Volume } from './deck/Volume';
+import { Wave } from './deck/Wave';
 import { Help } from './Help';
 import { player, usePlaying } from './player';
-import { act, useStore } from './store';
-import { useTrackDetail } from './trackDetail';
+import { act, changedOf, useStore } from './store';
 
-const OPEN_KEY = 'musicky.deck.open';
-
-/** The bottom of each screen: it shows and plays one track. */
+/** The bottom of each screen: it shows and plays one track, and the person edits its sections and its beat grid there. */
 export function Deck() {
   const track = useStore((s) => (s.current ? s.byId.get(s.current) : undefined));
   const view = useStore((s) => s.view);
   useDeckKeys();
   // Check has its own picture and its own sound.
-  if (view === 'check') return <Help />;
+  const isHidden = view === 'check';
+  useEffect(() => {
+    if (isHidden) editing.close();
+  }, [isHidden]);
+  if (isHidden) return <Help />;
   return (
     <section className="deck" aria-label="Deck">
       {track ? <Loaded track={track} /> : <p className="dim">The deck is empty. Choose a track in a list, and it plays here.</p>}
@@ -31,43 +38,58 @@ export function Deck() {
 }
 
 function Loaded({ track }: { track: Track }) {
-  const detail = useTrackDetail(track);
-  const isPhone = useMedia('(max-width: 700px)');
-  const isTall = useMedia('(min-height: 900px)');
-  const [open, setOpen] = useState(() => localStorage.getItem(OPEN_KEY) === 'yes');
+  const isSmall = useMedia('(max-width: 900px)');
+  const open = useOpen();
   // Only a new track loads a new file. Other changes to the track do not.
   const latest = useRef(track);
   latest.current = track;
-  useEffect(() => player.prepare(latest.current), [track.id]);
+  useEffect(() => {
+    player.prepare(latest.current);
+    // The beat grid stays open, so that the person can go through many tracks. A section belongs to one track.
+    return () => {
+      if (open.is === 'section') editing.close();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [track.id]);
 
-  const toggleOpen = () => {
-    localStorage.setItem(OPEN_KEY, open ? 'no' : 'yes');
-    setOpen(!open);
-  };
-  // On a laptop, the list of tracks needs the space more than the stems.
-  const stems = !isPhone && (open || isTall);
   return (
     <>
-      {open && <Detail track={track} detail={detail} />}
-      <div className="deck-main" data-stems={stems}>
-        <Cover id={track.id} size={isPhone ? 48 : 96} />
-        <div className="deck-name">
-          <h3 title={track.title}>{track.title}</h3>
-          <small className="cut">{track.artist || 'Artist unknown'}</small>
+      {open.is === 'section' && <SectionMenu track={track} section={open.section} />}
+      {open.is === 'grid' && <GridPanel track={track} clicks={open.clicks} />}
+      <div className="deck-main">
+        <div className="deck-info">
+          <Cover id={track.id} size={isSmall ? 48 : 92} />
+          <div className="deck-name">
+            <h3 title={track.title}>{track.title}</h3>
+            <Artist name={track.artist} />
+          </div>
+          <Facts track={track} />
+          <div className="deck-actions">
+            <PlayButton track={track} />
+            <SetButton track={track} />
+            <button className="icon" aria-pressed={open.is === 'grid'} aria-keyshortcuts="G" aria-label="Beat grid" title="Beat grid (G)" onClick={open.is === 'grid' ? editing.close : openGrid}>
+              <IconGridDots size={18} stroke={1.75} />
+            </button>
+            <Tags track={track} />
+            <Volume />
+          </div>
         </div>
-        <Facts track={track} />
-        <div className="deck-actions">
-          <PlayButton track={track} />
-          <SetButton track={track} />
-          <button className="quiet icon" aria-expanded={open} aria-controls="deck-detail" aria-label={open ? 'Show less' : 'Show more about this track'} title={open ? 'Show less' : 'Show more'} onClick={toggleOpen}>
-            {open ? <IconChevronDown size={18} stroke={1.75} /> : <IconChevronUp size={18} stroke={1.75} />}
-          </button>
-        </div>
-        <Overview track={track} lanes={detail?.lanes ?? null} stems={stems} />
+        <Wave track={track} />
       </div>
     </>
   );
 }
+
+function Artist({ name }: { name: string }) {
+  if (!name) return <small className="cut">Artist unknown</small>;
+  return (
+    <button className="deck-artist cut" title={`More about ${name}`} onClick={() => dispatchEvent(new CustomEvent('musicky:artist', { detail: name }))}>
+      {name}
+    </button>
+  );
+}
+
+const NAMES = { grid: 'Beat grid', sections: 'Sections' } as const;
 
 function Facts({ track }: { track: Track }) {
   const time = useRef<HTMLSpanElement>(null);
@@ -76,15 +98,24 @@ function Facts({ track }: { track: Track }) {
     if (time.current!.textContent !== text) time.current!.textContent = text;
   }, []);
   usePosition(track, show);
+  const changed = useStore(() => changedOf(track.id)).filter((part) => part === 'grid' || part === 'sections');
   return (
-    <small className="deck-numbers">
+    <div className="deck-facts">
       <span>{bpmText(track)} BPM</span>
       <span>{track.key ?? 'key unknown'}</span>
       <span>{track.energy == null ? 'energy unknown' : `energy ${track.energy}`}</span>
       <span className="deck-time">
         <span ref={time} /> / {clock(track.duration)}
       </span>
-    </small>
+      {changed.length > 0 && (
+        <button className="deck-changed" title="Bring back the original of the beat grid and of all sections" onClick={() => bringBack(track)}>
+          <span className="cut">{changed.map((part, i) => (i ? NAMES[part].toLowerCase() : NAMES[part])).join(' and ')} changed by you</span>
+          <span className="deck-original">
+            <IconArrowBackUp size={16} stroke={1.75} /> Original
+          </span>
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -111,16 +142,5 @@ function SetButton({ track }: { track: Track }) {
     <button onClick={() => act({ type: 'add', ids: [track.id] })}>
       <IconPlus size={18} stroke={1.75} /> <span className="word">Add to set</span>
     </button>
-  );
-}
-
-function useMedia(query: string): boolean {
-  return useSyncExternalStore(
-    (changed) => {
-      const list = matchMedia(query);
-      list.addEventListener('change', changed);
-      return () => list.removeEventListener('change', changed);
-    },
-    () => matchMedia(query).matches,
   );
 }

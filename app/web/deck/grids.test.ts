@@ -1,0 +1,44 @@
+import { expect, it } from 'vitest';
+import { barAt } from '../../core/bars';
+import { changeGrid, type GridChange } from '../../core/edits';
+import type { Grid, Person, Track } from '../../core/types';
+import { barStartsAt, differenceWords, gridQuestions, keepGrid, kindOf, withTempo } from './grids';
+
+const grid: Grid = { bpm: 120, period: 0.5, firstDownbeat: 0.5, confidence: 97 };
+const changed = (...changes: GridChange[]) => changes.reduce<Grid>((g, change) => ({ ...changeGrid(g, change), confidence: null }), grid);
+
+it.each<[string, ReturnType<typeof kindOf>, Grid]>([
+  ['the same beats', null, changed({ beats: 8 }, { seconds: 0.004 })],
+  ['bar 1 is 1 beat later', 'bar 1', changed({ beats: 1 })],
+  ['bar 1 is 2 beats later, all beats 12 ms earlier', 'bar 1', changed({ beats: 2 }, { seconds: -0.012 })],
+  ['bar 1 is 1 beat earlier', 'bar 1', changed({ beats: -1 })],
+  ['all beats 28 ms later', 'beats', changed({ seconds: 0.028 })],
+  ['half the tempo', 'tempo', changed({ bpm: 60 })],
+  ['double the tempo', 'tempo', changed({ bpm: 240.2 })],
+  ['0.30 BPM slower', 'tempo', changed({ bpm: 119.7 })],
+  ['4.0 BPM faster', 'tempo', changed({ bpm: 124 })],
+])('%s', (words, kind, other) => {
+  expect(differenceWords(grid, other, 240)).toBe(words);
+  expect(kindOf(grid, other, 240)).toBe(kind);
+});
+
+it('asks only about tracks without a decision', () => {
+  const track = (id: string, virtualDjGrid?: Grid) => ({ id, grid, duration: 240, virtualDjGrid }) as Track;
+  const later = changed({ beats: 1 });
+  const edits: Person['edits'] = { kept: { grid: keepGrid(grid) }, sections: { sections: [] } };
+  const tracks = [track('unknown'), track('same', grid), track('kept', later), track('sections', later), track('open', later)];
+  expect(gridQuestions(tracks, edits).map((q) => q.track.id)).toEqual(['sections', 'open']);
+});
+
+it.each([
+  ['on a bar', 8.5, 0],
+  ['a moment before the second beat', 8.95, 1],
+  ['on the last beat', 10, 3],
+  ['before the first bar', 0.02, -1],
+])('bar 1 %s', (_, seconds, beats) => expect(barStartsAt(grid, seconds).firstDownbeat).toBeCloseTo(0.5 + beats * 0.5));
+
+it('a new tempo keeps the bar under the playhead', () => {
+  const half = { ...withTempo(grid, 60, 100.7), confidence: null };
+  expect(half.period).toBe(1);
+  expect(barAt(half, 100.5) % 1).toBeCloseTo(0);
+});

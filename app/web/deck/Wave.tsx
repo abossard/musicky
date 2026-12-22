@@ -1,0 +1,35 @@
+import { IconArrowRight } from '@tabler/icons-react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import type { Track } from '../../core/types';
+import { sourceOf } from '../store';
+import { useCurve } from '../trackCurve';
+import { useOpen } from './editing';
+import { usePosition } from './position';
+import { createSurface, type Surface } from './surface';
+
+/** The picture of the track: the detail around the playhead, and the full track below it. A tap plays from a place, a drag of a border moves it. */
+export function Wave({ track }: { track: Track }) {
+  const box = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const surface = useRef<Surface>(null);
+  const curve = useCurve(track.id);
+  const source = sourceOf(track.id) ?? track;
+  const otherGrid = useOpen().is === 'grid' ? track.virtualDjGrid : null;
+
+  useLayoutEffect(() => {
+    surface.current = createSurface({ box: box.current!, canvas: canvas.current!, back: back.current! });
+    return () => surface.current!.dispose();
+  }, []);
+  useEffect(() => surface.current!.show({ track, source, curve, otherGrid }), [track, source, curve, otherGrid]);
+  usePosition(track, useCallback((seconds, plays) => surface.current!.goTo(seconds, plays), []));
+
+  return (
+    <div ref={box} className="wave" role="slider" tabIndex={0} aria-label="Place in the track" aria-valuemin={0} aria-valuemax={track.bars}>
+      <canvas ref={canvas} aria-hidden="true" />
+      <button ref={back} className="wave-back" data-side="" tabIndex={-1} onClick={() => surface.current!.back()}>
+        Playhead <IconArrowRight size={16} stroke={2} />
+      </button>
+    </div>
+  );
+}

@@ -1,23 +1,9 @@
-import { IconVolume } from '@tabler/icons-react';
+import { IconHash } from '@tabler/icons-react';
 import { useState } from 'react';
-import type { Track, TrackDetail } from '../../core/types';
-import { volume } from '../player/output';
+import type { Track } from '../../core/types';
+import { Popover } from '../header/Popover';
 import { getState, useStore } from '../store';
 import { toggleTag } from '../toggleTag';
-import { Zoom } from './Zoom';
-
-/** More about the track in the deck: the large waveform with the cues of VirtualDJ, the tags, and the volume. */
-export function Detail({ track, detail }: { track: Track; detail: TrackDetail | null }) {
-  return (
-    <div id="deck-detail" className="deck-detail">
-      <Zoom track={track} detail={detail} />
-      <div className="deck-line">
-        <Tags key={track.id} track={track} />
-        <Volume />
-      </div>
-    </div>
-  );
-}
 
 const MOST_USED = 14;
 
@@ -29,7 +15,17 @@ function usefulTags(track: Track): string[] {
   return [...new Set([...track.tags, ...most])].sort((a, b) => a.localeCompare(b));
 }
 
-function Tags({ track }: { track: Track }) {
+/** The number of tags of the track. A click shows them, and the person gives or takes tags. */
+export function Tags({ track }: { track: Track }) {
+  const { length } = track.tags;
+  return (
+    <Popover className={length ? undefined : 'icon'} label="Tags" aria-label={`Tags: ${track.tags.join(', ') || 'none'}`} title={track.tags.join(', ') || 'Tags'} trigger={<><IconHash size={18} stroke={1.75} />{length || null}</>}>
+      {() => <Choice key={track.id} track={track} />}
+    </Popover>
+  );
+}
+
+function Choice({ track }: { track: Track }) {
   const [first] = useState(() => usefulTags(track));
   const [text, setText] = useState('');
   const known = useStore((s) => s.tracks);
@@ -42,8 +38,9 @@ function Tags({ track }: { track: Track }) {
     setText('');
   };
   return (
-    <>
+    <div className="stack">
       <form
+        className="deck-new-tag"
         onSubmit={(event) => {
           event.preventDefault();
           add();
@@ -56,7 +53,7 @@ function Tags({ track }: { track: Track }) {
         <button disabled={!text.trim()}>Add</button>
       </form>
       {tags.length ? (
-        <div className="deck-tags scroll" role="group" aria-label="Tags">
+        <div className="row" role="group" aria-label="Tags">
           {tags.map((tag) => (
             <button key={tag} aria-pressed={track.tags.includes(tag)} onClick={() => toggleTag([track.id], tag)}>
               {tag}
@@ -64,23 +61,8 @@ function Tags({ track }: { track: Track }) {
           ))}
         </div>
       ) : (
-        <small className="cut">No tags yet. Export writes them to the MP3 file as hashtags.</small>
+        <small>No tags yet. Export writes them to the MP3 file as hashtags.</small>
       )}
-    </>
-  );
-}
-
-/** How loud Musicky plays, not how loud the computer is. */
-function Volume() {
-  const [value, setValue] = useState(volume.get);
-  const change = (next: number) => {
-    setValue(next);
-    volume.set(next);
-  };
-  return (
-    <label className="deck-volume" title="Volume of Musicky">
-      <IconVolume size={18} stroke={1.75} aria-hidden />
-      <input type="range" aria-label="Volume" min={0} max={1} step={0.05} value={value} onChange={(event) => change(event.target.valueAsNumber)} />
-    </label>
+    </div>
   );
 }
