@@ -14,7 +14,7 @@ const KEY_COST = { 'same key': 0, 'neighbour key': 0.3, 'relative key': 0.4, 'ke
 const MAX_TEMPO = 4;
 const LIMIT_TEMPO = 6;
 
-const camelot = (key: string | null) => /^0?([1-9]|1[0-2])([AB])$/i.exec(key ?? '');
+const camelot = (key: string | null) => /^(\d+)([AB])$/.exec(key ?? '');
 
 export function keyRelation(a: string | null, b: string | null): Fit['key'] {
   const from = camelot(a);
@@ -22,7 +22,7 @@ export function keyRelation(a: string | null, b: string | null): Fit['key'] {
   if (!from || !to) return 'key unknown';
   const steps = Math.abs(Number(from[1]) - Number(to[1]));
   const distance = Math.min(steps, 12 - steps);
-  const sameMode = from[2].toUpperCase() === to[2].toUpperCase();
+  const sameMode = from[2] === to[2];
   if (distance === 0) return sameMode ? 'same key' : 'relative key';
   return distance === 1 && sameMode ? 'neighbour key' : 'key clash';
 }

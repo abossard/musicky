@@ -1,10 +1,14 @@
 import type { FastifyInstance } from 'fastify';
-import type { Action, Session, SessionInfo } from '../core/types';
+import { apply, describe, EMPTY_SESSION } from '../core/session';
+import type { Action, Session, SessionInfo, SessionState, Snapshot } from '../core/types';
+import { isAction, isConsistent } from './actions';
 import type { Database } from './database';
+import { UserError } from './server';
 
 export interface Sessions {
   list(): SessionInfo[];
   get(id: number): Session;
+  /** A copy has the present state and the snapshots of the other session. Its history starts new. */
   create(name: string, copyOf?: number): Session;
   rename(id: number, name: string): Session;
   delete(id: number): void;
@@ -16,8 +20,139 @@ export interface Sessions {
   deleteSnapshot(id: number, snapshot: number): Session;
 }
 
-export function createSessions(_db: Database): Sessions {
-  throw new Error('not built yet');
+const KEPT_STEPS = 500;
+
+interface Step {
+  step: number;
+  label: string;
+  state: string;
 }
 
-export function registerSessions(_server: FastifyInstance, _sessions: Sessions) {}
+/**
+ * The steps of a session have rising numbers. `sessions.step` is the present one. A number is never used again,
+ * also not after undo. So an old number always shows that the browser does not know the newest state.
+ */
+export function createSessions(db: Database): Sessions {
+  const infos = `SELECT s.id, s.name, s.updated, s.step, json_array_length(p.state, '$.set') AS tracks
+    FROM sessions s JOIN steps p ON p.session = s.id AND p.step = s.step`;
+  const allInfos = db.prepare<[], SessionInfo & { step: number }>(`${infos} ORDER BY s.updated DESC, s.id DESC`);
+  const oneInfo = db.prepare<[number], SessionInfo & { step: number }>(`${infos} WHERE s.id = ?`);
+  const stepAt = db.prepare<[number, number], Step>('SELECT step, label, state FROM steps WHERE session = ? AND step = ?');
+  const stepBefore = db.prepare<[number, number], Step>('SELECT step, label, state FROM steps WHERE session = ? AND step < ? ORDER BY step DESC LIMIT 1');
+  const stepAfter = db.prepare<[number, number], Step>('SELECT step, label, state FROM steps WHERE session = ? AND step > ? ORDER BY step LIMIT 1');
+  const snapshotsOf = db.prepare<[number], Omit<Snapshot, 'state'> & { state: string }>('SELECT id, name, created, state FROM snapshots WHERE session = ? ORDER BY id');
+  const pointTo = db.prepare('UPDATE sessions SET step = ?, updated = ? WHERE id = ?');
+  const now = () => new Date().toISOString();
+
+  function info(id: number) {
+    const row = oneInfo.get(id);
+    if (!row) throw new UserError('This session does not exist. Open a different session.', 404);
+    return row;
+  }
+
+  const stateOf = (id: number): SessionState => JSON.parse(stepAt.get(id, info(id).step)!.state);
+
+  function addStep(id: number, label: string, state: SessionState, present: number) {
+    const { newest } = db.prepare<[number], { newest: number | null }>('SELECT MAX(step) AS newest FROM steps WHERE session = ?').get(id)!;
+    const step = (newest ?? -1) + 1;
+    db.prepare('DELETE FROM steps WHERE session = ? AND step > ?').run(id, present);
+    db.prepare('INSERT INTO steps (session, step, label, state, at) VALUES (?, ?, ?, ?, ?)').run(id, step, label, JSON.stringify(state), now());
+    db.prepare('DELETE FROM steps WHERE session = ? AND step NOT IN (SELECT step FROM steps WHERE session = ? ORDER BY step DESC LIMIT ?)').run(id, id, KEPT_STEPS);
+    pointTo.run(step, now(), id);
+  }
+
+  const get = (id: number): Session => {
+    const row = info(id);
+    const present = stepAt.get(id, row.step)!;
+    return {
+      ...row,
+      state: JSON.parse(present.state),
+      undo: stepBefore.get(id, row.step) ? present.label : null,
+      redo: stepAfter.get(id, row.step)?.label ?? null,
+      snapshots: snapshotsOf.all(id).map((s) => ({ ...s, state: JSON.parse(s.state) })),
+    };
+  };
+
+  const goTo = (id: number, target: Step | undefined): Session => {
+    if (target) pointTo.run(target.step, now(), id);
+    return get(id);
+  };
+
+  return {
+    list: () => allInfos.all().map(({ id, name, tracks, updated }) => ({ id, name, tracks, updated })),
+    get,
+    create: db.transaction((name: string, copyOf?: number) => {
+      const state = copyOf === undefined ? EMPTY_SESSION : stateOf(copyOf);
+      const id = Number(db.prepare('INSERT INTO sessions (name, updated) VALUES (?, ?)').run(name, now()).lastInsertRowid);
+      addStep(id, 'start', state, 0);
+      if (copyOf !== undefined) {
+        db.prepare('INSERT INTO snapshots (session, name, state, created) SELECT ?, name, state, created FROM snapshots WHERE session = ? ORDER BY id').run(id, copyOf);
+      }
+      return get(id);
+    }),
+    rename(id, name) {
+      info(id);
+      db.prepare('UPDATE sessions SET name = ?, updated = ? WHERE id = ?').run(name, now(), id);
+      return get(id);
+    },
+    delete(id) {
+      info(id);
+      db.prepare('DELETE FROM sessions WHERE id = ?').run(id);
+    },
+    act: db.transaction((id: number, action: Action, step: number) => {
+      const present = info(id).step;
+      if (step !== present) throw new UserError('This session changed in a different window. Musicky loads the newest state.', 409);
+      const before = stateOf(id);
+      const after = apply(before, action);
+      if (!isConsistent(after)) throw new UserError('Musicky cannot make this change. The set stays as it was.');
+      if (after !== before) addStep(id, describe(action), after, present);
+      return get(id);
+    }),
+    undo: db.transaction((id: number) => goTo(id, stepBefore.get(id, info(id).step))),
+    redo: db.transaction((id: number) => goTo(id, stepAfter.get(id, info(id).step))),
+    saveSnapshot: db.transaction((id: number, name: string) => {
+      const state = JSON.stringify(stateOf(id));
+      db.prepare('INSERT INTO snapshots (session, name, state, created) VALUES (?, ?, ?, ?)').run(id, name, state, now());
+      return get(id);
+    }),
+    deleteSnapshot(id, snapshot) {
+      db.prepare('DELETE FROM snapshots WHERE session = ? AND id = ?').run(id, snapshot);
+      return get(id);
+    },
+  };
+}
+
+function wholeNumber(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isSafeInteger(n) || n < 0) throw new UserError('Musicky does not understand this request.');
+  return n;
+}
+
+function nameFrom(body: unknown): string {
+  const name = (body as { name?: unknown } | null)?.name;
+  if (typeof name !== 'string' || !name.trim()) throw new UserError('Write a name.');
+  if (name.trim().length > 200) throw new UserError('This name is too long. Use 200 characters or less.');
+  return name.trim();
+}
+
+export function registerSessions(server: FastifyInstance, sessions: Sessions) {
+  type Request = { Params: { id: string; snapshot: string }; Body: Record<string, unknown> | null };
+  const session = '/api/sessions/:id';
+
+  server.get('/api/sessions', () => sessions.list());
+  server.post<Request>('/api/sessions', ({ body }) => sessions.create(nameFrom(body), body?.copyOf == null ? undefined : wholeNumber(body.copyOf)));
+  server.get<Request>(session, ({ params }) => sessions.get(wholeNumber(params.id)));
+  server.patch<Request>(session, ({ params, body }) => sessions.rename(wholeNumber(params.id), nameFrom(body)));
+  server.delete<Request>(session, ({ params }, reply) => {
+    sessions.delete(wholeNumber(params.id));
+    return reply.code(204).send();
+  });
+  server.post<Request>(`${session}/actions`, ({ params, body }) => {
+    if (!isAction(body?.action)) throw new UserError('Musicky does not understand this change. The session stays as it was.');
+    return sessions.act(wholeNumber(params.id), body.action, wholeNumber(body.step));
+  });
+  server.post<Request>(`${session}/undo`, ({ params }) => sessions.undo(wholeNumber(params.id)));
+  server.post<Request>(`${session}/redo`, ({ params }) => sessions.redo(wholeNumber(params.id)));
+  server.post<Request>(`${session}/snapshots`, ({ params, body }) => sessions.saveSnapshot(wholeNumber(params.id), nameFrom(body)));
+  server.delete<Request>(`${session}/snapshots/:snapshot`, ({ params }) => sessions.deleteSnapshot(wholeNumber(params.id), wholeNumber(params.snapshot)));
+}

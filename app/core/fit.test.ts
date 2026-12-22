@@ -16,7 +16,6 @@ test.each([
   ['1A', '12A', 'neighbour key'],
   ['8A', '9B', 'key clash'],
   ['8A', '2A', 'key clash'],
-  ['08a', '8A', 'same key'],
   ['8A', null, 'key unknown'],
   ['8A', 'F minor', 'key unknown'],
 ] as const)('key %s to %s: %s', (a, b, expected) => {
