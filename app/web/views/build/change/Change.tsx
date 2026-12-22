@@ -11,6 +11,7 @@ import { Cover } from '../../../Cover';
 import { usePlaying } from '../../../player';
 import { sourceOf, useStore } from '../../../store';
 import { useCurve } from '../../../trackCurve';
+import { useLive } from '../live/live';
 import { goThere, openSteps } from '../steps';
 import { changeLink, closeChange, goOn, hearOrStop, nextInTour, route, toggleLink, useWork } from '../work';
 import './Change.css';
@@ -20,7 +21,9 @@ import { createSurface, type Surface } from './surface';
 /** How one song goes into the next one: the picture, the bars that the person can move, and what they think about it. */
 export function Change({ from, to }: { from: Track; to: Track }) {
   const link = useStore((s) => s.graph.link(from.id, to.id));
-  const place = useMemo(() => changeBetween(from, to, link), [from, to, link]);
+  // In the live mode, a song can go out at a different bar than the link says.
+  const coming = useLive((s) => (s.coming?.from === from.id && s.coming.to === to.id ? s.coming.change : null));
+  const place = useMemo(() => coming ?? changeBetween(from, to, link), [coming, from, to, link]);
   /** While the person drags, the words follow the picture. */
   const [shaped, setShaped] = useState<Place | null>(null);
   useEffect(() => setShaped(null), [place]);
@@ -75,7 +78,7 @@ function Verdict({ from, to, link }: { from: Track; to: Track; link: Link | unde
   const graph = useStore((s) => s.graph);
   const tour = useWork((w) => w.tour);
   const { playing, mode, id } = usePlaying();
-  const plays = playing && mode === 'transition' && (id === from.id || id === to.id);
+  const plays = playing && (mode === 'transition' || mode === 'live') && (id === from.id || id === to.id);
   const isOnRoute = !goThere(state, pair);
   const isPlaced = link != null && (link.out != null || link.in != null || link.bars != null);
   const left = tour ? openSteps(state, graph).length : 0;

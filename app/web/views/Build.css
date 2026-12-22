@@ -1,4 +1,4 @@
-.view.build { display: grid; grid-template-rows: auto minmax(0, 1fr); padding: 0; overflow: hidden; }
+.view.build { display: grid; grid-template-rows: auto auto minmax(0, 1fr); padding: 0; overflow: hidden; }
 .build-head { display: flex; align-items: center; gap: 8px 12px; min-height: 56px; padding: 8px var(--gutter); border-bottom: 1px solid var(--line); }
 .build-head h2 { font-size: 26px; flex: 0 1 auto; padding-block: 2px; }
 .build-head > * { flex: none; }
@@ -10,7 +10,7 @@
 .build-head > .find { flex: 0 1 300px; margin-right: auto; }
 .build-after { display: none; }
 
-.build-body { display: grid; min-height: 0; grid-template-columns: minmax(0, 1fr); }
+.build-body { grid-row: 3; display: grid; min-height: 0; grid-template-columns: minmax(0, 1fr); }
 .build-body[data-side] { grid-template-columns: minmax(0, 1fr) 420px; }
 .build-body > * { min-height: 0; }
 .build-body > .ways, .build-body > .route-panel { padding: 14px var(--gutter) 0; border-left: 1px solid var(--line); background: var(--panel); }

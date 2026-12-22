@@ -1,0 +1,13 @@
+.live { display: flex; align-items: center; gap: 12px; padding: 8px var(--gutter); background: var(--raised); border-bottom: 1px solid var(--line); }
+.live > button { flex: none; }
+.live-trail { display: flex; gap: 4px; flex: none; }
+.live-trail .cover { border-radius: 4px; overflow: hidden; opacity: 0.55; }
+.live-trail li:last-child .cover { opacity: 1; outline: 2px solid var(--ink); outline-offset: 1px; }
+.live-now { flex: 1; max-width: none; padding-left: 6px; }
+.live-now strong { font-weight: 700; }
+.live-now span { font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) {
+  .live { flex-wrap: wrap; }
+  .live-trail li:not(:nth-last-child(-n + 4)) { display: none; }
+  .live-now { flex: 1 1 100%; order: -1; padding: 0; white-space: normal; }
+}

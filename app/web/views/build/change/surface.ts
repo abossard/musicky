@@ -38,7 +38,7 @@ export function createSurface(canvas: HTMLCanvasElement, { onShape, onDone }: { 
 
   function playhead(): number | null {
     const { playing, mode, id } = player.state();
-    if (!content || !playing || mode !== 'transition' || (id !== content.from.track.id && id !== content.to.track.id)) return null;
+    if (!content || !playing || (mode !== 'transition' && mode !== 'live') || (id !== content.from.track.id && id !== content.to.track.id)) return null;
     return inFirstSong(content.from.track, content.to.track, content.change, id, player.time());
   }
   const look = () => content && wave.look({ from: span[0], to: span[1], playhead: playhead(), touch });

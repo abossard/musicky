@@ -3,12 +3,13 @@ import type { Track, TrackId } from '../../../core/types';
 import { player, usePlaying } from '../../player';
 import { playOrStop } from '../../playOrStop';
 import { load, useStore } from '../../store';
+import { isLive } from './live/live';
 import { hear as hearPair } from './work';
 
 /** The cursor rests this long on a track before the deck and the sound follow, in milliseconds. */
 const REST = 110;
 
-/** The sound while the person works on the set. The deck always shows the track that sounds. */
+/** The sound while the person works on the set. The deck always shows the track that sounds. In the live mode, only the live bar and the ways out change the sound. */
 export function useSetSound(byId: Map<TrackId, Track>) {
   const playing = usePlaying();
   const changeInto = useStore((s) => s.change?.to ?? null);
@@ -30,7 +31,7 @@ export function useSetSound(byId: Map<TrackId, Track>) {
   };
   const toggle = (id: TrackId) => {
     const track = byId.get(id);
-    if (track) playOrStop(track);
+    if (track && !isLive()) playOrStop(track);
   };
 
   /** Hear how `from` goes into the track, or stop it. Without `from`, hear the track. */
@@ -45,7 +46,7 @@ export function useSetSound(byId: Map<TrackId, Track>) {
     const sounds = heard ?? playing.id;
     clearTimeout(rest.current);
     rest.current = window.setTimeout(() => {
-      if (!player.state().playing) load(id);
+      if (!player.state().playing || isLive()) load(id);
       else if (id !== sounds) next?.(id);
     }, REST);
   };

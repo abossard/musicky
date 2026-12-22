@@ -1,3 +1,4 @@
+import { IconPlayerPlayFilled } from '@tabler/icons-react';
 import { useDeferredValue, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { graphOf, waysOn, type Graph } from '../../core/graph';
 import { lengthOf, timesOf } from '../../core/route';
@@ -14,6 +15,8 @@ import { BuildHead, type Mode } from './build/BuildHead';
 import { DraftForm } from './build/DraftForm';
 import { EmptySet } from './build/EmptySet';
 import { ListView } from './build/ListView';
+import { isLive, useLive } from './build/live/live';
+import { LiveBar } from './build/live/LiveBar';
 import { onRoute, trackList } from './build/order';
 import { deadEndsOf } from './build/river/content';
 import { River, RIVER_KEYS } from './build/river/River';
@@ -24,7 +27,7 @@ import type { Naming } from './build/SetList';
 import { BUILD_KEYS, useBuildKeys } from './build/useBuildKeys';
 import { LIST_KEYS } from './build/useSetEditor';
 import { WaysPanel } from './build/ways/WaysPanel';
-import { add, focusOf, focusOn, link, setFocus, songNow, useWork } from './build/work';
+import { add, focusOf, focusOn, link, playLive, setFocus, songNow, useWork } from './build/work';
 
 export function Build() {
   const empty = useStore((s) => !s.session.state.set.length);
@@ -41,6 +44,7 @@ function SetWork() {
   const pair = useStore((s) => s.change);
   const song = useWork((w) => w.song);
   const shaping = useWork((w) => w.shaping);
+  const plays = useLive((s) => s.live.is === 'on');
   const [mode, setMode] = useState(modeAtStart);
   const [page, setPage] = useState<'set' | 'after'>('set');
   const [naming, setNaming] = useState<Naming>(null);
@@ -90,8 +94,9 @@ function SetWork() {
         }}
         menu={{ order: putInGoodOrder, draft: () => setDrafting(true), copy: () => void attempt(copyList), phase: () => { show('list', 'set'); setNaming({ at: state.phases.length }); }, clear: () => act({ type: 'replaceSet', set: [] }) }}
       >
-        {null}
+        <button className="build-live" disabled={!stops.length || plays} onClick={playLive}><IconPlayerPlayFilled size={18} />Play live</button>
       </BuildHead>
+      <LiveBar byId={byId} graph={graph} route={route} />
       <div className="build-body" data-side={shaping || hasWays || undefined}>
         {mode === 'river' ? <RiverView state={state} planning={planning} ways={present ? ways.map((w) => w.track.id) : NONE} song={present} /> : <ListView stops={stops} planning={planning} naming={naming} setNaming={setNaming} />}
         {planning ? (
@@ -198,7 +203,7 @@ function RiverView({ state, planning, ways, song }: RiverViewProps) {
       chosen={chosen}
       wish={planning ? plan.wish.energy : state.wish.energy}
       onFocus={setFocus}
-      onOpen={(id) => playOrStop(byId.get(id)!)}
+      onOpen={(id) => !isLive() && playOrStop(byId.get(id)!)}
       onLink={(from, to) => link({ from, to })}
       onMove={(ids, landing, aside) => act({ type: 'move', ids, ...landing, aside: aside || undefined })}
       onChoose={(ids) => setChosen(new Set(ids))}
