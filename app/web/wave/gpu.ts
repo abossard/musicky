@@ -38,6 +38,7 @@ uniform int counts[${LEVELS}];
 uniform vec2 size;
 uniform float origin;           // number of the first column, counted from second 0
 uniform float step_;            // values of the curve for each column
+uniform float far;              // 0: close by, 1: from far away
 uniform vec3 colors[5];         // voice, melody, bass, kick, hats
 uniform vec3 ground;
 uniform float line;             // width of a thin line, in pixels
@@ -96,7 +97,6 @@ void main() {
   #define BODY(i) vec3(body[0][i], body[1][i], body[2][i])
 
   // From far away a stem is one flat tone. Close by, a dark body shows the peaks and a bright core the mean.
-  float far = smoothstep(3.5, 6.5, step_);
   vec3 color = vec3(0.0);
   float alpha = 0.0;
   #define OVER(paint, share) { float s = (share); color = mix(color, (paint), s); alpha = alpha + (1.0 - alpha) * s; }
@@ -140,9 +140,11 @@ void main() {
   result = vec4(color * alpha, alpha);
 }`;
 
-const NAMES = ['offsets', 'counts', 'size', 'origin', 'step_', 'colors', 'ground', 'line', 'turned'] as const;
+const NAMES = ['offsets', 'counts', 'size', 'origin', 'step_', 'far', 'colors', 'ground', 'line', 'turned'] as const;
 const colors = (voice: string) => [voice, STEM.instruments, STEM.bass, STEM.kick, STEM.hihat].flatMap(rgb);
 const [CALM, WARNS] = [colors(STEM.vocal), colors(WARNING)];
+/** Seconds in one column of pixels. Closer than the first one, a kick has a form. Farther than the second one, it is a part of a flat tone. */
+const [CLOSE, FAR] = [0.035, 0.065];
 /** The deck, a change and the songs around them. */
 const KEEP = 8;
 
@@ -253,6 +255,7 @@ export function drawCurve(g: CanvasRenderingContext2D, picture: CurvePicture, { 
   gl.uniform2f(at.size, width, height);
   gl.uniform1f(at.origin, column);
   gl.uniform1f(at.step_, picture.curve.rate / columnsPerSecond);
+  gl.uniform1f(at.far, Math.max(0, Math.min(1, (1 / columnsPerSecond - CLOSE) / (FAR - CLOSE))));
   gl.uniform1f(at.line, line);
   gl.uniform1i(at.turned, turned ? 1 : 0);
   gl.uniform3fv(at.colors, warns ? WARNS : CALM);

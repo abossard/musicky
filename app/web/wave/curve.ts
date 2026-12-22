@@ -53,15 +53,17 @@ export function pyramidOf({ frames, peak, body }: Curve, sings: Uint8Array): Pyr
 }
 
 const ORDER: Stem[] = ['vocal', 'instruments', 'bass', 'kick', 'hihat'];
+/** "MWV" and version 1, as one number. */
+const KIND = 0x0156574d;
 const HEAD = 16;
 
-/** Null when the bytes are not a curve. */
+/** Reads the file that `analysis/src/edm_analysis/waves.py` writes. Null when it is a file of a different version, or damaged: then the picture shows the bars. */
 export function readCurve(bytes: ArrayBuffer): Curve | null {
   if (bytes.byteLength < HEAD) return null;
   const head = new DataView(bytes);
   const [rate, frames] = [head.getFloat32(4, true), head.getUint32(8, true)];
-  if (bytes.byteLength < HEAD + frames * ORDER.length * 2) return null;
+  if (head.getUint32(0, true) !== KIND || !(rate > 0) || bytes.byteLength < HEAD + frames * ORDER.length * 2) return null;
   const part = (i: number) => new Uint8Array(bytes, HEAD + i * frames, frames);
-  const stems = (from: number) => Object.fromEntries(ORDER.map((stem, i) => [stem, part(from + i * 2)])) as Curve['peak'];
-  return { rate, frames, peak: stems(0), body: stems(1) };
+  const curves = (first: number) => Object.fromEntries(ORDER.map((stem, i) => [stem, part(first + i * 2)])) as Curve['peak'];
+  return { rate, frames, peak: curves(0), body: curves(1) };
 }

@@ -1,14 +1,13 @@
 import { COLOR, type Label } from '../../core/types';
 
+export { DIM, GROUND, INK } from '../draw/strip';
+
 export type Stem = 'vocal' | 'instruments' | 'bass' | 'kick' | 'hihat';
 
 /** Sections are the ground: dark and flat. */
 export const SECTION: Record<Label, string> = COLOR;
 /** Stems are the figure: light, and in hues that no section has. */
 export const STEM: Record<Stem, string> = { vocal: '#e4f25a', instruments: '#49b6c4', bass: '#8257f2', kick: '#8c8370', hihat: '#ffffff' };
-export const INK = '#f4efe3';
-export const DIM = '#b5ae9c';
-export const GROUND = '#171613';
 export const LINE = '#413d34';
 export const WARNING = '#ff8a75';
 export const FONT = '600 14px "Sofia Sans Variable", sans-serif';

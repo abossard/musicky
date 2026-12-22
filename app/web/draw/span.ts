@@ -10,12 +10,3 @@ export function changeSpan([from, to]: Span, width: number, { dx, zoom, at }: Pi
   const start = fixed - (at.x / width) * length;
   return [start, start + length];
 }
-
-/** Move the span so that its middle is at this place. */
-export const centred = ([from, to]: Span, middle: number): Span => [middle - (to - from) / 2, middle + (to - from) / 2];
-
-/** Move the span so that it is inside 0 and `end`. A span that is too long starts at 0. */
-export function inside([from, to]: Span, end: number): Span {
-  const start = Math.max(0, Math.min(from, end - (to - from)));
-  return [start, start + to - from];
-}
