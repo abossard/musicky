@@ -24,8 +24,8 @@ export interface Player {
   state(): Playing;
   subscribe(listener: () => void): () => void;
   time(): number;
-  /** Load a track silently, so that a later `play` starts at once. */
-  prepare(track: Track): void;
+  /** Load a track silently, so that a later `play` starts at once. With `into`, so that a later `playTransition` starts at once. */
+  prepare(track: Track, into?: Track): void;
   /** Play from a second. Without it, play from 4 bars before the highlight. */
   play(track: Track, from?: number): void;
   /** Stop the track, or play it from the place where it stopped. */
@@ -45,6 +45,7 @@ export interface Player {
 
 /** The pointer rests this long on a track before its file loads, in milliseconds. */
 const HOVER = 30;
+let prepareTimer = 0;
 
 /** The sound now, and the place where the last sound stopped. */
 let sound: Sound | null = null;
@@ -72,6 +73,7 @@ function begin(first: Pick<Playing, 'id' | 'mode'>, at: number, make: (events: S
     notify('The browser allows sound after your first click.');
     return;
   }
+  clearTimeout(prepareTimer);
   let before = sound;
   const leave = () => {
     before?.stop();
@@ -120,8 +122,6 @@ const isPlayable = (track: Track) => {
   return !track.missing;
 };
 
-let prepareTimer = 0;
-
 /** The tracks whose drops play, in their order. */
 let drops: { tracks: Track[]; onTrack: (track: Track) => void } = { tracks: [], onTrack: () => {} };
 
@@ -140,15 +140,15 @@ export const player: Player = {
     return () => void listeners.delete(listener);
   },
   time,
-  prepare(track) {
+  prepare(track, into) {
     clearTimeout(prepareTimer);
     const isLast = state.id === track.id;
     if (track.missing || (isLast && state.playing)) return;
-    prepareTimer = window.setTimeout(() => prepareFile(track.id, isLast ? rest : startOf(track)), HOVER);
+    const start = () => (into ? transitionParts(track, into)[0].from : isLast ? rest : startOf(track));
+    prepareTimer = window.setTimeout(() => prepareFile(track.id, start()), HOVER);
   },
   play(track, from = startOf(track)) {
     if (!isPlayable(track)) return;
-    clearTimeout(prepareTimer);
     begin({ id: track.id, mode: 'track' }, from, (events) => playFile(track.id, from, events), { onEnd: () => void (rest = startOf(track)) });
   },
   toggle(track) {

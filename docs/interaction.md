@@ -14,6 +14,9 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 | Double tap or double click | zoom in on this place | nothing |
 | Long press on a screen | choose this track | choose this row |
 
+- "Waveform" means the large waveform in the open deck and the picture in Check. A tap plays from this place. In Check, a tap answers with this bar.
+- The large waveform follows the sound. After the person moves it, it stays, until the playhead jumps or leaves it.
+- The overview in the deck always shows the full track, so it does not move or zoom. A drag moves the playhead.
 - `app/web/gestures.ts` reads all gestures. No view reads `wheel` or touch events itself.
 - The browser must never zoom the page, go back in history, or bounce because of a gesture inside the app.
 - A gesture never waits for React. It changes a canvas or a transform directly. React hears about the result after the gesture.
@@ -31,6 +34,7 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 
 - One main action for each step. All other actions are quieter.
 - From the start to the first sound: one click. From a sound to the set: one click or one key.
+- After a click on a button, Space and Enter are for the sound and the set again. They are for the button only when the Tab key went there.
 - The app asks only before it writes to files or deletes. All other actions have undo.
 - The app remembers the step, the session, the open parts, and the search.
 - Each view explains itself with its labels. Help text appears only where a person can go wrong.

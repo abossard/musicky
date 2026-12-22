@@ -50,7 +50,7 @@ function Loaded({ track }: { track: Track }) {
     <>
       {open && <Detail track={track} detail={detail} />}
       <div className="deck-main" data-stems={stems}>
-        <Cover id={track.id} size={isPhone ? 48 : 102} />
+        <Cover id={track.id} size={isPhone ? 48 : 96} />
         <div className="deck-name">
           <h3 title={track.title}>{track.title}</h3>
           <small className="cut">{track.artist || 'Artist unknown'}</small>

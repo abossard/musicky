@@ -2,13 +2,13 @@
 .deck > p { padding: 20px var(--gutter); }
 
 /* Closed: who, what, and the buttons at the left side. The picture gets the rest. */
-.deck-main { display: grid; grid-template: 1fr auto auto 38px 1fr / 102px 262px minmax(0, 1fr); gap: 0 14px; padding: 8px var(--gutter); }
+.deck-main { display: grid; grid-template: 1fr auto auto 36px 1fr / 96px 262px minmax(0, 1fr); gap: 0 14px; padding: 8px var(--gutter); }
 .deck-main .cover { grid-row: 1 / -1; align-self: center; }
 .deck-name { grid-area: 2 / 2; line-height: 1.3; }
 .deck-name h3 { font-size: 23px; line-height: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck-numbers { grid-area: 3 / 2; display: flex; gap: 10px; line-height: 1.3; white-space: nowrap; }
 .deck-time { margin-left: auto; color: var(--ink); }
-.deck-actions { grid-area: 4 / 2; display: flex; gap: 8px; padding-top: 4px; }
+.deck-actions { grid-area: 4 / 2; display: flex; gap: 8px; padding-top: 2px; }
 .deck-actions button { min-height: 34px; padding-block: 3px; }
 .deck-actions .go { width: 88px; }
 .deck-actions .icon { margin-left: auto; }
@@ -16,7 +16,7 @@
 @keyframes deck-wait { to { opacity: 0.2; } }
 .deck-in-set { display: inline-flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--dim); white-space: nowrap; }
 
-.overview { grid-column: 3; grid-row: 1 / -1; align-self: center; position: relative; height: 102px; margin-left: 6px; cursor: pointer; touch-action: none; user-select: none; }
+.overview { grid-column: 3; grid-row: 1 / -1; align-self: center; position: relative; height: 96px; margin-left: 6px; cursor: pointer; touch-action: none; user-select: none; }
 .deck-main[data-stems='true'] { padding-block: 12px; }
 .deck-main[data-stems='true'] .overview { height: 164px; }
 .overview canvas { width: 100%; height: 100%; }
@@ -41,7 +41,7 @@
 .deck-volume input { width: 110px; }
 
 @media (pointer: coarse) {
-  .deck-main { grid-template-rows: 1fr auto auto 48px 1fr; }
+  .deck-main { grid-template-rows: 1fr auto auto 46px 1fr; }
   .deck-actions button, .deck-line :is(button, input[type='text']) { min-height: 44px; }
 }
 @media (max-width: 700px) {

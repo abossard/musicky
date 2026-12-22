@@ -5,6 +5,7 @@ import type { Track, TrackId } from '../../../core/types';
 import { Canvas } from '../../Canvas';
 import { Cover } from '../../Cover';
 import { drawStrip } from '../../draw/strip';
+import { player } from '../../player';
 import { Numbers } from './Numbers';
 
 interface SetRowProps {
@@ -78,7 +79,7 @@ function FitLine({ from, to, heard, tab }: { from: Track; to: Track; heard: bool
   const how = fit(from, to);
   return (
     <span role="gridcell" className="fit-cell">
-      <button className={how.good ? 'quiet fit' : 'quiet fit bad'} data-do="hear" tabIndex={tab} aria-label={`${heard ? 'Stop' : 'Hear'} the change from ${from.title} to ${to.title}, ${describeFit(how)}`}>
+      <button className={how.good ? 'quiet fit' : 'quiet fit bad'} data-do="hear" tabIndex={tab} onPointerEnter={() => player.prepare(from, to)} onFocus={() => player.prepare(from, to)} aria-label={`${heard ? 'Stop' : 'Hear'} the change from ${from.title} to ${to.title}, ${describeFit(how)}`}>
         <span className="cut">
           {!how.good && (
             <>
