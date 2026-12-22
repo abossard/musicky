@@ -92,7 +92,7 @@ export function changeVirtualDj(files: VirtualDjFiles, wishes: SongWish[], targe
   const moved = songs.map((s, i) => targets.list && (placesBefore[i] !== s.path || (isLast(i) && placesBefore.length > songs.length)));
   const nextList = moved.includes(true) ? listOf(songs.map((s) => s.text)) : list;
   const isInOrder = order == null || order.split(/\r?\n/).includes(listName);
-  const nextOrder = nextList == null || isInOrder ? order : `${order.replace(/([^\n])$/, '$1\n')}${listName}\n`;
+  const nextOrder = !targets.list || !songs.length || isInOrder ? order : `${order.replace(/([^\n])$/, '$1\n')}${listName}\n`;
 
   const all = [
     { path: join(dir, DATABASE), before: database, after: nextDatabase },
@@ -105,7 +105,7 @@ export function changeVirtualDj(files: VirtualDjFiles, wishes: SongWish[], targe
   };
 }
 
-/** A name that is safe as a file name. `isFree` says if Musicky can use the name: a list of the person stays as it is. */
+/** A name that is safe as a file name. `isOurs` says if Musicky made the list with this name. A list of the person stays as it is. */
 export function chooseListName(dir: string, wanted: string, isOurs: (name: string) => boolean): string {
   // eslint-disable-next-line no-control-regex
   const base = wanted.replace(/[\0-\x1f/\\:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '').slice(0, 80).trim() || 'Musicky';
