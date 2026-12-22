@@ -1,0 +1,35 @@
+[project]
+name = "edm-analysis"
+version = "0.1.0"
+description = "Offline EDM track analysis for Musicky and QLC+: beats, bars, phrases, sections, drops, stem activity"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "beat-this",
+    "demucs",
+    "librosa",
+    "mir_eval",
+    "numpy",
+    "soundfile",
+    "soxr",
+    "torch",
+    "tqdm",
+    "einops",
+    "rotary-embedding-torch",
+    "pyarrow>=26.0.1",
+    "scikit-learn",
+]
+
+[project.scripts]
+edm-analysis = "edm_analysis.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest",
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<1"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
