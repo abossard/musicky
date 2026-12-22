@@ -153,6 +153,7 @@ export function Explore() {
           <Results
             found={found}
             fits={result.fits}
+            notesUnplaced={!mapIsEmpty}
             selected={selected}
             onChoose={toggleChoice}
             onSelect={(ids) => setSelected(new Set(ids))}

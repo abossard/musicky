@@ -15,6 +15,8 @@ import { bpmText } from './words';
 interface Props {
   found: Track[];
   fits: Sorted['fits'];
+  /** Say which tracks have no place on the map. */
+  notesUnplaced: boolean;
   selected: ReadonlySet<TrackId>;
   onSelect(ids: TrackId[]): void;
   /** Put the track into the choice, or take it out. */
@@ -34,7 +36,7 @@ const idUnder = (target: EventTarget | null) => (target as Element).closest<HTML
 const typesText = (target: EventTarget | null) => target instanceof Element && !!target.closest('input, select, textarea, dialog, [popover]');
 
 /** The tracks as a list. The arrow keys work in the full view, not only when the list has the focus. */
-export function Results({ found, fits, selected, onSelect, onChoose, onPlay, onPlayDrops, onPoint }: Props) {
+export function Results({ found, fits, notesUnplaced, selected, onSelect, onChoose, onPlay, onPlayDrops, onPoint }: Props) {
   const set = useStore((s) => s.session.state.set);
   const current = useStore((s) => s.current);
   const playing = usePlaying();
@@ -151,6 +153,7 @@ export function Results({ found, fits, selected, onSelect, onChoose, onPlay, onP
             selected={selected.has(track.id)}
             inSet={inSet.has(track.id)}
             sounds={playing.playing && playing.id === track.id}
+            note={track.missing ? 'The file is not at its place. ' : notesUnplaced && track.x == null ? 'Not on the map yet. ' : ''}
           />
         )}
       />
@@ -167,12 +170,12 @@ interface RowProps {
   selected: boolean;
   inSet: boolean;
   sounds: boolean;
+  note: string;
 }
 
-const Row = memo(function Row({ track, top, height, fit, active, selected, inSet, sounds }: RowProps) {
+const Row = memo(function Row({ track, top, height, fit, active, selected, inSet, sounds, note }: RowProps) {
   const draw = useCallback((canvas: HTMLCanvasElement) => drawStrip(canvas, track), [track]);
   const settled = useSettled();
-  const note = track.missing ? 'The file is not at its place' : track.x == null ? 'Not on the map yet' : null;
   return (
     <div
       id={rowId(track.id)}
@@ -190,7 +193,7 @@ const Row = memo(function Row({ track, top, height, fit, active, selected, inSet
       </span>
       <span className="result-name">
         <span className="cut" title={track.title}>{track.title}</span>
-        <small className="cut">{note ? `${note}. ${track.artist}` : track.artist || 'Artist unknown'}</small>
+        <small className="cut">{note}{track.artist || 'Artist unknown'}</small>
       </span>
       <Canvas className="result-strip" draw={draw} aria-hidden="true" />
       <span className="result-facts">

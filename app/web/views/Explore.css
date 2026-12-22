@@ -65,7 +65,7 @@ button.quiet.group-tools:hover { border-color: transparent; background: none; }
 .result-head label { color: var(--dim); }
 .result-head select { width: auto; }
 .result-after { flex-wrap: nowrap; margin-block: -6px; }
-.result-after button { padding-inline: 8px; }
+.result-after button { flex: none; margin-right: -8px; padding-inline: 8px; }
 .results { margin-inline: -8px; user-select: none; -webkit-touch-callout: none; }
 .results:focus-visible { outline: none; }
 .results:focus-visible [data-active] { outline: 3px solid var(--ink); outline-offset: -3px; }
