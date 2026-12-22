@@ -40,6 +40,8 @@
   .change-songs { grid-template-columns: 1fr 1fr; gap: 10px; }
   .change-song { grid-template-columns: minmax(0, 1fr); }
   .change-song .cover { display: none; }
-  .change-picture { height: 150px; }
-  .change-reasons { grid-template-columns: repeat(2, auto); justify-content: start; }
+  .change-picture { height: 140px; }
+  /* Only what is not good: the list above it has the five bars. */
+  .change-reasons { grid-template-columns: repeat(3, auto); justify-content: start; padding-right: 32px; }
+  .change-reasons [data-grade='good'] { display: none; }
 }

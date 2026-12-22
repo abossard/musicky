@@ -102,7 +102,7 @@ function SetWork() {
         }}
         menu={{ order: putInGoodOrder, draft: () => setDrafting(true), copy: () => void attempt(copyList), phase: () => { show('list', 'set'); setNaming({ at: state.phases.length }); }, clear: () => act({ type: 'replaceSet', set: [] }) }}
       >
-        <button className="build-live" disabled={!stops.length || plays} onClick={playLive}><IconPlayerPlayFilled size={18} />Play live</button>
+        <button className="build-live" aria-label="Play live" title="Play the route by itself" disabled={!stops.length || plays} onClick={playLive}><IconPlayerPlayFilled size={18} /><span className="word">Play live</span></button>
       </BuildHead>
       <LiveBar byId={byId} graph={graph} route={route} />
       <div className="build-body" data-side={shaping || hasWays || undefined}>
