@@ -25,13 +25,24 @@ export function Collect() {
 
   if (!total) {
     return (
-      <div className="view collect-first">
-        <LastJob />
-        <h2>Choose your music folder</h2>
-        <p>Musicky listens to each MP3 file. It finds the beats, the drops, and the tracks that sound similar. Your files do not change.</p>
-        {add('Choose a folder')}
+      <>
+        <div className="view collect-first">
+          {busy ? (
+            <>
+              <h2>Musicky listens to your music</h2>
+              <p>The first tracks show here when they are ready. You can do other work now.</p>
+            </>
+          ) : (
+            <>
+              <h2>Choose your music folder</h2>
+              <p>Musicky listens to each MP3 file. It finds the beats, the drops, and the tracks that sound similar. Your files do not change.</p>
+              {add('Choose a folder')}
+            </>
+          )}
+          <LastJob />
+        </div>
         {browser}
-      </div>
+      </>
     );
   }
   return (

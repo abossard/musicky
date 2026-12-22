@@ -7,7 +7,7 @@
 .collect-first { display: grid; gap: 14px; align-content: center; justify-items: center; text-align: center; }
 .collect-first p { text-wrap: balance; }
 .collect-first h2 { font-size: 40px; }
-.collect-first .collect-job { width: min(640px, 100%); text-align: left; margin-bottom: 20px; }
+.collect-first .collect-job { width: min(640px, 100%); margin-top: 20px; padding: 0; border: 0; text-align: left; }
 
 .folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 6px; }
 .folders button { justify-content: space-between; min-height: 44px; }
