@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { chooseArtist, chooseSong, findSong, type Song } from './deezer';
 import { pagesFor, readText } from './wikipedia';
 
-/* Real answers of Deezer and Wikipedia, only with the fields that Musicky reads. No test uses the network. */
+/* Answers in the form of Deezer and Wikipedia, only with the fields that Musicky reads. The songs are invented. No test uses the network. */
 
 const picture = (kind: string, name: string) => `https://cdn-images.dzcdn.net/images/${kind}/${name}/1000x1000-000000-80-0-0.jpg`;
 const track = (artist: string, title: string, duration: number, album: string, contributors?: string[]) => ({
@@ -11,32 +11,32 @@ const track = (artist: string, title: string, duration: number, album: string, c
   contributors: contributors?.map((name) => ({ name, link: 'https://www.deezer.com/artist/2', picture_xl: picture('artist', '') })),
   album: { title: album, cover_xl: picture('cover', album.replace(/\W/g, '')) },
 });
-const RUFUS = [
-  track('RÜFÜS', 'In the Moment (Adriatique Remix)', 250, 'In the Moment (Adriatique Remix)'),
-  track('RÜFÜS', 'In the Moment (Adriatique Extended Remix)', 312, 'In the Moment (Adriatique Extended Remix)'),
-  track('RÜFÜS', 'In the Moment', 278, 'Inhale / Exhale'),
+const MARINA = [
+  track('MÁRINA', 'At the Harbour (Oskar Wende Remix)', 250, 'At the Harbour (Oskar Wende Remix)'),
+  track('MÁRINA', 'At the Harbour (Oskar Wende Extended Remix)', 312, 'At the Harbour (Oskar Wende Extended Remix)'),
+  track('MÁRINA', 'At the Harbour', 278, 'North / South'),
 ];
-const LEVELS = [
-  track('Avicii', 'Levels (Radio Edit)', 201, 'Birthday party 2020'),
-  track('Avicii', 'Levels (Original Version)', 339, 'Levels'),
-  track('Avicii', 'Levels (Skrillex Remix)', 281, 'Levels (Remixes)'),
+const ROOFTOPS = [
+  track('Solveig', 'Rooftops (Radio Edit)', 201, 'Party 2020'),
+  track('Solveig', 'Rooftops (Original Version)', 339, 'Rooftops'),
+  track('Solveig', 'Rooftops (Topic Remix)', 281, 'Rooftops (Remixes)'),
 ];
-const MEMORIES = [track('David Guetta', 'Memories (feat. Kid Cudi)', 210, 'One Love')];
-const BETTER = [
-  track('The Karaoke Channel', 'Better Off Alone (Radio Edit) [In the Style of Alice Deejay]', 174, 'Karaoke'),
-  track('Alice Deejay', 'Better Off Alone', 214, 'Better Off Alone'),
+const POSTCARDS = [track('Juno Hale', 'Postcards (feat. Ruta Prime)', 210, 'Letters')];
+const FAR = [
+  track('The Karaoke Channel', 'Far From Home (Radio Edit) [In the Style of Copper Finch]', 174, 'Karaoke'),
+  track('Copper Finch', 'Far From Home', 214, 'Far From Home'),
 ];
 const song = (artist: string, title: string, duration: number): Song => ({ artist, title, duration });
 
 test.each([
-  ['the same remix and length', song('RUFUS DU SOL', 'In The Moment (Adriatique Remix) (Extended Mix)', 312), RUFUS, 'recording', 'In the Moment (Adriatique Extended Remix)'],
-  ['the same remix with a different length', song('RUFUS DU SOL', 'In The Moment (Adriatique Remix) (Clean)', 340), RUFUS, 'song', 'In the Moment (Adriatique Remix)'],
-  ['an edit by somebody: the artwork of the song', song('RUFUS DU SOL', 'In The Moment (Nova Lane Bootleg)', 200), RUFUS, 'song', 'Inhale / Exhale'],
-  ['the single is better than a collection', song('Avicii', 'Levels (Nova Lane Edit) (Clean)', 180), LEVELS, 'song', 'Levels'],
-  ['a guest in the title of the answer', song('Kid Cudi vs Nova Lane', 'Memories (Bootleg)', 180), MEMORIES, 'song', 'One Love'],
-  ['a karaoke version is a different song', song('Alice Deejay', 'Better Off Alone (Original Mix)', 174), BETTER, 'song', 'Better Off Alone'],
-  ['two songs in one', song('Avicii vs Nova Lane', 'Levels vs Moons (Bootleg)', 200), LEVELS, null, undefined],
-  ['a different artist', song('Nova Lane', 'Levels', 201), LEVELS, null, undefined],
+  ['the same remix and length', song('MARINA DEL SOL', 'At The Harbour (Oskar Wende Remix) (Extended Mix)', 312), MARINA, 'recording', 'At the Harbour (Oskar Wende Extended Remix)'],
+  ['the same remix with a different length', song('MARINA DEL SOL', 'At The Harbour (Oskar Wende Remix) (Clean)', 340), MARINA, 'song', 'At the Harbour (Oskar Wende Remix)'],
+  ['an edit by somebody: the artwork of the song', song('MARINA DEL SOL', 'At The Harbour (Nova Lane Bootleg)', 200), MARINA, 'song', 'North / South'],
+  ['the single is better than a collection', song('Solveig', 'Rooftops (Nova Lane Edit) (Clean)', 180), ROOFTOPS, 'song', 'Rooftops'],
+  ['a guest in the title of the answer', song('Ruta Prime vs Nova Lane', 'Postcards (Bootleg)', 180), POSTCARDS, 'song', 'Letters'],
+  ['a karaoke version is a different song', song('Copper Finch', 'Far From Home (Original Mix)', 174), FAR, 'song', 'Far From Home'],
+  ['two songs in one', song('Solveig vs Nova Lane', 'Rooftops vs Moons (Bootleg)', 200), ROOFTOPS, null, undefined],
+  ['a different artist', song('Nova Lane', 'Rooftops', 201), ROOFTOPS, null, undefined],
 ])('%s', (_, wanted, answers, same, album) => {
   const found = chooseSong(wanted, answers);
   expect([found?.same ?? null, found?.album]).toEqual([same, album]);
@@ -48,12 +48,12 @@ test('the number of the recording is the first question, and a wrong number lead
     asked.push(path);
     return Object.entries(answers).find(([start]) => path.startsWith(start))![1];
   };
-  const wanted = { ...song('RUFUS DU SOL', 'In The Moment (Adriatique Remix) (Extended Mix)', 312), isrc: 'USRE12500081' };
-  expect(await findSong(ask({ '/track/isrc:USRE12500081': RUFUS[1] }), wanted)).toMatchObject({ same: 'recording', cover: expect.stringContaining('IntheMomentAdriatiqueExtendedRemix'), artists: [{ name: 'RÜFÜS' }] });
+  const wanted = { ...song('MARINA DEL SOL', 'At The Harbour (Oskar Wende Remix) (Extended Mix)', 312), isrc: 'ZZTST2500002' };
+  expect(await findSong(ask({ '/track/isrc:ZZTST2500002': MARINA[1] }), wanted)).toMatchObject({ same: 'recording', cover: expect.stringContaining('AttheHarbourOskarWendeExtendedRemix'), artists: [{ name: 'MÁRINA' }] });
   const none = { error: { type: 'DataException', message: 'no data', code: 800 } };
   expect(await findSong(ask({ '/track': none, '/search': { data: [] } }), wanted)).toBeNull();
-  expect(await findSong(ask({ '/track': MEMORIES[0], '/search': { data: RUFUS } }), wanted)).toMatchObject({ same: 'recording' });
-  expect(asked[2]).toBe('/search?limit=15&q=RUFUS%20DU%20SOL%20In%20The%20Moment');
+  expect(await findSong(ask({ '/track': POSTCARDS[0], '/search': { data: MARINA } }), wanted)).toMatchObject({ same: 'recording' });
+  expect(asked[2]).toBe('/search?limit=15&q=MARINA%20DEL%20SOL%20At%20The%20Harbour');
 });
 
 test('Deezer has a grey picture for an unknown artist, and more than one artist with a name', () => {
