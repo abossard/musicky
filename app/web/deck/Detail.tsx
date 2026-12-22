@@ -1,89 +1,20 @@
-import { useState, type ReactNode } from 'react';
-import { clock } from '../../core/bars';
-import type { Label, Track, TrackDetail } from '../../core/types';
-import { COLOR } from '../draw/strip';
-import { player } from '../player';
+import { IconVolume } from '@tabler/icons-react';
+import { useState } from 'react';
+import type { Track, TrackDetail } from '../../core/types';
+import { volume } from '../player/output';
 import { getState, toggleTag, useStore } from '../store';
 import { Zoom } from './Zoom';
 
-/** More about the track in the deck: the waveform near the playhead, tags, cues, and what the analysis found. */
+/** More about the track in the deck: the large waveform with the cues of VirtualDJ, the tags, and the volume. */
 export function Detail({ track, detail }: { track: Track; detail: TrackDetail | null }) {
   return (
     <div id="deck-detail" className="deck-detail">
       <Zoom track={track} detail={detail} />
-      <div className="deck-facts">
+      <div className="deck-line">
         <Tags key={track.id} track={track} />
-        <Places
-          title="Events"
-          empty="The analysis found no events."
-          track={track}
-          loading={!detail}
-          places={(detail?.events ?? []).map((e) => ({ name: EVENTS[e.kind] ?? e.kind, time: e.time, note: `bar ${e.bar}`, color: COLOR[e.kind as Label] }))}
-        />
-        <Places
-          title="VirtualDJ cues"
-          empty={track.inVirtualDj ? 'No cues in VirtualDJ.' : 'This track is not in VirtualDJ.'}
-          track={track}
-          loading={!detail}
-          places={(detail?.virtualDjCues ?? []).map((c) => ({ name: c.name || `Cue ${c.number ?? ''}`, time: c.time }))}
-        />
-        <Fact title="Analysis">
-          <ul>
-            {['rules', ...track.sources.filter((s) => s !== 'rules')].map((source) => <li key={source}>{SOURCES[source] ?? source}</li>)}
-          </ul>
-          <small>
-            Beat grid {track.grid.confidence == null ? 'not rated' : `${track.grid.confidence}% sure`}, {track.bars} bars
-            {track.answers > 0 && `, ${track.answers} of your answers`}
-          </small>
-        </Fact>
+        <Volume />
       </div>
     </div>
-  );
-}
-
-const SOURCES: Record<string, string> = { rules: 'Beats, stems, and rules', allin1: 'Structure model (allin1)', dropdetector: 'Drop detector', edmformer: 'EDMFormer' };
-
-const EVENTS: Record<string, string> = { vocal_in: 'vocal starts', vocal_out: 'vocal stops', entry: 'beat enters' };
-
-function Fact({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <section>
-      <div className="row">
-        <h3>{title}</h3>
-        {action}
-      </div>
-      <div className="scroll">{children}</div>
-    </section>
-  );
-}
-
-interface Place {
-  name: string;
-  time: number;
-  note?: string;
-  color?: string;
-}
-
-function Places({ title, empty, track, loading, places }: { title: string; empty: string; track: Track; loading: boolean; places: Place[] }) {
-  return (
-    <Fact title={title}>
-      {places.length ? (
-        <ul className="places">
-          {places.map((p, i) => (
-            <li key={i}>
-              <button className="quiet" onClick={() => player.play(track, Math.max(0, p.time))}>
-                <i style={{ background: p.color ?? 'var(--dim)' }} />
-                <span className="cut">{p.name}</span>
-                <small>{p.note}</small>
-                <small>{clock(p.time)}</small>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        !loading && <small>{empty}</small>
-      )}
-    </Fact>
   );
 }
 
@@ -109,25 +40,22 @@ function Tags({ track }: { track: Track }) {
     if (tag && !track.tags.includes(tag)) toggleTag([track.id], tag);
     setText('');
   };
-  const form = (
-    <form
-      className="row push"
-      onSubmit={(event) => {
-        event.preventDefault();
-        add();
-      }}
-    >
-      <input type="text" aria-label="New tag" placeholder="New tag" value={text} maxLength={40} list="known-tags" onChange={(event) => setText(event.target.value)} />
-      <datalist id="known-tags">
-        {suggestions.map((tag) => <option key={tag} value={tag} />)}
-      </datalist>
-      <button disabled={!text.trim()}>Add</button>
-    </form>
-  );
   return (
-    <Fact title="Tags" action={form}>
+    <>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          add();
+        }}
+      >
+        <input type="text" aria-label="New tag" placeholder="New tag" value={text} maxLength={40} list="known-tags" onChange={(event) => setText(event.target.value)} />
+        <datalist id="known-tags">
+          {suggestions.map((tag) => <option key={tag} value={tag} />)}
+        </datalist>
+        <button disabled={!text.trim()}>Add</button>
+      </form>
       {tags.length ? (
-        <div className="row">
+        <div className="deck-tags scroll" role="group" aria-label="Tags">
           {tags.map((tag) => (
             <button key={tag} aria-pressed={track.tags.includes(tag)} onClick={() => toggleTag([track.id], tag)}>
               {tag}
@@ -135,8 +63,23 @@ function Tags({ track }: { track: Track }) {
           ))}
         </div>
       ) : (
-        <small>No tags yet. Musicky writes tags to the MP3 file as hashtags when you export.</small>
+        <small className="cut">No tags yet. Export writes them to the MP3 file as hashtags.</small>
       )}
-    </Fact>
+    </>
+  );
+}
+
+/** How loud Musicky plays, not how loud the computer is. */
+function Volume() {
+  const [value, setValue] = useState(volume.get);
+  const change = (next: number) => {
+    setValue(next);
+    volume.set(next);
+  };
+  return (
+    <label className="deck-volume" title="Volume of Musicky">
+      <IconVolume size={18} stroke={1.75} aria-hidden />
+      <input type="range" aria-label="Volume" min={0} max={1} step={0.05} value={value} onChange={(event) => change(event.target.valueAsNumber)} />
+    </label>
   );
 }

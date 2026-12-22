@@ -6,7 +6,7 @@ import { barUnder, drawLanes, GUTTER, NAMES } from '../draw/strip';
 import { player } from '../player';
 import { dragTo, usePosition } from './position';
 
-/** The full track in one picture. A click plays from a bar. A click on the name of a section plays from its start. */
+/** The full track in one picture, so it does not zoom or move. A drag moves the playhead. A click plays from a bar. A click on the name of a section plays from its start. */
 export function Overview({ track, lanes, stems }: { track: Track; lanes: Record<Lane, string> | null; stems: boolean }) {
   const { sections, loud, bars, grid } = track;
   const box = useRef<HTMLDivElement>(null);
@@ -50,11 +50,12 @@ export function Overview({ track, lanes, stems }: { track: Track; lanes: Record<
       aria-valuemin={0}
       aria-valuemax={bars}
       onPointerDown={(event) => {
-        if (event.button !== 0) return;
+        if (event.button !== 0 || !event.isPrimary) return;
         event.currentTarget.setPointerCapture(event.pointerId);
         dragTo(barTime(grid, barAtPointer(event)));
       }}
       onPointerMove={(event) => {
+        if (!event.isPrimary) return;
         const bar = barAtPointer(event);
         setHover(bar);
         if (isDragging(event)) dragTo(barTime(grid, bar));

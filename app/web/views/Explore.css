@@ -28,7 +28,7 @@
 .track-search { position: relative; flex: 1 1 130px; }
 .track-search svg { position: absolute; left: 12px; top: 11px; color: var(--dim); pointer-events: none; }
 .track-search input { padding-left: 38px; }
-.track-search input::placeholder { color: var(--dim); opacity: 1; }
+.track-search input::placeholder { color: var(--dim); opacity: 1; text-overflow: ellipsis; }
 .explore-top .drops { min-width: 156px; }
 /* The start of the second line. */
 .result-count { flex: 1 0 calc(100% - 270px); }
@@ -106,6 +106,10 @@ button.quiet.group-tools:hover { border-color: transparent; background: none; }
   .explore-panel { overflow: visible; margin: 0; padding: 0 0 14px; }
   .explore-top { padding-top: 12px; }
   .chosen-bar { bottom: 0; margin-bottom: 0; }
+}
+@media (max-width: 500px) {
+  .explore-top .drops { min-width: 44px; padding: 6px; }
+  .drops .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (hover: none) {
   /* No pointer can show the tools, so they are always there, in the place of the number. */

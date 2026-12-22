@@ -28,7 +28,7 @@ export function Zoom({ track, detail }: { track: Track; detail: TrackDetail | nu
     observer.observe(canvas.current!);
     const stop = watchGestures(canvas.current!, {
       onChange: (change) => wave.change(change),
-      onTap: ({ x }) => player.play(latest.current, wave.tap(x)),
+      onTap: (at) => player.play(latest.current, wave.tap(at)),
       onDoubleTap: (at) => wave.change({ dx: 0, dy: 0, zoom: DOUBLE_TAP_ZOOM, at }),
     });
     return () => {

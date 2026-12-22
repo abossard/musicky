@@ -3,7 +3,7 @@ import type { Section, Track, TrackDetail } from '../../core/types';
 import { peaksOf } from '../draw/peaks';
 import { centred, changeSpan, type Span } from '../draw/span';
 import { COLOR, DIM, GROUND, INK, prepare } from '../draw/strip';
-import type { Change } from '../gestures';
+import type { Change, Point } from '../gestures';
 
 /** The large waveform. It follows the playhead until the person moves it. Then it stays, until the playhead jumps or leaves it. */
 export interface Waveform {
@@ -11,8 +11,8 @@ export interface Waveform {
   /** The playhead is at this second now. */
   goTo(seconds: number, plays: boolean): void;
   change(change: Change): void;
-  /** The second under a place of the canvas. The picture then goes softly to the playhead, because the sound starts there. */
-  tap(x: number): number;
+  /** The second under a place of the canvas, or the start of the cue whose name is there. The picture then goes softly to the playhead, because the sound starts there. */
+  tap(at: Point): number;
   paint(): void;
 }
 
@@ -38,6 +38,7 @@ export function createWaveform(canvas: HTMLCanvasElement): Waveform {
   let slide = 0;
   let tapped = false;
   let before = 0;
+  let names: CueName[] = [];
 
   const bars = () => (barsInView ??= Math.min(BARS, canvas.clientWidth / SMALL_BAR));
   const middle = () => looked ?? playhead + slide;
@@ -78,21 +79,33 @@ export function createWaveform(canvas: HTMLCanvasElement): Waveform {
       if (!follows) looked = Math.max(0, Math.min(track.duration, (from + to) / 2));
       if (!playing) this.paint();
     },
-    tap(x) {
+    tap({ x, y }) {
       const [from, to] = view();
       looked = middle();
       tapped = true;
+      const cue = names.findLast((name) => x >= name.from && x <= name.to && y > canvas.clientHeight - CUE_NAME);
+      if (cue) return cue.time;
       return Math.max(0, Math.min(track.duration, from + (x / canvas.clientWidth) * (to - from)));
     },
-    paint: () => canvas.clientWidth > 0 && draw(canvas, track, detail, view(), playhead),
+    paint() {
+      if (canvas.clientWidth) names = draw(canvas, track, detail, view(), playhead);
+    },
   };
+}
+
+/** Where the name of a cue is, in pixels. */
+interface CueName {
+  from: number;
+  to: number;
+  time: number;
 }
 
 /** Space for the bar numbers. */
 const TOP = 20;
+const CUE_NAME = 22;
 const LABEL_SPACE = 34;
 
-function draw(canvas: HTMLCanvasElement, { grid, sections, bars }: Track, detail: TrackDetail | null, [first, last]: Span, playhead: number) {
+function draw(canvas: HTMLCanvasElement, { grid, sections, bars }: Track, detail: TrackDetail | null, [first, last]: Span, playhead: number): CueName[] {
   const { g, width, height } = prepare(canvas);
   const scale = width / (last - first);
   const x = (time: number) => (time - first) * scale;
@@ -133,21 +146,23 @@ function draw(canvas: HTMLCanvasElement, { grid, sections, bars }: Track, detail
     g.fillText(String(bar), at + 5, TOP / 2);
   }
 
-  for (const cue of detail?.virtualDjCues ?? []) {
-    const at = Math.round(x(cue.time));
-    if (at < -300 || at > width) continue;
-    const text = cue.name || `Cue ${cue.number ?? ''}`;
+  const names = (detail?.virtualDjCues ?? []).map(({ time, name, number }) => {
+    const text = name || `Cue ${number ?? ''}`;
+    const from = Math.round(x(time));
+    const to = from + g.measureText(text).width + 12;
     g.fillStyle = INK;
-    g.fillRect(at, TOP, 2, height - TOP);
-    g.fillRect(at, height - 20, g.measureText(text).width + 12, 20);
+    g.fillRect(from, TOP, 2, height - TOP);
+    g.fillRect(from, height - CUE_NAME, to - from, CUE_NAME);
     g.fillStyle = GROUND;
-    g.fillText(text, at + 6, height - 9);
-  }
+    g.fillText(text, from + 6, height - CUE_NAME / 2 + 1);
+    return { from, to, time };
+  });
 
   g.fillStyle = GROUND;
   g.fillRect(x(playhead) - 2, 0, 4, height);
   g.fillStyle = INK;
   g.fillRect(x(playhead) - 1, 0, 2, height);
+  return names;
 }
 
 /** The first section also covers the sound before bar 0. */

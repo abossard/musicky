@@ -33,6 +33,7 @@ export function Deck() {
 function Loaded({ track }: { track: Track }) {
   const detail = useTrackDetail(track.id);
   const isPhone = useMedia('(max-width: 700px)');
+  const isTall = useMedia('(min-height: 900px)');
   const [open, setOpen] = useState(() => localStorage.getItem(OPEN_KEY) === 'yes');
   // Only a new track loads a new file. Other changes to the track do not.
   const latest = useRef(track);
@@ -43,11 +44,13 @@ function Loaded({ track }: { track: Track }) {
     localStorage.setItem(OPEN_KEY, open ? 'no' : 'yes');
     setOpen(!open);
   };
+  // On a laptop, the list of tracks needs the space more than the stems.
+  const stems = !isPhone && (open || isTall);
   return (
     <>
       {open && <Detail track={track} detail={detail} />}
-      <div className="deck-main">
-        <Cover id={track.id} size={isPhone ? 48 : 64} />
+      <div className="deck-main" data-stems={stems}>
+        <Cover id={track.id} size={isPhone ? 48 : 102} />
         <div className="deck-name">
           <h3 title={track.title}>{track.title}</h3>
           <small className="cut">{track.artist || 'Artist unknown'}</small>
@@ -60,7 +63,7 @@ function Loaded({ track }: { track: Track }) {
             {open ? <IconChevronDown size={18} stroke={1.75} /> : <IconChevronUp size={18} stroke={1.75} />}
           </button>
         </div>
-        <Overview track={track} lanes={detail?.lanes ?? null} stems={!isPhone} />
+        <Overview track={track} lanes={detail?.lanes ?? null} stems={stems} />
       </div>
     </>
   );
