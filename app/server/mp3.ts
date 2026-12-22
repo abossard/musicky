@@ -1,7 +1,7 @@
 import { open, stat, type FileHandle } from 'node:fs/promises';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { toCamelot } from '../core/key';
-import type { HiddenTag } from '../core/types';
+import type { HiddenTag, Release } from '../core/types';
 import { ChangedError, changeFile, hashOf } from './files';
 import { buildTag, decodeText, encodeText, encodingFor, frameBody, makeFrame, parseTag, splitText, tagLength, textEnd, type Frame, type Tag } from './id3';
 
@@ -13,6 +13,7 @@ export interface Mp3Info {
   key: string | null;
   energy: number | null;
   genres: string[];
+  release: Release;
   /** Hash of the picture. Null when there is no picture. */
   cover: string | null;
   /** Hashtags in the comment, without the "#" and without the phase that Musicky wrote. */
@@ -41,6 +42,7 @@ export async function readMp3Info(path: string): Promise<Mp3Info> {
     cover: cover && hashOf(cover.data).slice(0, 12),
     tags: splitComment(findComment(tag)?.text ?? '').hashtags.map(fromHashtag).filter((t) => t !== hidden?.phase),
     hidden,
+    release: releaseIn((id) => text(tag, id)),
   };
 }
 
@@ -106,6 +108,19 @@ async function putTag(source: FileHandle, target: FileHandle, oldLength: number,
 
 /** Shops write one genre or a list. Old programs add the number of the genre. */
 const genresIn = (text: string) => [...new Set(text.split(/[,;]/).map((genre) => genre.trim()).filter((genre) => /\D/.test(genre)))];
+
+/** What the shops write about the release. In old tags, the year is in a different frame. */
+function releaseIn(text: (frame: string) => string | null): Release {
+  const year = Number(/\b(?:19|20)\d\d\b/.exec(['TDRC', 'TYER', 'TDRL', 'TDOR'].map((id) => text(id) ?? '').join(' '))?.[0]);
+  const isrc = (text('TSRC') ?? '').toUpperCase().replace(/[^A-Z\d]/g, '');
+  return {
+    album: text('TALB') ?? undefined,
+    label: text('TPUB') ?? undefined,
+    year: year || undefined,
+    remixer: text('TPE4') ?? undefined,
+    isrc: /^[A-Z]{2}[A-Z\d]{3}\d{7}$/.test(isrc) ? isrc : undefined,
+  };
+}
 
 /** Hashtags as they are in the comment. A tag can have spaces, a hashtag cannot: "deep house" is "#deep_house". */
 export const toHashtag = (tag: string) => `#${tag.trim().replace(/_/g, '__').replace(/\s+/g, '_')}`;

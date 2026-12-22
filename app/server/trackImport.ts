@@ -1,5 +1,5 @@
 import { toCamelot } from '../core/key';
-import { LANES, type Lane, type Section, type Track, type TrackDetail } from '../core/types';
+import { LANES, type Lane, type Release, type Section, type Track, type TrackDetail } from '../core/types';
 import type { Mp3Info } from './mp3';
 
 /** The analysis files of one track, as the Python side writes them. Only the parts that Musicky reads. */
@@ -39,6 +39,12 @@ function peakBytes(values: number[]): string {
 
 /** Without marks that nobody can see, which some shops put into names. */
 const clean = (text: string | null | undefined) => (text ?? '').replace(/[\u200B-\u200F\u2060\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
+
+/** Without empty fields. Undefined when nothing is left. */
+function cleanRelease(release: Release = {}): Release | undefined {
+  const fields = Object.entries(release).map(([name, value]) => [name, typeof value === 'string' ? clean(value) : value]).filter(([, value]) => value);
+  return fields.length ? Object.fromEntries(fields) : undefined;
+}
 
 /**
  * Artist, title and key from a file name. Two shops, two orders:
@@ -86,6 +92,7 @@ export function importTrack(id: string, file: string, raw: RawFile, final: Final
     kick: levels.kick && lanes.kick,
     tags: tag?.tags ?? [],
     genres: tag?.genres.length ? tag.genres : undefined,
+    release: cleanRelease(tag?.release),
     cover: tag?.cover ?? undefined,
   };
   const events = final.events.map((e) => ({ kind: e.kind, bar: e.bar, time: e.time, confidence: e.confidence ?? null }));

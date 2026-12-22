@@ -34,6 +34,16 @@ export interface Grid {
   confidence: number | null;
 }
 
+/** What the MP3 tag says about the release of a song. A field is missing when the tag does not have it. */
+export interface Release {
+  album?: string;
+  label?: string;
+  year?: number;
+  remixer?: string;
+  /** The world-wide number of this recording. */
+  isrc?: string;
+}
+
 /** What the browser knows about each track at all times. Keep it small: there can be 10,000. */
 export interface Track {
   id: TrackId;
@@ -68,6 +78,8 @@ export interface Track {
   tags: string[];
   /** From the MP3 tag, such as "Tech House". Missing when the tag has none. */
   genres?: string[];
+  /** Missing when the tag says nothing about it. */
+  release?: Release;
   /** Changes with the picture. Missing when the file has no picture. */
   cover?: string;
   cues: number;
