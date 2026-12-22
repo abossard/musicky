@@ -6,7 +6,8 @@ import { useStore } from '../../store';
 import { toScreen, WHOLE, zoomAt, type Point, type Size } from './camera';
 import { HoverCard } from './HoverCard';
 import { watchMap } from './mapGestures';
-import { createStage, type GroupName, type Stage, type TrackDot } from './stage';
+import type { GroupName, TrackDot } from './painter';
+import { createStage, type Stage } from './stage';
 import { MEASURES, toneScale, type Measure } from './tone';
 
 interface Props {

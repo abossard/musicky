@@ -4,6 +4,7 @@ import type { Library, Track } from '../../core/types';
 const COUNT = 10_000;
 /** The full version of Chromium uses the graphics card, also without a window. */
 test.use({ channel: 'chromium' });
+test.skip(({ browserName, isMobile }) => browserName !== 'chromium' || isMobile, 'One desktop browser is enough for this measurement.');
 
 /** 10,000 tracks in 12 clouds, the same in each run. */
 function largeLibrary(): Library {
@@ -39,8 +40,7 @@ async function framesDuring(page: Page, work: () => Promise<void>): Promise<numb
   return times.slice(1).map((time, i) => time - times[i]).sort((a, b) => a - b);
 }
 
-test('the sound map stays fast with 10,000 tracks', async ({ page, browserName }, testInfo) => {
-  test.skip(browserName !== 'chromium' || !!testInfo.project.use.isMobile, 'One desktop browser is enough for this measurement.');
+test('the sound map stays fast with 10,000 tracks', async ({ page }, testInfo) => {
   await page.route('**/api/library', (route) => route.fulfill({ json: largeLibrary() }));
   await page.goto('/#explore');
   await expect(page.getByText('10000 tracks').last()).toBeVisible();
