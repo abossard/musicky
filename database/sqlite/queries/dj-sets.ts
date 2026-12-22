@@ -33,6 +33,7 @@ export interface MP3CacheItem {
   bpm?: number;
   energy_level?: number;
   label?: string;
+  year?: number;
 }
 
 export interface MP3SearchResult {
@@ -47,6 +48,8 @@ export interface MP3SearchResult {
   bpm?: number;
   energy_level?: number;
   label?: string;
+  year?: number;
+  indexed_at?: string;
 }
 
 // DJ Sets operations
@@ -111,7 +114,8 @@ export function insertMP3Cache(item: MP3CacheItem): void {
     item.camelot_key || null,
     item.bpm || null,
     item.energy_level || null,
-    item.label || null
+    item.label || null,
+    item.year || null
   );
 }
 

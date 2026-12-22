@@ -60,6 +60,7 @@ if (!cacheColumns.includes('camelot_key')) client.exec('ALTER TABLE mp3_file_cac
 if (!cacheColumns.includes('bpm')) client.exec('ALTER TABLE mp3_file_cache ADD COLUMN bpm REAL');
 if (!cacheColumns.includes('energy_level')) client.exec('ALTER TABLE mp3_file_cache ADD COLUMN energy_level INTEGER');
 if (!cacheColumns.includes('label')) client.exec('ALTER TABLE mp3_file_cache ADD COLUMN label TEXT');
+if (!cacheColumns.includes('year')) client.exec('ALTER TABLE mp3_file_cache ADD COLUMN year INTEGER');
 
 // Create indexes for performance
 client.exec(`
@@ -131,12 +132,12 @@ export const reorderSetItems = `
 // SQL queries for MP3 file cache
 export const insertMP3Cache = `
   INSERT OR REPLACE INTO mp3_file_cache 
-  (file_path, filename, artist, title, album, duration, file_size, last_modified, key, camelot_key, bpm, energy_level, label)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+  (file_path, filename, artist, title, album, duration, file_size, last_modified, key, camelot_key, bpm, energy_level, label, year)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 `;
 
 export const searchMP3Cache = `
-  SELECT file_path, filename, artist, title, album, duration, key, camelot_key, bpm, energy_level, label
+  SELECT file_path, filename, artist, title, album, duration, key, camelot_key, bpm, energy_level, label, year, indexed_at
   FROM mp3_file_cache
   WHERE (artist LIKE ? OR title LIKE ? OR filename LIKE ?)
   ORDER BY 

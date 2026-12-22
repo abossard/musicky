@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { Paper, Group, Text, Badge, Image, Box } from '@mantine/core';
+import { IconLink } from '@tabler/icons-react';
 import { getCamelotColor } from '../../lib/camelot';
 
 export interface SongCardData {
@@ -13,6 +14,9 @@ export interface SongCardData {
   genres: string[];
   moods: string[];
   phase?: string;
+  dateAdded?: string;
+  year?: number;
+  connectionCount?: number;
 }
 
 interface SongCardProps {
@@ -20,12 +24,13 @@ interface SongCardProps {
   isSelected: boolean;
   isPlaying: boolean;
   isFocused?: boolean;
-  isInSelection?: boolean;
-  isLocked?: boolean;
+  isConnected?: boolean;
+  isConnectAnchor?: boolean;
   isReadOnly?: boolean;
   onClick: () => void;
   onDoubleClick: () => void;
   onDragStart: (e: React.DragEvent) => void;
+  onHoverPlay?: (filePath: string) => void;
   compact?: boolean;
 }
 
@@ -34,8 +39,46 @@ const TAG_COLORS: Record<string, string> = {
   mood: 'pink',
 };
 
-function SongCardInner({ song, isSelected, isPlaying, isFocused, isInSelection, isLocked, isReadOnly, onClick, onDoubleClick, onDragStart, compact }: SongCardProps) {
+function SongCardInner({ song, isSelected, isPlaying, isFocused, isConnected, isConnectAnchor, isReadOnly, onClick, onDoubleClick, onDragStart, onHoverPlay, compact }: SongCardProps) {
   const cardRef = React.useRef<HTMLDivElement>(null);
+  const [hovered, setHovered] = useState(false);
+  const [shiftHoverTriggered, setShiftHoverTriggered] = useState(false);
+
+  const triggerHoverPlay = useCallback(() => {
+    if (shiftHoverTriggered || !onHoverPlay) return;
+    setShiftHoverTriggered(true);
+    onHoverPlay(song.filePath);
+  }, [shiftHoverTriggered, onHoverPlay, song.filePath]);
+
+  const handleMouseEnter = useCallback((e: React.MouseEvent) => {
+    setHovered(true);
+    if (e.shiftKey) triggerHoverPlay();
+  }, [triggerHoverPlay]);
+
+  const handleMouseMove = useCallback((e: React.MouseEvent) => {
+    if (e.shiftKey) triggerHoverPlay();
+  }, [triggerHoverPlay]);
+
+  const handleMouseLeave = useCallback(() => {
+    setHovered(false);
+    setShiftHoverTriggered(false);
+  }, []);
+
+  useEffect(() => {
+    if (!hovered) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Shift') triggerHoverPlay();
+    };
+    const handleKeyUp = (event: KeyboardEvent) => {
+      if (event.key === 'Shift') setShiftHoverTriggered(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
+  }, [hovered, triggerHoverPlay]);
 
   React.useEffect(() => {
     if (isFocused && cardRef.current) {
@@ -61,26 +104,32 @@ function SongCardInner({ song, isSelected, isPlaying, isFocused, isInSelection, 
       }}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
+      onMouseEnter={handleMouseEnter}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
       data-testid={isFocused ? 'song-card-focused' : 'set-song-card'}
       style={{
         cursor: isReadOnly ? 'default' : 'grab',
         opacity: isReadOnly ? 0.6 : undefined,
-        border: isFocused
-          ? '2px dashed var(--mantine-color-yellow-5)'
-          : isInSelection
-            ? '2px solid var(--mantine-color-blue-5)'
+        border: isConnectAnchor
+          ? '2px solid var(--mantine-color-cyan-5)'
+          : isFocused
+            ? '2px dashed var(--mantine-color-yellow-5)'
             : isSelected
               ? '2px solid var(--mantine-color-violet-5)'
-              : '1px solid var(--mantine-color-dark-4)',
-        background: isLocked && isInSelection
-          ? 'rgba(59, 130, 246, 0.12)'
-          : isPlaying
-            ? 'rgba(64, 192, 87, 0.08)'
-            : isInSelection
-              ? 'rgba(59, 130, 246, 0.06)'
+              : isConnected
+                ? '2px solid var(--mantine-color-cyan-8)'
+                : '1px solid var(--mantine-color-dark-4)',
+        background: isConnectAnchor
+            ? 'rgba(34, 184, 207, 0.1)'
+            : isPlaying
+              ? 'rgba(64, 192, 87, 0.08)'
               : isSelected
                 ? 'rgba(124, 58, 237, 0.08)'
-                : 'var(--mantine-color-dark-6)',
+                : isConnected
+                  ? 'rgba(34, 184, 207, 0.04)'
+                  : 'var(--mantine-color-dark-6)',
+        animation: isConnectAnchor ? 'pulse-cyan 1.5s infinite' : undefined,
         transition: 'border-color 0.15s, background 0.15s',
         userSelect: 'none',
       }}
@@ -115,7 +164,7 @@ function SongCardInner({ song, isSelected, isPlaying, isFocused, isInSelection, 
               </Badge>
             )}
             {song.bpm && (
-              <Text size="xs" c="dimmed" span style={{ fontSize: 10 }}>
+              <Text fw={700} span style={{ fontSize: 14, color: 'var(--mantine-color-violet-4)' }}>
                 {Math.round(song.bpm)}
               </Text>
             )}
@@ -124,23 +173,41 @@ function SongCardInner({ song, isSelected, isPlaying, isFocused, isInSelection, 
                 E{song.energyLevel}
               </Badge>
             )}
+            {(song.connectionCount ?? 0) > 0 && (
+              <Badge size="xs" variant="light" color="cyan" leftSection={<IconLink size={8} />}
+                style={{ fontSize: 8, padding: '0 4px', height: 14 }}>
+                {song.connectionCount}
+              </Badge>
+            )}
           </Group>
 
           {/* Genre/mood pills */}
           {(song.genres.length > 0 || song.moods.length > 0) && (
             <Group gap={3} mt={3} wrap="wrap">
-              {song.genres.map(g => (
-                <Badge key={`g-${g}`} size="xs" variant="light" color={TAG_COLORS.genre}
+              {song.genres.slice(0, 3).map(g => (
+                <Badge key={`g-${g}`} size="xs" variant="filled" color={TAG_COLORS.genre}
                   style={{ fontSize: 8, padding: '0 4px', height: 14 }}>
                   {g}
                 </Badge>
               ))}
-              {song.moods.map(m => (
-                <Badge key={`m-${m}`} size="xs" variant="light" color={TAG_COLORS.mood}
+              {song.genres.length > 3 && (
+                <Badge size="xs" variant="light" color={TAG_COLORS.genre}
+                  style={{ fontSize: 8, padding: '0 4px', height: 14 }}>
+                  +{song.genres.length - 3}
+                </Badge>
+              )}
+              {song.moods.slice(0, 3).map(m => (
+                <Badge key={`m-${m}`} size="xs" variant="filled" color={TAG_COLORS.mood}
                   style={{ fontSize: 8, padding: '0 4px', height: 14 }}>
                   {m}
                 </Badge>
               ))}
+              {song.moods.length > 3 && (
+                <Badge size="xs" variant="light" color={TAG_COLORS.mood}
+                  style={{ fontSize: 8, padding: '0 4px', height: 14 }}>
+                  +{song.moods.length - 3}
+                </Badge>
+              )}
             </Group>
           )}
         </Box>

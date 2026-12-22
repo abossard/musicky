@@ -12,6 +12,12 @@
   background: var(--mantine-color-dark-7);
 }
 
+.set-view-filter-bar {
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--mantine-color-dark-5);
+  background: var(--mantine-color-dark-7);
+}
+
 .set-view-main {
   flex: 1;
   display: flex;
@@ -31,4 +37,15 @@
 
 .set-view-player {
   flex-shrink: 0;
+}
+
+.set-view-connect-bar {
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--mantine-color-cyan-8);
+  background: rgba(34, 184, 207, 0.08);
+}
+
+@keyframes pulse-cyan {
+  0%, 100% { border-color: var(--mantine-color-cyan-5); }
+  50% { border-color: var(--mantine-color-cyan-9); }
 }

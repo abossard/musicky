@@ -504,7 +504,7 @@ export function MoodboardCanvas({
 
   // Container drag: track which container a song hovers over during drag,
   // AND move child songs when a container is dragged
-  const handleNodeDrag = useCallback((_event: React.MouseEvent, node: Node) => {
+  const handleNodeDrag = useCallback((_event: MouseEvent | TouchEvent, node: Node) => {
     // Container being dragged → move its child songs along
     if (node.type === 'container' && containerViewNodes) {
       if (!containerDragStart.current || containerDragStart.current.id !== node.id) {
@@ -567,7 +567,7 @@ export function MoodboardCanvas({
   }, [viewMode, viewNodes, dragOverContainerId]);
 
   // Container drag: reassign tag on drop
-  const handleNodeDragStop = useCallback((_event: React.MouseEvent, node: Node) => {
+  const handleNodeDragStop = useCallback((_event: MouseEvent | TouchEvent, node: Node) => {
     containerDragStart.current = null;
 
     if (viewMode === 'free' || node.type !== 'song') {

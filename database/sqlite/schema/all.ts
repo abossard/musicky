@@ -11,4 +11,6 @@ import './playlists';
 import './song-tags';
 import './phase-edges';
 import './phase-versions';
+import './phase-order';
+import './phase-song-order';
 import './migrate-legacy';

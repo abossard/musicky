@@ -8,7 +8,8 @@ export default function HeadDefault() {
   return (
     <>
       <link rel="icon" href={logoUrl} />
-      <ColorSchemeScript />
+      <ColorSchemeScript defaultColorScheme="dark" />
+      <style dangerouslySetInnerHTML={{ __html: 'html,body{background:#1a1b1e;margin:0}' }} />
     </>
   );
 }

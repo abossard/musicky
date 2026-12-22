@@ -5,7 +5,7 @@ import type { db as sqliteDb } from "../database/sqlite/db";
 
 export const telefuncHandler: Get<[], UniversalHandler> = () => async (request, context, runtime) => {
   const httpResponse = await telefunc({
-    url: request.url.toString(),
+    url: new URL(request.url).pathname,
     method: request.method,
     body: await request.text(),
     context: {

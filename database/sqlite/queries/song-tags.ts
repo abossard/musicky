@@ -94,3 +94,11 @@ export function searchTags(query: string, category?: TagCategory, limit: number 
   }
   return client.prepare(queries.searchTags).all(searchTerm, limit) as TagCount[];
 }
+
+// Delete a tag label globally (from all songs)
+export function deleteTagGlobally(tagLabel: string, category: TagCategory): number {
+  const result = client.prepare(
+    'DELETE FROM song_tags WHERE tag_label = ? AND tag_category = ?'
+  ).run(tagLabel, category);
+  return result.changes;
+}

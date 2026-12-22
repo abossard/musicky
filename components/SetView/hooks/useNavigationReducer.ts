@@ -1,59 +1,55 @@
-// Typed finite state machine for SetView keyboard navigation.
-// Discriminated unions make impossible states (e.g. locked with empty selection) unrepresentable.
+// Simplified navigation state machine for SetView keyboard navigation.
+// Two states: idle (no cursor) and browsing (cursor visible, optional selection).
 
-// States — each mode carries exactly the data it needs
 export type NavigationState =
   | { mode: 'idle' }
-  | { mode: 'focused'; column: number; index: number }
-  | { mode: 'selected'; column: number; index: number; songs: ReadonlySet<string> }
-  | { mode: 'locked'; column: number; index: number; songs: ReadonlySet<string> };
+  | { mode: 'browsing'; column: number; index: number; songs: ReadonlySet<string> };
 
-// Actions
 export type NavigationAction =
   | { type: 'FOCUS'; column: number; index: number }
-  | { type: 'SELECT'; filePath: string; column: number; index: number }
+  | { type: 'TOGGLE_SELECT'; filePath: string }
   | { type: 'EXTEND_SELECT'; filePath: string; column: number; index: number }
-  | { type: 'LOCK' }
-  | { type: 'UNLOCK' }
   | { type: 'CLEAR' }
+  | { type: 'CLEAR_SELECTION' }
   | { type: 'UPDATE_POSITION'; column: number; index: number };
 
 export function navigationReducer(state: NavigationState, action: NavigationAction): NavigationState {
   switch (action.type) {
     case 'FOCUS':
-      if (state.mode === 'locked') return state;
-      return { mode: 'focused', column: action.column, index: action.index };
-
-    case 'SELECT':
-      if (state.mode === 'locked') return state;
       return {
-        mode: 'selected',
+        mode: 'browsing',
         column: action.column,
         index: action.index,
-        songs: new Set([action.filePath]),
+        songs: state.mode === 'browsing' ? state.songs : new Set(),
       };
 
+    case 'TOGGLE_SELECT': {
+      if (state.mode !== 'browsing') return state;
+      const next = new Set(state.songs);
+      if (next.has(action.filePath)) {
+        next.delete(action.filePath);
+      } else {
+        next.add(action.filePath);
+      }
+      return { ...state, songs: next };
+    }
+
     case 'EXTEND_SELECT': {
-      if (state.mode === 'locked') return state;
-      const existing = state.mode === 'selected' ? state.songs : new Set<string>();
+      const existing = state.mode === 'browsing' ? state.songs : new Set<string>();
       return {
-        mode: 'selected',
+        mode: 'browsing',
         column: action.column,
         index: action.index,
         songs: new Set([...existing, action.filePath]),
       };
     }
 
-    case 'LOCK':
-      if (state.mode !== 'selected' || state.songs.size === 0) return state;
-      return { mode: 'locked', column: state.column, index: state.index, songs: state.songs };
-
-    case 'UNLOCK':
-      if (state.mode !== 'locked') return state;
-      return { mode: 'selected', column: state.column, index: state.index, songs: state.songs };
-
     case 'CLEAR':
       return { mode: 'idle' };
+
+    case 'CLEAR_SELECTION':
+      if (state.mode !== 'browsing') return state;
+      return { ...state, songs: new Set() };
 
     case 'UPDATE_POSITION':
       if (state.mode === 'idle') return state;
@@ -66,11 +62,7 @@ export function navigationReducer(state: NavigationState, action: NavigationActi
 
 // Helper selectors
 export function getSelectedSongs(state: NavigationState): ReadonlySet<string> {
-  return state.mode === 'selected' || state.mode === 'locked' ? state.songs : new Set();
-}
-
-export function isLocked(state: NavigationState): boolean {
-  return state.mode === 'locked';
+  return state.mode === 'browsing' ? state.songs : new Set();
 }
 
 export function getFocusedPosition(state: NavigationState): { column: number; index: number } | null {

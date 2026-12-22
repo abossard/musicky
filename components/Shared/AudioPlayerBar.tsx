@@ -32,6 +32,7 @@ export interface AudioPlayerBarProps {
   currentTrack: MP3Metadata | null;
   isPlaying: boolean;
   volume: number;
+  initialPosition?: number;
   onPlayStateChange: (playing: boolean) => void;
   onVolumeChange: (volume: number) => void;
   onTimeUpdate: (time: number) => void;
@@ -53,6 +54,7 @@ export function AudioPlayerBar({
   currentTrack,
   isPlaying,
   volume,
+  initialPosition,
   onPlayStateChange,
   onVolumeChange,
   onTimeUpdate,
@@ -64,6 +66,7 @@ export function AudioPlayerBar({
 }: AudioPlayerBarProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const autoPlayAttemptedSrcRef = useRef<string | null>(null);
+  const initialSeekDoneRef = useRef<string | null>(null);
   const lastNonZeroVolumeRef = useRef(1);
   const [state, dispatch] = useReducer(audioReducer, initialAudioState);
   const [artworkError, setArtworkError] = useState(false);
@@ -95,6 +98,7 @@ export function AudioPlayerBar({
     if (!currentTrack) return;
     dispatch({ type: 'RESET' });
     autoPlayAttemptedSrcRef.current = null;
+    initialSeekDoneRef.current = null;
     setArtworkError(false);
     setSeekingTo(null);
     void executeCommand(audioRef.current, createLoadCommand(audioSrc));
@@ -114,6 +118,22 @@ export function AudioPlayerBar({
       void executeCommand(audioRef.current, createPlayCommand());
     }
   }, [currentTrack, state.isLoading, state.error, state.isPlaying, audioSrc, setUserActionInProgress]);
+
+  // Seek to initial position after track loads (for preview offset)
+  useEffect(() => {
+    if (
+      !state.isLoading &&
+      state.duration > 0 &&
+      typeof initialPosition === 'number' &&
+      initialPosition > 0 &&
+      audioSrc &&
+      initialSeekDoneRef.current !== audioSrc
+    ) {
+      initialSeekDoneRef.current = audioSrc;
+      const clampedPos = Math.min(initialPosition, state.duration);
+      void executeCommand(audioRef.current, createSeekCommand(clampedPos, state.duration));
+    }
+  }, [state.isLoading, state.duration, initialPosition, audioSrc]);
 
   // Sync external volume
   useEffect(() => {

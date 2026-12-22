@@ -69,9 +69,11 @@ export function useTagManagement({
   }, [selectedSong, tagState, setSongs]);
 
   const handleBulkToggleTag = useCallback(async (label: string, category: string) => {
-    if (selectedSongs.size === 0) return;
+    // Use multi-selection if available, otherwise fall back to single selectedSong
+    const targetSongs = selectedSongs.size > 0 ? selectedSongs : (selectedSong ? new Set([selectedSong]) : new Set<string>());
+    if (targetSongs.size === 0) return;
 
-    const allHaveTag = [...selectedSongs].every(fp => {
+    const allHaveTag = [...targetSongs].every(fp => {
       const song = songs.find(s => s.filePath === fp);
       if (!song) return false;
       if (category === 'genre') return song.genres.includes(label);
@@ -79,7 +81,7 @@ export function useTagManagement({
       return false;
     });
 
-    const promises = [...selectedSongs].map(fp => {
+    const promises = [...targetSongs].map(fp => {
       if (allHaveTag) {
         return onRemoveSongTag(fp, label, category);
       }
@@ -101,7 +103,7 @@ export function useTagManagement({
     }
 
     setSongs(prev => prev.map(s => {
-      if (!selectedSongs.has(s.filePath)) return s;
+      if (!targetSongs.has(s.filePath)) return s;
       if (category === 'genre') {
         const newGenres = allHaveTag
           ? s.genres.filter(g => g !== label)
@@ -117,7 +119,7 @@ export function useTagManagement({
       return s;
     }));
 
-    if (selectedSong && selectedSongs.has(selectedSong)) {
+    if (selectedSong && targetSongs.has(selectedSong)) {
       const tags = await onGetSongTags(selectedSong);
       dispatchTag({ type: 'TAGS_LOADED', tags: tags.map((t: any) => ({ label: t.label, category: t.category })) });
     }

@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react';
 import {
   Stack, Group, TextInput, Button, Switch,
-  Divider, Text, Badge, Loader, Alert,
+  Divider, Text, Badge, Loader, Alert, NumberInput,
 } from '@mantine/core';
 import {
   IconFolderOpen, IconRefresh,
 } from '@tabler/icons-react';
 
-import { onGetKeepPlayHead, onSetKeepPlayHead } from '../Settings.telefunc';
+import { onGetKeepPlayHead, onSetKeepPlayHead, onGetPreviewStartOffset, onSetPreviewStartOffset } from '../Settings.telefunc';
 import { onGetBaseFolder, onSetBaseFolder, onScanLibrary } from '../Moodboard/MoodboardPage.telefunc';
 import { showSuccess, showError } from '../../lib/notifications';
 import './SettingsDrawer.css';
@@ -38,6 +38,7 @@ export function SettingsDrawer({ onClose: _onClose, onScanComplete }: SettingsDr
 
   // Playback
   const [keepPlayHead, setKeepPlayHead] = useState(false);
+  const [previewOffset, setPreviewOffset] = useState(25);
 
   // General
   const [loading, setLoading] = useState(true);
@@ -47,11 +48,13 @@ export function SettingsDrawer({ onClose: _onClose, onScanComplete }: SettingsDr
     Promise.all([
       onGetBaseFolder(),
       onGetKeepPlayHead(),
+      onGetPreviewStartOffset(),
     ])
-      .then(([folder, kph]) => {
+      .then(([folder, kph, offset]) => {
         setBaseFolder(folder);
         setFolderInput(folder ?? '');
         setKeepPlayHead(kph);
+        setPreviewOffset(offset);
       })
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -97,6 +100,13 @@ export function SettingsDrawer({ onClose: _onClose, onScanComplete }: SettingsDr
   const handleKeepPlayHeadChange = async (checked: boolean) => {
     setKeepPlayHead(checked);
     try { await onSetKeepPlayHead(checked); } catch (err) { console.error(err); }
+  };
+
+  const handlePreviewOffsetChange = async (value: number | string) => {
+    const num = typeof value === 'string' ? parseInt(value, 10) : value;
+    if (isNaN(num) || num < 0) return;
+    setPreviewOffset(num);
+    try { await onSetPreviewStartOffset(num); } catch (err) { console.error(err); }
   };
 
   if (loading) {
@@ -179,6 +189,17 @@ export function SettingsDrawer({ onClose: _onClose, onScanComplete }: SettingsDr
           description="Preserve playback position when switching tracks"
           checked={keepPlayHead}
           onChange={e => handleKeepPlayHeadChange(e.currentTarget.checked)}
+          size="sm"
+        />
+        <NumberInput
+          label="Preview start offset"
+          description="Seconds into the song where Shift+hover preview starts"
+          value={previewOffset}
+          onChange={handlePreviewOffsetChange}
+          min={0}
+          max={300}
+          step={5}
+          suffix="s"
           size="sm"
         />
       </Stack>
