@@ -1,0 +1,20 @@
+.river { position: relative; height: 100%; min-height: 0; overflow: hidden; background: var(--bg); }
+.river > canvas { position: absolute; inset: 0; width: 100%; height: 100%; outline-offset: -3px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.river-tools { position: absolute; right: 14px; bottom: 14px; display: flex; gap: 8px; }
+.river-ends { border-color: var(--bad); color: var(--bad); background: var(--bg); }
+.river-ends:hover:not(:disabled) { border-color: var(--bad); background: var(--raised); }
+
+/* The match beside the pointer */
+.river-tag { position: absolute; left: 0; top: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 1px 10px; padding: 9px 13px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); box-shadow: 0 6px 24px #0009; pointer-events: none; font-size: 14px; line-height: 1.35; will-change: transform; }
+.river-tag[hidden] { display: none; }
+.river-tag > strong, .river-tag > small { grid-column: 1 / -1; }
+.river-tag > strong { font-size: 16px; line-height: 1.25; margin-bottom: 2px; overflow-wrap: anywhere; }
+.river-tag > small { color: var(--dim); }
+.river-tag > span { white-space: nowrap; }
+.river-tag > [data-grade='possible'] { color: var(--dim); }
+.river-tag > [data-grade='weak'] { color: var(--bad); font-weight: 700; }
+
+.river-start { position: absolute; inset: 34px 0 0; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 20px; text-align: center; pointer-events: none; }
+.river-start > * { pointer-events: auto; }
+.river-start p { max-width: 46ch; color: var(--dim); }
+.river-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
