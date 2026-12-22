@@ -114,10 +114,10 @@ export function createChangeWave(canvas: HTMLCanvasElement): ChangeWave {
       drawStems(g, song, scale, stage.ratio, { turned, warns, small });
     };
     stems(false);
-    for (const [a, b] of clashes) {
+    if (clashes.length) {
       g.save();
       g.beginPath();
-      g.rect(a, box.y, b - a, box.height);
+      for (const [a, b] of clashes) g.rect(a, box.y, b - a, box.height);
       g.clip();
       stems(true);
       g.restore();

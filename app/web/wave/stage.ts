@@ -51,10 +51,10 @@ export function createStage(canvas: HTMLCanvasElement, paint: (g: CanvasRenderin
     stage.now();
   }
   let screen = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
-  // The first call of the observer comes before the first picture of the screen.
   const observer = new ResizeObserver(measure);
   observer.observe(canvas);
   const forgetChip = onChipBack(stage.soon);
   document.fonts.addEventListener('loadingdone', stage.soon);
+  measure();
   return stage;
 }
