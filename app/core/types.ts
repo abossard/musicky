@@ -55,6 +55,10 @@ export interface Track {
   vocals?: number;
   /** The voice in each bar as one digit, 0 to 9. Missing when the stems are not measured. */
   vocal?: string;
+  /** The same for the other stems. The small pictures need them. */
+  instruments?: string;
+  bass?: string;
+  kick?: string;
   /** Position on the sound map, 0 to 1. Null until the map has the track. */
   x: number | null;
   y: number | null;

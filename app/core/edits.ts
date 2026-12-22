@@ -80,7 +80,8 @@ export function withEdit(track: Track, edit: TrackEdit | undefined): Track {
   const loud = move(track.loud);
   const originals = edit.grid ? sectionsFrom(startsOf(track), grid, bars, loud, []).map((s, i) => ({ ...s, confidence: track.sections[i]?.confidence ?? null, nominal: track.sections[i]?.nominal ?? false })) : track.sections;
   const sections = edit.sections ? sectionsFrom(edit.sections, grid, bars, loud, originals) : originals;
-  return { ...track, grid, bars, loud, ...(track.vocal && { vocal: move(track.vocal) }), sections };
+  const stems = Object.fromEntries((['vocal', 'instruments', 'bass', 'kick'] as const).flatMap((stem) => (track[stem] ? [[stem, move(track[stem])]] : [])));
+  return { ...track, grid, bars, loud, ...stems, sections };
 }
 
 /** The detail comes from the source, so its bars are the bars of `from`. This is the same detail in the bars of the track that the person sees. */
