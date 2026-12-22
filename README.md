@@ -62,7 +62,6 @@ You need a Mac, [Node.js](https://nodejs.org) 24 or later, [uv](https://docs.ast
 ```sh
 npm install
 npm run setup:analysis   # the Python part with the ML models, a large download
-npm run build
 npm start                # http://localhost:3000
 ```
 

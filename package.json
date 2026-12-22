@@ -2,10 +2,11 @@
   "name": "musicky",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=24" },
   "scripts": {
     "dev": "tsx watch --clear-screen=false --include 'app/{core,server}/**' app/server/main.ts",
     "build": "vite build",
-    "start": "NODE_ENV=production tsx app/server/main.ts",
+    "start": "vite build --logLevel warn && NODE_ENV=production tsx app/server/main.ts",
     "check": "tsc --noEmit && eslint app",
     "test": "vitest run",
     "test:e2e": "playwright test",
