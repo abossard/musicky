@@ -19,6 +19,8 @@
 /* A small bridge, so that the pointer can go from the dot to the card. */
 .hover-card::before { content: ''; position: absolute; top: 0; bottom: 0; right: 100%; width: 12px; clip-path: polygon(0 calc(var(--dot) - 4px), 100% calc(var(--dot) - 30px), 100% calc(var(--dot) + 30px), 0 calc(var(--dot) + 4px)); }
 .hover-card[data-side='left']::before { right: auto; left: 100%; transform: scaleX(-1); }
+/* A finger can start a gesture on it. */
+@media (any-pointer: coarse) { .hover-card { pointer-events: none; } }
 .hover-strip { width: 100%; height: calc(100% - 16px); min-height: 0; margin-block: 8px; }
 .hover-facts { display: flex; gap: 12px; font-size: 15px; white-space: nowrap; }
 /* The blue of the set, bright enough for text. */

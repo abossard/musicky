@@ -29,6 +29,8 @@ for (const device of ['touchpad', 'touch'] as const) {
       await expect(page.locator('.hover-card')).toContainText(track.title);
     };
     await isUnder(at.x, at.y);
+    // On a touch screen, no pointer keeps the card beside the dot open.
+    if (device === 'touch') await page.mouse.move(box.x + 5, box.y + box.height - 5);
     await pinch(cdp, at, 2.5, device);
     await isUnder(at.x, at.y);
 
