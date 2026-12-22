@@ -51,8 +51,10 @@ export function PhaseField({ name, onSave, onCancel }: { name: string; onSave: (
           onBlur={(event) => save(event.currentTarget)}
           onKeyDown={(event) => {
             event.stopPropagation();
-            if (event.key === 'Enter') save(event.currentTarget);
-            if (event.key !== 'Escape') return;
+            if (event.key !== 'Enter' && event.key !== 'Escape') return;
+            // Without this, the same key press also reaches the button that gets the focus next.
+            event.preventDefault();
+            if (event.key === 'Enter') return save(event.currentTarget);
             closed.current = true;
             onCancel();
           }}

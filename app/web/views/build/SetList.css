@@ -1,6 +1,7 @@
 .set-list { position: relative; }
 .set-list > [role='grid'] { position: relative; }
 .set-list[data-dragging] { cursor: grabbing; }
+.set-list button:focus-visible { outline-offset: -3px; }
 
 /* The name of a phase stays in view while its tracks scroll */
 .phase-head {

@@ -5,6 +5,7 @@
 .curve-phases button { flex: 1 1 0; min-height: 28px; padding: 2px 6px; border: 0; border-top: 2px solid var(--line); border-radius: 0; container-type: inline-size; justify-content: flex-start; font-size: 15px; }
 .curve-phases button:hover:not(:disabled) { border-color: var(--ink); }
 .curve-phases .cut { width: 100%; text-align: left; }
+.curve-phases .cut::first-letter { text-transform: uppercase; }
 @container (max-width: 34px) { .curve-phases .cut { visibility: hidden; } }
 
 @media (max-height: 850px) { .curve canvas { height: 72px; } }

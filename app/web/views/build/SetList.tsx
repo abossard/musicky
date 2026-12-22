@@ -72,7 +72,7 @@ export function SetList({ editor, naming, setNaming }: SetListProps) {
     const what = ids.length > 1 ? count(ids.length, 'track') : '';
     const toPhase = (phase: string): MenuItem => ({
       label: ['Move', what, 'to', phase].filter(Boolean).join(' '),
-      disabled: !moveToEnd(state, ids, phase),
+      disabled: ids.every((id) => state.set[editor.ids.indexOf(id)].phase === phase),
       run: () => editor.run((s, moved) => moveToEnd(s, moved, phase), ids),
     });
     openMenu(at, [
@@ -117,10 +117,15 @@ export function SetList({ editor, naming, setNaming }: SetListProps) {
     if (phase) setNaming({ at: state.phases.indexOf(phase), from: phase });
   };
 
+  /** A press must not select text or move the focus. The click gives the focus to the row with the cursor. */
+  const onMouseDown = (event: MouseEvent) => {
+    if (!(event.target as HTMLElement).closest('button, input')) event.preventDefault();
+  };
+
   const newPhase = naming && !naming.from && <PhaseField key="new phase field" name="" onSave={saveName} onCancel={closeField} />;
   return (
     <div className="set-list" data-dragging={dragged.length > 0 || undefined}>
-      <div ref={list} role="grid" aria-label="Set" aria-multiselectable onClick={onClick} onDoubleClick={onDoubleClick} onPointerDown={onPointerDown}>
+      <div ref={list} role="grid" aria-label="Set" aria-multiselectable onClick={onClick} onDoubleClick={onDoubleClick} onMouseDown={onMouseDown} onPointerDown={onPointerDown}>
         {/* One flat list: a row keeps its element, and its focus, when it goes to a different phase. */}
         {parts.flatMap(({ phase, rows, seconds }, i) => [
           naming?.at === i && newPhase,
