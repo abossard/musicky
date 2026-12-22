@@ -1,6 +1,8 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
+import { request, type IncomingMessage } from 'node:http';
 import { createInterface } from 'node:readline';
+import { text } from 'node:stream/consumers';
 import { UserError } from './userError';
 
 /** The Python service. It starts with the first request. When it dies, the next request starts it again. */
@@ -60,12 +62,18 @@ async function end(process: Process) {
   clearTimeout(force);
 }
 
-async function ask({ port }: Process, method: string, path: string, body: unknown): Promise<Response> {
-  return fetch(`http://127.0.0.1:${await port}${path}`, {
-    method,
-    headers: { 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+interface Answer {
+  status: number;
+  body: string;
+}
+
+/** Not with fetch: when the service dies during the connection, fetch throws where nobody can catch it, and Musicky ends. */
+async function ask({ port }: Process, method: string, path: string, body: unknown): Promise<Answer> {
+  const asked = request({ host: '127.0.0.1', port: await port, method, path, headers: { 'content-type': 'application/json' } });
+  const answered = once(asked, 'response') as Promise<[IncomingMessage]>;
+  asked.end(body === undefined ? undefined : JSON.stringify(body));
+  const [response] = await answered;
+  return { status: response.statusCode!, body: await text(response) };
 }
 
 export function createPythonService(command: string[]): PythonService {
@@ -79,7 +87,7 @@ export function createPythonService(command: string[]): PythonService {
   }
 
   /** Ask once more when the connection breaks. This is safe because each request can run two times. */
-  async function response(method: string, path: string, body: unknown): Promise<Response> {
+  async function response(method: string, path: string, body: unknown): Promise<Answer> {
     const used = alive();
     try {
       return await ask(used, method, path, body);
@@ -97,9 +105,8 @@ export function createPythonService(command: string[]): PythonService {
   return {
     async request<R>(method: 'GET' | 'POST', path: string, body?: unknown) {
       const answer = await response(method, path, body);
-      const text = await answer.text();
-      const data = text ? JSON.parse(text) : null;
-      if (!answer.ok) throw new UserError(data?.message ?? DEAD, answer.status);
+      const data = answer.body ? JSON.parse(answer.body) : null;
+      if (answer.status >= 400) throw new UserError(data?.message ?? DEAD, answer.status);
       return data as R;
     },
     async close() {
