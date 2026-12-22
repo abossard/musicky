@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import type { Stats } from 'node:fs';
-import { mkdir, open, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { renameSync, statSync, type Stats } from 'node:fs';
+import { mkdir, open, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -44,8 +44,9 @@ export async function changeFile(path: string, seen: Stats, change: (clone: stri
     await rm(clone, { force: true });
     await cloneFile(target, clone);
     await change(clone);
-    if (differs(seen, await stat(target))) throw new ChangedError();
-    await rename(clone, target);
+    // Without a pause between the two, so that a save of a different program has no time to come in between.
+    if (differs(seen, statSync(target))) throw new ChangedError();
+    renameSync(clone, target);
   } finally {
     await rm(clone, { force: true });
   }
