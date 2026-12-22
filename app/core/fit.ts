@@ -20,6 +20,8 @@ const MAX_TEMPO = 4;
 const LIMIT_TEMPO = 6;
 /** For each bar with two voices. A full change of 16 bars costs less than a key clash: a different place for the change can help. */
 const VOICE_COST = 0.12;
+/** For each step of energy away from the wish. */
+export const ENERGY_COST = 1.3;
 
 const camelot = (key: string | null) => /^(\d+)([AB])$/.exec(key ?? '');
 
@@ -60,7 +62,7 @@ export function fit(from: Track, to: Track, wantedEnergy = energyOf(to), link?: 
     Math.abs(tempo) * 0.6 +
     (Math.abs(tempo) > LIMIT_TEMPO ? 20 : 0) +
     (distance ?? 0.3) * 4 +
-    Math.abs(energyOf(to) - wantedEnergy) * 1.3 +
+    Math.abs(energyOf(to) - wantedEnergy) * ENERGY_COST +
     (to.energy == null ? 1 : 0);
   return { key, tempo, sound, voices, good: key !== 'key clash' && Math.abs(tempo) <= MAX_TEMPO, cost };
 }
@@ -68,5 +70,5 @@ export function fit(from: Track, to: Track, wantedEnergy = energyOf(to), link?: 
 export function describeFit(f: Fit): string {
   const size = Math.abs(f.tempo);
   const tempo = size < 0.05 ? 'same tempo' : `tempo ${f.tempo > 0 ? '+' : '−'}${size.toFixed(1)}%`;
-  return [f.key, tempo, f.sound, f.voices && `two voices in ${f.voices} bars`].filter(Boolean).join(', ');
+  return [f.key, tempo, f.sound, f.voices && `two voices in ${f.voices} ${f.voices === 1 ? 'bar' : 'bars'}`].filter(Boolean).join(', ');
 }

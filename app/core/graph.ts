@@ -1,5 +1,5 @@
 import { energyCurve, goalsAlong } from './draft';
-import { energyOf, fit, type Fit } from './fit';
+import { ENERGY_COST, energyOf, fit, type Fit } from './fit';
 import { songName } from './songs';
 import type { Track, TrackId } from './types';
 
@@ -53,11 +53,12 @@ export interface Step {
 
 /** A link of the person counts more than each calculated reason: they heard it. */
 const LINK_COST = { 1: 0.6, 2: 0.2, 3: 0 } as const;
+const LINK_ENERGY_COST = 0.5;
 
 function stepTo(from: Track, track: Track, link: Link | undefined, wantedEnergy: number): Step & { cost: number } {
   const f = fit(from, track, wantedEnergy, link);
   const energy = Math.abs(energyOf(track) - wantedEnergy);
-  return { track, fit: f, link: link ?? null, cost: link ? LINK_COST[link.rating] + energy * 0.5 : f.cost + 1 };
+  return { track, fit: f, link: link ?? null, cost: link ? LINK_COST[link.rating] + energy * LINK_ENERGY_COST : f.cost + 1 };
 }
 
 /** The ways on from a track: the linked songs first, then the best other songs of the pool. A song that was played does not come again. */
@@ -92,29 +93,76 @@ interface Walk {
 const WALKS = 80;
 const WAYS = 8;
 
+/** The steps from one track to each track of the pool: the cost without the energy, and if there is a link. */
+interface Steps {
+  cost: Float32Array;
+  isLinked: Uint8Array;
+}
+
+/** What does not depend on the energy line. It stays while the person drags the line, so the route follows at once. */
+interface Prepared {
+  pool: Track[];
+  graph: Graph;
+  usable: Track[];
+  names: string[];
+  steps: Map<Track, Steps>;
+}
+const MOST_STEPS = 1000;
+let last: Prepared | null = null;
+
+function prepare(pool: Track[], graph: Graph): Prepared {
+  if (last?.pool === pool && last.graph === graph && last.steps.size < MOST_STEPS) return last;
+  const usable = pool.filter((t) => !t.missing);
+  return (last = { pool, graph, usable, names: usable.map(songName), steps: new Map() });
+}
+
+function stepsFrom(from: Track, { usable, graph, steps }: Prepared): Steps {
+  const known = steps.get(from);
+  if (known) return known;
+  const linked = new Map(graph.out(from.id).map((link) => [link.to, link]));
+  const cost = Float32Array.from(usable, (t) => stepTo(from, t, linked.get(t.id), energyOf(t)).cost);
+  const found = { cost, isLinked: Uint8Array.from(usable, (t) => (linked.has(t.id) ? 1 : 0)) };
+  steps.set(from, found);
+  return found;
+}
+
+/** The walks that are one track longer, only the best ones. */
+function goOn(walk: Walk, goal: number, onlyLinks: boolean, prepared: Prepared): Walk[] {
+  const { usable, names } = prepared;
+  const { cost, isLinked } = stepsFrom(walk.tracks[walk.tracks.length - 1], prepared);
+  const best: { i: number; cost: number }[] = [];
+  for (let i = 0; i < usable.length; i++) {
+    if (onlyLinks && !isLinked[i]) continue;
+    const full = cost[i] + Math.abs(energyOf(usable[i]) - goal) * (isLinked[i] ? LINK_ENERGY_COST : ENERGY_COST);
+    if ((best.length === WAYS && full >= best[WAYS - 1].cost) || walk.names.has(names[i])) continue;
+    const at = best.findIndex((other) => full < other.cost);
+    best.splice(at < 0 ? best.length : at, 0, { i, cost: full });
+    if (best.length > WAYS) best.pop();
+  }
+  return best.map((step) => ({
+    tracks: [...walk.tracks, usable[step.i]],
+    names: new Set(walk.names).add(names[step.i]),
+    length: walk.length + usable[step.i].duration,
+    cost: walk.cost + step.cost,
+  }));
+}
+
 /** A good walk through the pool: it follows links, keeps key and tempo close, and follows the energy line. An empty list when there is no way. */
 export function findRoute(pool: Track[], graph: Graph, { start, length, energy, onlyLinks = false }: RouteWish): Track[] {
-  const usable = pool.filter((t) => !t.missing);
+  const prepared = prepare(pool, graph);
+  const { usable, names } = prepared;
   const mean = usable.reduce((sum, t) => sum + t.duration, 0) / Math.max(1, usable.length);
-  const count = Math.max(1, Math.min(new Set(usable.map(songName)).size, Math.round(length / mean)));
+  const count = Math.max(1, Math.min(new Set(names).size, Math.round(length / mean)));
   const goals = energy ? goalsAlong(energy, count) : energyCurve(count);
-  const begin = (t: Track): Walk => ({ tracks: [t], names: new Set([songName(t)]), length: t.duration, cost: start ? 0 : Math.abs(energyOf(t) - goals[0]) + (graph.out(t.id).length ? 0 : 1) });
-  let walks = (start ? [start] : usable).map(begin).sort((a, b) => a.cost - b.cost).slice(0, WALKS);
+  const begin = (t: Track, name: string): Walk => ({ tracks: [t], names: new Set([name]), length: t.duration, cost: start ? 0 : Math.abs(energyOf(t) - goals[0]) + (graph.out(t.id).length ? 0 : 1) });
+  const byCost = (a: Walk, b: Walk) => a.cost - b.cost;
+  let walks = (start ? [begin(start, songName(start))] : usable.map((t, i) => begin(t, names[i]))).sort(byCost).slice(0, WALKS);
   let best = walks[0];
   const open = (walk: Walk) => walk.length + mean / 2 < length;
   while (walks.some(open)) {
-    const next = walks.filter(open).flatMap((walk) => {
-      const from = walk.tracks[walk.tracks.length - 1];
-      const goal = goals[Math.min(walk.tracks.length, count - 1)];
-      return usable
-        .filter((t) => !walk.names.has(songName(t)) && (!onlyLinks || graph.link(from.id, t.id)))
-        .map((t) => stepTo(from, t, graph.link(from.id, t.id), goal))
-        .sort((a, b) => a.cost - b.cost)
-        .slice(0, WAYS)
-        .map(({ track, cost }): Walk => ({ tracks: [...walk.tracks, track], names: new Set(walk.names).add(songName(track)), length: walk.length + track.duration, cost: walk.cost + cost }));
-    });
+    const next = walks.filter(open).flatMap((walk) => goOn(walk, goals[Math.min(walk.tracks.length, count - 1)], onlyLinks, prepared));
     if (!next.length) break;
-    walks = next.sort((a, b) => a.cost - b.cost).slice(0, WALKS);
+    walks = next.sort(byCost).slice(0, WALKS);
     best = walks[0];
   }
   return best?.tracks ?? [];
