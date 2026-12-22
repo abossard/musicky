@@ -113,7 +113,7 @@ th { color: var(--dim); font-weight: 600; }
 .view.two > * > :is(h2, h3):first-child, .view.two > * > .stack:first-child > :is(h2, h3):first-child { min-height: 40px; align-content: center; }
 .view.two { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(300px, 1fr); gap: 20px 28px; }
 /* At the lower edge of the view, above the deck */
-.app > .notice { grid-row: 2; place-self: end center; margin: 0 0 14px; z-index: 50; background: var(--ink); color: var(--on-ink); padding: 10px 18px; border-radius: var(--radius); font-weight: 600; max-width: min(640px, 92vw); box-shadow: 0 6px 24px #0008; }
+.app > .notice { grid-row: 2; pointer-events: none; place-self: end center; margin: 0 0 14px; z-index: 50; background: var(--ink); color: var(--on-ink); padding: 10px 18px; border-radius: var(--radius); font-weight: 600; max-width: min(640px, 92vw); box-shadow: 0 6px 24px #0008; }
 .app > .notice.failed { background: var(--bad); }
 
 dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); padding: 22px 24px; width: min(620px, 94vw); max-height: 86dvh; }
