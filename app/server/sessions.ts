@@ -3,6 +3,7 @@ import { apply, describe, EMPTY_SESSION } from '../core/session';
 import type { Action, Session, SessionInfo, SessionState, Snapshot } from '../core/types';
 import { isAction, isConsistent } from './actions';
 import type { Database } from './database';
+import type { Events } from './events';
 import { UserError } from './userError';
 
 export interface Sessions {
@@ -14,8 +15,8 @@ export interface Sessions {
   delete(id: number): void;
   /** `step` is the step that the browser knows. A different step in the database means that another window made a change: error 409. */
   act(id: number, action: Action, step: number): Session;
-  undo(id: number): Session;
-  redo(id: number): Session;
+  undo(id: number, step: number): Session;
+  redo(id: number, step: number): Session;
   saveSnapshot(id: number, name: string): Session;
   deleteSnapshot(id: number, snapshot: number): Session;
 }
@@ -73,6 +74,13 @@ export function createSessions(db: Database): Sessions {
     };
   };
 
+  /** The number of the present step, when the browser knows it too. */
+  function presentStep(id: number, known: number): number {
+    const { step } = info(id);
+    if (step !== known) throw new UserError('This session changed in a different window. Musicky loads the newest state.', 409);
+    return step;
+  }
+
   const goTo = (id: number, target: Step | undefined): Session => {
     if (target) pointTo.run(target.step, now(), id);
     return get(id);
@@ -100,16 +108,15 @@ export function createSessions(db: Database): Sessions {
       db.prepare('DELETE FROM sessions WHERE id = ?').run(id);
     },
     act: db.transaction((id: number, action: Action, step: number) => {
-      const present = info(id).step;
-      if (step !== present) throw new UserError('This session changed in a different window. Musicky loads the newest state.', 409);
+      const present = presentStep(id, step);
       const before = stateOf(id);
       const after = apply(before, action);
       if (!isConsistent(after)) throw new UserError('Musicky cannot make this change. The set stays as it was.');
       if (after !== before) addStep(id, describe(action), after, present);
       return get(id);
     }),
-    undo: db.transaction((id: number) => goTo(id, stepBefore.get(id, info(id).step))),
-    redo: db.transaction((id: number) => goTo(id, stepAfter.get(id, info(id).step))),
+    undo: db.transaction((id: number, step: number) => goTo(id, stepBefore.get(id, presentStep(id, step)))),
+    redo: db.transaction((id: number, step: number) => goTo(id, stepAfter.get(id, presentStep(id, step)))),
     saveSnapshot: db.transaction((id: number, name: string) => {
       const state = JSON.stringify(stateOf(id));
       db.prepare('INSERT INTO snapshots (session, name, state, created) VALUES (?, ?, ?, ?)').run(id, name, state, now());
@@ -135,9 +142,14 @@ function nameFrom(body: unknown): string {
   return name.trim();
 }
 
-export function registerSessions(server: FastifyInstance, sessions: Sessions) {
+export function registerSessions(server: FastifyInstance, sessions: Sessions, events: Events) {
   type Request = { Params: { id: string; snapshot: string }; Body: Record<string, unknown> | null };
   const session = '/api/sessions/:id';
+  /** A second window with the same session shows the change at once. */
+  const tell = (changed: Session) => {
+    events.send({ type: 'session', id: changed.id, step: changed.step });
+    return changed;
+  };
 
   server.get('/api/sessions', () => sessions.list());
   server.post<Request>('/api/sessions', ({ body }) => sessions.create(nameFrom(body), body?.copyOf == null ? undefined : wholeNumber(body.copyOf)));
@@ -149,10 +161,10 @@ export function registerSessions(server: FastifyInstance, sessions: Sessions) {
   });
   server.post<Request>(`${session}/actions`, ({ params, body }) => {
     if (!isAction(body?.action)) throw new UserError('Musicky does not understand this change. The session stays as it was.');
-    return sessions.act(wholeNumber(params.id), body.action, wholeNumber(body.step));
+    return tell(sessions.act(wholeNumber(params.id), body.action, wholeNumber(body.step)));
   });
-  server.post<Request>(`${session}/undo`, ({ params }) => sessions.undo(wholeNumber(params.id)));
-  server.post<Request>(`${session}/redo`, ({ params }) => sessions.redo(wholeNumber(params.id)));
+  server.post<Request>(`${session}/undo`, ({ params, body }) => tell(sessions.undo(wholeNumber(params.id), wholeNumber(body?.step))));
+  server.post<Request>(`${session}/redo`, ({ params, body }) => tell(sessions.redo(wholeNumber(params.id), wholeNumber(body?.step))));
   server.post<Request>(`${session}/snapshots`, ({ params, body }) => sessions.saveSnapshot(wholeNumber(params.id), nameFrom(body)));
   server.delete<Request>(`${session}/snapshots/:snapshot`, ({ params }) => sessions.deleteSnapshot(wholeNumber(params.id), wholeNumber(params.snapshot)));
 }

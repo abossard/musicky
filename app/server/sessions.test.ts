@@ -4,18 +4,20 @@ import { join } from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { EMPTY_SESSION } from '../core/session';
-import type { Action, Session, SessionInfo } from '../core/types';
+import type { Action, ServerEvent, Session, SessionInfo } from '../core/types';
 import { openDatabase, type Database } from './database';
 import { createSessions, registerSessions } from './sessions';
 
 let folder: string;
 let db: Database;
 let server: FastifyInstance;
+let sent: ServerEvent[];
 
 async function open() {
   db = openDatabase(join(folder, 'musicky.db'));
   server = Fastify();
-  registerSessions(server, createSessions(db));
+  sent = [];
+  registerSessions(server, createSessions(db), { send: (event) => sent.push(event) });
   await server.ready();
 }
 
@@ -43,8 +45,8 @@ async function call<R = Session>(method: Method, path: string, body?: object, st
 const create = (name = 'Friday club', copyOf?: number) => call('POST', '', { name, copyOf });
 const act = (session: Session, action: Action) => call('POST', `/${session.id}/actions`, { action, step: session.step });
 const add = (session: Session, ...ids: string[]) => act(session, { type: 'add', ids });
-const undo = (session: Session) => call('POST', `/${session.id}/undo`);
-const redo = (session: Session) => call('POST', `/${session.id}/redo`);
+const undo = (session: Session) => call('POST', `/${session.id}/undo`, { step: session.step });
+const redo = (session: Session) => call('POST', `/${session.id}/redo`, { step: session.step });
 const tracks = (session: Session) => session.state.set.map((s) => s.id).join('');
 
 test('undo and redo go through the steps and name them', async () => {
@@ -74,8 +76,11 @@ test('a new change after undo removes the later steps', async () => {
 test('a window with an old step gets 409, also when the other window made undo and a new change', async () => {
   const old = await add(await create(), 'a');
   const other = await add(await undo(old), 'x');
-  const { message } = await call<{ message: string }>('POST', `/${old.id}/actions`, { action: { type: 'add', ids: ['b'] }, step: old.step }, 409);
-  expect(message).toMatch(/different window/);
+  expect(sent.at(-1)).toEqual({ type: 'session', id: old.id, step: other.step });
+  for (const route of ['actions', 'undo', 'redo']) {
+    const { message } = await call<{ message: string }>('POST', `/${old.id}/${route}`, { action: { type: 'add', ids: ['b'] }, step: old.step }, 409);
+    expect(message).toMatch(/different window/);
+  }
   expect(tracks(await call('GET', `/${old.id}`))).toBe('x');
   expect(tracks(await add(other, 'y'))).toBe('xy');
 });
@@ -107,8 +112,9 @@ test('all work is there after a restart, and undo still works', async () => {
   await open();
   const again = await call('GET', `/${s.id}`);
   expect(again).toEqual({ ...s, updated: again.updated });
-  expect(tracks(await redo(again))).toBe('abc');
-  expect(tracks(await undo(await undo(again)))).toBe('');
+  const redone = await redo(again);
+  expect(tracks(redone)).toBe('abc');
+  expect(tracks(await undo(await undo(redone)))).toBe('');
 });
 
 test('a snapshot keeps its state, and the return to it can be undone', async () => {

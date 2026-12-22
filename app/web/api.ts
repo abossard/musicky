@@ -39,8 +39,8 @@ export const api = {
   renameSession: (id: number, name: string) => call<T.Session>('PATCH', `/sessions/${id}`, { name }),
   deleteSession: (id: number) => call<void>('DELETE', `/sessions/${id}`),
   act: (id: number, action: T.Action, step: number) => post<T.Session>(`/sessions/${id}/actions`, { action, step }),
-  undo: (id: number) => post<T.Session>(`/sessions/${id}/undo`),
-  redo: (id: number) => post<T.Session>(`/sessions/${id}/redo`),
+  undo: (id: number, step: number) => post<T.Session>(`/sessions/${id}/undo`, { step }),
+  redo: (id: number, step: number) => post<T.Session>(`/sessions/${id}/redo`, { step }),
   saveSnapshot: (id: number, name: string) => post<T.Session>(`/sessions/${id}/snapshots`, { name }),
   deleteSnapshot: (id: number, snapshot: number) => call<T.Session>('DELETE', `/sessions/${id}/snapshots/${snapshot}`),
 
@@ -53,7 +53,6 @@ export const api = {
   answer: (probe: string, answer: string) => post<void>(`/check/answers/${probe}`, { answer }),
   accuracy: () => get<T.Accuracy>('/check/accuracy'),
 
-  job: () => get<T.JobStatus>('/jobs'),
   startJob: (job: T.JobName, folders?: string[]) => post<T.JobStatus>('/jobs', { job, folders }),
   stopJob: () => post<T.JobStatus>('/jobs/stop'),
   folders: (path?: string) => get<T.FolderListing>(`/folders${path ? `?path=${encodeURIComponent(path)}` : ''}`),

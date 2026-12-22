@@ -83,6 +83,15 @@ export function createSaving({ onSession, onNews }: SavingEvents) {
   }
 
   return {
+    /** Look for a change from a different window. The news about the own changes come here too, so the answers to them come first. */
+    async look(news?: { id: number; step: number }) {
+      await inOrder(async () => {
+        const known = saved.get(open)!;
+        if (news && (news.id !== open || news.step === known.step)) return;
+        saved.set(open, await api.session(open));
+        show();
+      }).catch(() => undefined); // The next change or the next connection tries again.
+    },
     act(action: Action) {
       if (!shown || apply(shown, action) === shown) return;
       const change = { session: open, action };
@@ -94,8 +103,11 @@ export function createSaving({ onSession, onNews }: SavingEvents) {
         show();
       });
     },
-    /** Undo, redo, and snapshots. */
-    change: (work: () => Promise<Session>) => ask(work, false),
+    /** Undo, redo, and snapshots. `work` gets the session as the server knows it. */
+    change(work: (saved: Session) => Promise<Session>) {
+      const session = open;
+      return ask(() => work(saved.get(session)!), false);
+    },
     open: (find: () => Promise<Session>) => ask(find, true),
   };
 }

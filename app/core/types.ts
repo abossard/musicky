@@ -282,4 +282,4 @@ export interface FolderListing {
 }
 
 /** The server sends these over /api/events when something changes. */
-export type ServerEvent = { type: 'library'; version: string } | { type: 'job'; job: JobStatus };
+export type ServerEvent = { type: 'library'; version: string } | { type: 'job'; job: JobStatus } | { type: 'session'; id: number; step: number };

@@ -103,11 +103,11 @@ export async function start() {
 
 function listen() {
   const events = new EventSource('/api/events');
-  // A job can start or stop while this window is not connected.
-  events.onopen = () => void attempt(async () => update({ job: await api.job() }));
+  events.onopen = () => void saving.look();
   events.onmessage = (message) => {
     const event = JSON.parse(message.data) as ServerEvent;
     if (event.type === 'job') update({ job: event.job });
+    else if (event.type === 'session') void saving.look(event);
     else if (event.version !== state.library.version) void attempt(async () => update({ library: await api.library() }));
   };
 }
@@ -118,15 +118,12 @@ const saving = createSaving({ onSession: (session, unsaved) => update({ session,
 export const act = saving.act;
 
 /** The change belongs to the session that is open now, also when a different one opens before it is saved. */
-function changeSession(work: (id: number) => Promise<Session>) {
-  const { id } = state.session;
-  return attempt(() => saving.change(() => work(id)));
-}
-export const undo = () => changeSession(api.undo);
-export const redo = () => changeSession(api.redo);
-export const renameSession = (name: string) => changeSession((id) => api.renameSession(id, name));
-export const saveSnapshot = (name: string) => changeSession((id) => api.saveSnapshot(id, name));
-export const deleteSnapshot = (id: number) => changeSession((session) => api.deleteSnapshot(session, id));
+const changeSession = (work: (session: Session) => Promise<Session>) => attempt(() => saving.change(work));
+export const undo = () => changeSession(({ id, step }) => api.undo(id, step));
+export const redo = () => changeSession(({ id, step }) => api.redo(id, step));
+export const renameSession = (name: string) => changeSession(({ id }) => api.renameSession(id, name));
+export const saveSnapshot = (name: string) => changeSession(({ id }) => api.saveSnapshot(id, name));
+export const deleteSnapshot = (id: number) => changeSession((session) => api.deleteSnapshot(session.id, id));
 
 const show = (find: () => Promise<Session>) =>
   attempt(async () => {

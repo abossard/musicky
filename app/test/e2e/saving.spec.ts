@@ -18,9 +18,24 @@ test('changes wait while the server does not answer, and nothing is lost', async
   expect((await sessionOf(request, id)).state.set).toHaveLength(2);
 });
 
-test('two windows with one session keep the changes of both', async ({ page, context, request }) => {
+test('two windows with one session show each change at once', async ({ page, context, request }) => {
+  const { id } = await newSession(request, 'Live windows');
+  const other = await context.newPage();
+  await openStep(page, id, 'explore');
+  await openStep(other, id, 'explore');
+  await inSet(other, 0);
+  await add(page, 'Untergrund');
+  await inSet(other, 1);
+  await add(other, 'Morning Ferry');
+  await inSet(page, 2);
+  await page.getByRole('button', { name: /^Undo/ }).click();
+  await inSet(other, 1);
+});
+
+test('a window that missed a change keeps the changes of both', async ({ page, context, request }) => {
   const { id } = await newSession(request, 'Two windows');
   const other = await context.newPage();
+  await other.route('**/api/events', (route) => route.abort());
   await openStep(page, id, 'explore');
   await openStep(other, id, 'explore');
   await inSet(other, 0);

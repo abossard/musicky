@@ -36,7 +36,7 @@ export async function buildServer(config: Config): Promise<FastifyInstance> {
   imported.catch((error) => console.error('The library cannot be read.', error));
   registerLibrary(server, library, imported);
   const media = registerMedia(server, library, config);
-  registerSessions(server, sessions);
+  registerSessions(server, sessions, events);
   registerAnalysis(server, analysis);
   registerExport(server, exporter);
   server.addHook('onClose', async () => {
