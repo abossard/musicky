@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent } from 'react';
 import type { Way } from '../../../core/graph';
 import type { Track } from '../../../core/types';
-import type { KeyHint } from '../../Help';
 import { hasKeyFocus } from '../../focus';
+import type { KeyHint } from '../../Help';
 import { getState } from '../../store';
 import type { Mode } from './BuildHead';
 import { closeChange, goOn, hear, hearOrStop, nextInTour, route, shape, useWork } from './work';
@@ -14,7 +14,7 @@ export const BUILD_KEYS: KeyHint[] = [
   { keys: 'Enter', text: 'Link the change in focus and go on', sometimes: true },
   { keys: 'R', text: 'The route goes there' },
   { keys: 'N', text: 'The next change that you did not hear yet', sometimes: true },
-  { keys: 'G', text: 'Find a route' },
+  { keys: 'W', text: 'Say what you want from the route: its length and its energy' },
   { keys: '/', text: 'Find or add a song' },
 ];
 
@@ -47,7 +47,7 @@ export function useBuildKeys({ mode, after, ways, nextEnd }: BuildKeys) {
     if (pair && key === 'Enter' && !isForControl) return () => goOn(pair);
     if (pair && key === 'r') return () => route(pair);
     if (pair && tour && key === 'n') return () => nextInTour(pair);
-    if (key === 'g') return () => shape(!shaping);
+    if (key === 'w') return () => shape(!shaping);
     if (key === 'd' && mode === 'list') return nextEnd;
     if (key === 'Escape' && shaping) return () => shape(false);
     if (key === 'Escape' && pair) return closeChange;

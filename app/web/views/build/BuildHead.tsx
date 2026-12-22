@@ -41,7 +41,7 @@ export function BuildHead({ name, songs, length, deadEnds, mode, page, inSet, on
         <button className="build-after" aria-pressed={page === 'after'} onClick={() => onShow(mode, 'after')}>After</button>
       </div>
       <FindSong inSet={inSet} onSong={onSong} />
-      <button className="build-route" aria-pressed={shaping} onClick={() => { shape(!shaping); onShow(mode, shaping ? 'set' : 'after'); }} aria-label="Find a route" title="Length and energy (G)"><IconRoute size={18} stroke={1.75} /><span className="word">Find a route</span></button>
+      <button className="build-route" aria-pressed={shaping} onClick={() => { shape(!shaping); onShow(mode, shaping ? 'set' : 'after'); }} aria-label="Find a route" title="Length and energy (W)"><IconRoute size={18} stroke={1.75} /><span className="word">Find a route</span></button>
       {children}
       <button
         className="quiet icon"

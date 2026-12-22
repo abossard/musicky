@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import type { Action, SessionState, TrackId } from '../../../core/types';
+import { hasKeyFocus } from '../../focus';
 import type { KeyHint } from '../../Help';
 import { player } from '../../player';
 import { act, getState, useStore } from '../../store';
@@ -71,7 +72,9 @@ export function useSetEditor() {
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
     const inside = list.current?.contains(target);
-    if (!(inside || target === document.body) || event.defaultPrevented || event.altKey || target.matches('input')) return;
+    // After a click on a button, such as "List", the keys are for the set.
+    const isFree = target === document.body || (target.matches('button') && !hasKeyFocus(target));
+    if (!(inside || isFree) || event.defaultPrevented || event.altKey || target.matches('input')) return;
     // Before the first choice, the first row has the focus.
     const command = commandFor(event, target.matches('button'), inside && !choice.cursor ? only(ids[0] ?? null) : choice);
     if (!command) return;

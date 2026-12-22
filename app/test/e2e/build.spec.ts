@@ -62,7 +62,7 @@ test('draft a set, link songs, move the bars of a change, find a route, and take
 
   // The route follows the energy line. One step back brings the route and the wish of before.
   const route = await routeIds(request, id);
-  await page.keyboard.press('g');
+  await page.keyboard.press('w');
   const evening = (await page.locator('.evening canvas').boundingBox())!;
   const point = { x: evening.x + evening.width - 18, y: evening.y + evening.height * 0.4 };
   await page.mouse.move(point.x, point.y);
