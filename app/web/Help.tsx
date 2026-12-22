@@ -62,6 +62,8 @@ const GESTURES = [
   ['One finger on the full track in the deck', 'Move the playhead'],
   ['Drag a track of the set at its dots', 'Move it to a different place'],
   ['Tap a line between two tracks of the set', 'Hear the change'],
+  ['Drag an end of a change, or hold a song in it and drag', 'Move the bars where one song goes into the other one'],
+  ['Drag a point of the yellow line', 'Say how much energy you want. The route follows.'],
   ['Hold a song in the river, then move it to a song', 'Link the two songs'],
   ['Hold a song in the river, then move it to a free place', 'Move it to a different time'],
   ['Hold the route, then move it to a song', 'The route goes through this song'],
