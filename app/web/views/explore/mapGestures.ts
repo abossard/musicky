@@ -5,8 +5,8 @@ import { watchLongPress } from './longPress';
 import type { Hit, Stage } from './stage';
 
 export interface MapHandlers {
-  /** The track under the pointer changed. */
-  onHover(id: TrackId | null): void;
+  /** The track under the pointer changed. `isOnItsWay`: the pointer left the track, and it can go to the card beside it. */
+  onHover(id: TrackId | null, isOnItsWay: boolean): void;
   onTap(hit: Hit): void;
   /** The person wants this track in the choice, or out of it. */
   onChoose(id: TrackId): void;
@@ -29,21 +29,21 @@ export function watchMap(stage: Stage, paper: HTMLElement, on: MapHandlers): () 
     paper.addEventListener(name, handler, { signal: stop.signal });
   const startsLasso = (event: PointerEvent) => event.button === 0 && (event.shiftKey || on.drawsLasso());
 
-  function point(hit: Hit) {
+  function point(hit: Hit, isOnItsWay = false) {
     paper.style.cursor = on.drawsLasso() ? 'crosshair' : hit ? 'pointer' : stage.camera().zoom > 1 ? 'grab' : 'default';
     const id = hit?.kind === 'track' ? hit.id : null;
     if (id === under) return;
     under = id;
-    on.onHover(id);
+    on.onHover(id, isOnItsWay);
   }
 
   listen('pointermove', (event) => {
     if (line) {
       line = [...line, place(event)];
       stage.show({ lasso: line });
-    } else if (event.pointerType !== 'touch' && !event.buttons) point(stage.hit(place(event)));
+    } else if (event.pointerType !== 'touch' && !event.buttons) point(stage.hit(place(event)), true);
   });
-  listen('pointerleave', () => point(null));
+  listen('pointerleave', () => point(null, true));
 
   listen('pointerdown', (event) => {
     if (!startsLasso(event)) return;

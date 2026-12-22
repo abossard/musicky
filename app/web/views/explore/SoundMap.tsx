@@ -28,10 +28,12 @@ interface Props {
 }
 
 type PlacedTrack = Track & Point;
-/** The track under the pointer, where its dot is, and the size of the map. */
-type Hovered = { track: PlacedTrack; at: Point; room: Size };
+/** The track under the pointer, where its dot or its cover is, and the size of the map. */
+type Hovered = { track: PlacedTrack; at: Point; radius: number; room: Size };
 const isPlaced = (track: Track | undefined): track is PlacedTrack => track?.x != null && track.y != null;
 
+/** The pointer has this time to go from a dot to its card. */
+const TO_THE_CARD = 140;
 /** The view stays the same when the person goes to a different step and comes back. */
 let lastCamera = WHOLE;
 
@@ -48,12 +50,13 @@ export function SoundMap(props: Props) {
   const [lassoOn, setLassoOn] = useState(false);
   const [hovered, setHovered] = useState<Hovered | null>(null);
   const loaded = current ? byId.get(current) : undefined;
+  const leaving = useRef(0);
 
   const placed = useMemo(() => tracks.filter(isPlaced), [tracks]);
   const scale = useMemo(() => toneScale(tracks, measure), [tracks, measure]);
   const dots = useMemo(
     (): TrackDot[] =>
-      placed.map((t) => ({ id: t.id, title: t.title, x: t.x, y: t.y, tone: scale.tone(t), look: selected.has(t.id) ? 'chosen' : shown.has(t.id) ? 'plain' : 'faint' })),
+      placed.map((t) => ({ id: t.id, title: t.title, cover: t.cover, x: t.x, y: t.y, tone: scale.tone(t), look: selected.has(t.id) ? 'chosen' : shown.has(t.id) ? 'plain' : 'faint' })),
     [placed, scale, shown, selected],
   );
   const names = useMemo(() => groupNames(placed, groups, group), [placed, groups, group]);
@@ -67,9 +70,11 @@ export function SoundMap(props: Props) {
     if (!made) return setUsable(false);
     stage.current = made;
     const stop = watchMap(made, paper.current!, {
-      onHover(id) {
+      onHover(id, isOnItsWay) {
+        clearTimeout(leaving.current);
         const track = id ? latest.current.byId.get(id) : undefined;
-        setHovered(isPlaced(track) ? { track, at: toScreen(made.camera(), made.size(), track), room: made.size() } : null);
+        if (!track && isOnItsWay) leaving.current = window.setTimeout(() => setHovered(null), TO_THE_CARD);
+        else setHovered(isPlaced(track) ? { track, at: toScreen(made.camera(), made.size(), track), radius: made.radiusOf(track.id), room: made.size() } : null);
         if (track) player.prepare(track);
       },
       onTap(hit) {
@@ -88,6 +93,7 @@ export function SoundMap(props: Props) {
       lastCamera = made.camera();
       stop();
       made.dispose();
+      clearTimeout(leaving.current);
       stage.current = null;
     };
   }, []);
@@ -149,7 +155,7 @@ export function SoundMap(props: Props) {
           </button>
         </div>
       </div>
-      {hovered && <HoverCard {...hovered} />}
+      {hovered && <HoverCard {...hovered} onEnter={() => clearTimeout(leaving.current)} onLeave={() => setHovered(null)} />}
     </div>
   );
 }

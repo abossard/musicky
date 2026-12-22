@@ -73,6 +73,13 @@ void main() {
   colour = vec4(c * a, a);
 }`;
 
+/** The colour of a plain dot, the same as in the program above. */
+export function toneColour(tone: number): string {
+  const [low, middle, high] = [[84, 78, 59], [187, 167, 119], [245, 239, 224]];
+  const [from, to, share] = tone < 0.5 ? [low, middle, tone * 2] : [middle, high, tone * 2 - 1];
+  return `rgb(${from.map((value, i) => Math.round(value + (to[i] - value) * share)).join(' ')})`;
+}
+
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
 
 function link(gl: WebGL2RenderingContext): WebGLProgram {

@@ -15,7 +15,10 @@
 .map-notice.empty > span { flex: none; max-width: 40ch; }
 .map-notice progress { width: 140px; accent-color: var(--ink); }
 .map-empty { grid-row: 2; place-self: center; padding: 24px; }
-.hover-card { position: absolute; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); box-shadow: 0 6px 24px #0009; pointer-events: none; line-height: 1.3; }
+.hover-card { position: absolute; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); box-shadow: 0 6px 24px #0009; line-height: 1.3; }
+/* A small bridge, so that the pointer can go from the dot to the card. */
+.hover-card::before { content: ''; position: absolute; top: 0; bottom: 0; right: 100%; width: 12px; clip-path: polygon(0 calc(var(--dot) - 4px), 100% calc(var(--dot) - 30px), 100% calc(var(--dot) + 30px), 0 calc(var(--dot) + 4px)); }
+.hover-card[data-side='left']::before { right: auto; left: 100%; transform: scaleX(-1); }
 .hover-strip { width: 100%; height: calc(100% - 16px); min-height: 0; margin-block: 8px; }
 .hover-facts { display: flex; gap: 12px; font-size: 15px; white-space: nowrap; }
 /* The blue of the set, bright enough for text. */
