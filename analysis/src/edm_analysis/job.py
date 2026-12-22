@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import signal
+import subprocess
 import threading
 import traceback
 from pathlib import Path
@@ -31,7 +32,7 @@ class JobError(Exception):
 def tell(**said):
     if said.get("progress"):
         said["progress"] = round(said["progress"], 3)
-    print(json.dumps(said, ensure_ascii=False), flush=True)
+    print("\n" + json.dumps(said, ensure_ascii=False), flush=True)   # on a line of its own, also after a progress bar without an end
 
 
 def _count(n, thing="track"):
@@ -40,6 +41,12 @@ def _count(n, thing="track"):
 
 def _are(n, thing):
     return f"{_count(n, thing)} {'is' if n == 1 else 'are'}"
+
+
+def _reason(error):
+    if isinstance(error, subprocess.CalledProcessError):   # ffmpeg
+        return "The file is damaged, or it is not an MP3 file."
+    return f"{type(error).__name__}: {error}"
 
 
 def _name(path):
@@ -58,7 +65,7 @@ def _split_known(files, out_dir):
         try:
             doc = reuse(f, out_dir)
         except Exception as e:   # the analysis tells what is wrong with the file
-            tell(log=f"{f.name}: {type(e).__name__}: {e}")
+            tell(log=f"{f.name}: {_reason(e)}")
             doc = None
         if doc:
             pipeline.update_index(out_dir, doc)
@@ -84,7 +91,7 @@ def _analyze_files(files, out_dir):
             tell(log=f"{name}: {doc['grid']['bpm']:.1f} BPM, {_count(len(doc['sections']), 'section')}")
         except Exception as e:
             failed.append(f.name)
-            tell(log=f"{f.name}: Musicky cannot analyze this file. {type(e).__name__}: {e}")
+            tell(log=f"{f.name}: Musicky cannot analyze this file. {_reason(e)}")
     return ready, failed
 
 
@@ -94,6 +101,8 @@ def _run_candidate(name, out_dir, label, start, **which):
                           on_progress=lambda done, total: tell(message=f"{label}: {done} of {_count(total)}", progress=start + (FINAL_AT - start) * done / total))
     if code == EXIT_BUSY:
         return f"{label} did not run, because the computer has too little free memory. Close other programs, then try again."
+    if code and {f["reason"] for f in candidates.load_failed(candidates.raw_dir(out_dir, name)).values()} == {"memory"}:
+        return f"{label} stopped, because it needs more than {GUARD.max_memory_gb:g} GB of memory."
     return f"{label} has no result for some tracks. The log shows why." if code else None
 
 
@@ -138,8 +147,8 @@ def analyze(out_dir, folders):
     _write_results(out_dir, ready | (candidates.results(out_dir, "dropdetector") - heard))
     tell(message="Musicky draws the sound map", progress=MAP_AT)
     _draw_map(out_dir)
-    done = f"{_are(len(ready), 'new track')} ready." if new else "There are no new tracks."
-    return " ".join(part for part in (done, f"{_count(len(failed), 'file')} failed. The log shows why." if failed else "", note) if part)
+    parts = [f"{_are(len(ready), 'new track')} ready." if ready else None, f"{_count(len(failed), 'file')} failed. The log shows why." if failed else None, note]
+    return " ".join(filter(None, parts)) or "There are no new tracks."
 
 
 def draw_map(out_dir, folders):
@@ -152,12 +161,13 @@ def _library_candidate(name, label):
     def work(out_dir, folders):
         if not candidates.installed(name):
             raise JobError(f"{label} is not on this computer.")
-        note = _run_candidate(name, out_dir, label, 0.0, library=True)
+        note = _run_candidate(name, out_dir, label, 0.0, library=True, retry_failed=True)
         tell(message="Musicky writes the results", progress=FINAL_AT)
         pipeline.write_finals(out_dir)
         if note:
             raise JobError(note)
-        return f"{label} is ready with all tracks."
+        index = pipeline.read_index(out_dir)
+        return f"{label} has results for {len(candidates.results(out_dir, name) & index.keys())} of {_count(len(index))}."
     return work
 
 

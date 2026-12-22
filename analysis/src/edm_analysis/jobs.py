@@ -77,8 +77,8 @@ class Jobs:
         return self.status()
 
     def _follow(self, proc):
-        for line in proc.stdout:
-            self._hear(line.rstrip())
+        for line in filter(None, map(str.strip, proc.stdout)):
+            self._hear(line)
         code = proc.wait()
         proc.stdin.close()
         with self.guard:
