@@ -1,0 +1,11 @@
+.empty-set { display: grid; gap: 22px; align-content: start; justify-items: start; padding-top: 34px; }
+.empty-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 440px)); }
+.empty-ways section { display: grid; gap: 14px; align-content: start; justify-items: start; padding-right: 48px; }
+.empty-ways section + section { padding: 0 0 0 48px; border-left: 1px solid var(--line); }
+
+@media (max-width: 760px) {
+  .empty-set { padding-top: 20px; }
+  .empty-ways { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .empty-ways section { padding: 0; }
+  .empty-ways section + section { padding: 26px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+}

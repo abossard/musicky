@@ -1,0 +1,6 @@
+.menu { inset: auto; margin: 0; padding: 6px; min-width: 220px; max-width: min(340px, 94vw); max-height: 70dvh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); color: var(--ink); box-shadow: 0 10px 30px #0009; }
+.menu button { display: flex; justify-content: flex-start; gap: 10px; width: 100%; border: 0; border-radius: 4px; background: none; text-align: left; }
+.menu button:hover:not(:disabled), .menu button:focus-visible { background: var(--line); }
+.menu button:focus-visible { outline-offset: -3px; }
+.menu svg { flex: none; }
+.menu-space { width: 18px; flex: none; }

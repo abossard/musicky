@@ -1,0 +1,4 @@
+.draft { display: grid; gap: 10px; justify-items: start; width: 100%; }
+.draft canvas { width: 100%; height: 104px; border-bottom: 2px solid var(--line); }
+.draft input[type='number'] { width: 92px; min-height: 40px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+.draft .go { margin-top: 6px; }

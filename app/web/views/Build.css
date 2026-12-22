@@ -1,0 +1,12 @@
+.view.build { overflow: hidden; padding-bottom: 0; }
+.build-set { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; }
+.build-head { display: flex; align-items: center; gap: 4px 14px; min-height: 40px; }
+.build-list { margin-top: 8px; padding-bottom: 24px; }
+.build-list, .next-list { margin-right: calc(-1 * var(--gutter) / 2); padding-right: calc(var(--gutter) / 2); }
+
+/* One column: the whole view scrolls */
+@media (max-width: 900px) {
+  .view.two.build { display: block; height: 100%; overflow: auto; }
+  .build-set { display: block; }
+  .build-list, .build .next-list { overflow: visible; margin-right: 0; padding-right: 0; }
+}
