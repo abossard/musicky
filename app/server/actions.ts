@@ -22,7 +22,7 @@ const state = shape({
   phases: list(text, 1),
   set,
   tags: map(names),
-  groups: shape({ names: map(text), moves: map(whole), added: list(whole) }),
+  groups: shape({ names: map(text), moves: map(whole), added: list(whole), merged: optional(map(whole)) }),
   targets,
 });
 
@@ -39,8 +39,8 @@ const ACTIONS: Record<Action['type'], Check> = {
   movePhase: shape({ name: text, to: whole }),
   tag: shape({ ids, tag: text, on: flag, before: map(names) }),
   renameGroup: shape({ group: whole, name: text }),
-  mergeGroup: shape({ from: whole, into: whole, ids }),
-  splitGroup: shape({ group: whole, into: whole, ids, name: text }),
+  mergeGroup: shape({ from: whole, into: whole }),
+  splitGroup: shape({ into: whole, ids, name: text }),
   targets: shape({ targets }),
   restore: shape({ state, name: text }),
 };

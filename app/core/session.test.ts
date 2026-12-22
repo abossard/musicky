@@ -98,23 +98,37 @@ test('a restore gives back all parts of the state', () => {
 suite('sound groups', () => {
   const tracks = [['a', 1], ['b', 1], ['c', 2], ['d', null]].map(([id, group]) => ({ id, group, tags: [] }) as unknown as Track);
   const groups: SoundGroup[] = [{ id: 1, name: 'Dark', words: [] }, { id: 2, name: 'Bright', words: [] }];
-  const split: Action = { type: 'splitGroup', group: 1, into: 9, ids: ['b'], name: 'Vocal' };
+  const split: Action = { type: 'splitGroup', into: 9, ids: ['b'], name: 'Vocal' };
 
   test.each<[string, Action[], Record<string, string[]>]>([
     ['as the analysis made them', [], { Dark: ['a', 'b'], Bright: ['c'] }],
     ['renamed', [{ type: 'renameGroup', group: 2, name: 'Sunny' }], { Dark: ['a', 'b'], Sunny: ['c'] }],
-    ['merged', [{ type: 'mergeGroup', from: 2, into: 1, ids: ['c'] }], { Dark: ['a', 'b', 'c'] }],
+    ['merged', [{ type: 'mergeGroup', from: 2, into: 1 }], { Dark: ['a', 'b', 'c'] }],
     ['split', [split], { Dark: ['a'], Bright: ['c'], Vocal: ['b'] }],
-    ['split, then merged back', [split, { type: 'mergeGroup', from: 9, into: 1, ids: ['b'] }], { Dark: ['a', 'b'], Bright: ['c'] }],
-    ['split, then merged into the new group', [split, { type: 'mergeGroup', from: 1, into: 9, ids: ['a'] }], { Bright: ['c'], Vocal: ['a', 'b'] }],
-    ['split, merged, and split again with the same number', [split, { type: 'mergeGroup', from: 9, into: 1, ids: ['b'] }, { ...split, ids: ['a'], name: 'Deep' }], { Dark: ['b'], Bright: ['c'], Deep: ['a'] }],
+    ['split, then merged back', [split, { type: 'mergeGroup', from: 9, into: 1 }], { Dark: ['a', 'b'], Bright: ['c'] }],
+    ['split, then merged into the new group', [split, { type: 'mergeGroup', from: 1, into: 9 }], { Bright: ['c'], Vocal: ['a', 'b'] }],
+    ['split, merged, and split again with the same number', [split, { type: 'mergeGroup', from: 9, into: 1 }, { ...split, ids: ['a'], name: 'Deep' }], { Dark: ['b'], Bright: ['c'], Deep: ['a'] }],
   ])('%s', (_, actions, expected) => {
     const state = after(...actions);
+    show(state, tracks, expected);
+  });
+
+  test.each<[string, Action[], Record<string, string[]>]>([
+    ['a renamed group', [{ type: 'renameGroup', group: 1, name: 'Deep' }], { Deep: ['a', 'b', 'x'], Bright: ['c', 'y'] }],
+    ['a merged group', [{ type: 'mergeGroup', from: 2, into: 1 }], { Dark: ['a', 'b', 'c', 'x', 'y'] }],
+    ['a group that merged two times', [{ type: 'mergeGroup', from: 2, into: 1 }, split, { type: 'mergeGroup', from: 1, into: 9 }], { Vocal: ['a', 'b', 'c', 'x', 'y'] }],
+    ['a split group', [split], { Dark: ['a', 'x'], Vocal: ['b'], Bright: ['c', 'y'] }],
+  ])('%s keeps its meaning when a new map places more music', (_, actions, expected) => {
+    const later = [['x', 1], ['y', 2]].map(([id, group]) => ({ id, group, tags: [] }) as unknown as Track);
+    show(after(...actions), [...tracks, ...later], expected);
+  });
+
+  function show(state: SessionState, tracks: Track[], expected: Record<string, string[]>) {
     const shown = sessionTracks(tracks, state);
     const byName = sessionGroups(groups, state, shown).map((g) => [g.name, shown.filter((t) => t.group === g.id).map((t) => t.id)]);
     expect(Object.fromEntries(byName)).toEqual(expected);
     expect(byName).toHaveLength(Object.keys(expected).length);
-  });
+  }
 });
 
 test.each<[string, string, string, Partial<ReturnType<typeof compareSets>>]>([

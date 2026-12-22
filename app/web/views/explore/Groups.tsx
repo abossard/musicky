@@ -20,7 +20,7 @@ const FIRST_OWN_GROUP = 1000;
 const membersOf = (group: GroupId) => getState().tracks.filter((t) => t.group === group);
 
 function merge(from: SoundGroup, into: SoundGroup) {
-  act({ type: 'mergeGroup', from: from.id, into: into.id, ids: membersOf(from.id).map((t) => t.id) });
+  act({ type: 'mergeGroup', from: from.id, into: into.id });
   notify(`${from.name} is now part of ${into.name}.`);
 }
 
@@ -28,7 +28,7 @@ function split(group: SoundGroup) {
   const { groups } = getState();
   const part = splitGroup(membersOf(group.id), group.name, groups.map((g) => g.name));
   if (!part) return notify('Musicky cannot split this group. Its tracks are at one place on the map.', true);
-  act({ type: 'splitGroup', group: group.id, into: Math.max(FIRST_OWN_GROUP - 1, ...groups.map((g) => g.id)) + 1, ...part });
+  act({ type: 'splitGroup', into: Math.max(FIRST_OWN_GROUP - 1, ...groups.map((g) => g.id)) + 1, ...part });
   notify(`${part.ids.length} tracks are now in ${part.name}.`);
 }
 

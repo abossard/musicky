@@ -144,8 +144,11 @@ export interface SessionState {
   set: SetItem[];
   /** Tags that replace the tags of the library for a track. */
   tags: Record<TrackId, string[]>;
-  /** Changes to the sound groups. `added` holds groups made by a split. */
-  groups: { names: Record<GroupId, string>; moves: Record<TrackId, GroupId>; added: GroupId[] };
+  /**
+   * Changes to the sound groups. `added` holds groups made by a split. `moves` holds single tracks.
+   * `merged` says which group a whole group went into, so music that comes later goes there too.
+   */
+  groups: { names: Record<GroupId, string>; moves: Record<TrackId, GroupId>; added: GroupId[]; merged?: Record<GroupId, GroupId> };
   targets: ExportTargets;
 }
 
@@ -163,8 +166,8 @@ export type Action =
   | { type: 'movePhase'; name: string; to: number }
   | { type: 'tag'; ids: TrackId[]; tag: string; on: boolean; before: Record<TrackId, string[]> }
   | { type: 'renameGroup'; group: GroupId; name: string }
-  | { type: 'mergeGroup'; from: GroupId; into: GroupId; ids: TrackId[] }
-  | { type: 'splitGroup'; group: GroupId; into: GroupId; ids: TrackId[]; name: string }
+  | { type: 'mergeGroup'; from: GroupId; into: GroupId }
+  | { type: 'splitGroup'; into: GroupId; ids: TrackId[]; name: string }
   | { type: 'targets'; targets: ExportTargets }
   | { type: 'restore'; state: SessionState; name: string };
 
