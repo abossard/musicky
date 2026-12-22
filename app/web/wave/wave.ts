@@ -6,7 +6,7 @@ import { differenceOf, type Difference } from './compare';
 import { readCurve, type Curve } from './curve';
 import { drawCurve, type CurvePicture } from './gpu';
 import { DIM, FONT, GROUND, INK, STEM } from './look';
-import { blocksOf, borderNote, drawBar, drawBorders, drawGrid, drawGround, drawHeard, drawNames, drawNote, drawOtherGrid, drawPhrases, drawPlayhead, drawQuestion, placeNote, RULER } from './marks';
+import { blocksOf, borderNote, drawBar, drawBorders, drawCues, drawGrid, drawGround, drawHeard, drawNames, drawNote, drawOtherGrid, drawPhrases, drawPlayhead, drawQuestion, placeNote, RULER, type Cue } from './marks';
 import { phrasesOfBars, phrasesOfCurve, type Phrase } from './phrases';
 import { moveSpan, scaleOf, secondsAt, xOf, type Box, type Scale } from './scale';
 import { createStage } from './stage';
@@ -22,6 +22,8 @@ export interface Picture {
   curve?: ArrayBuffer | null;
   /** Another beat grid, to compare it with the one of the track. */
   otherGrid?: Pick<Grid, 'firstDownbeat' | 'period'> | null;
+  /** The cues of the person in VirtualDJ. */
+  cues?: Cue[];
   /** What a question of Check is about. */
   question?: Question;
 }
@@ -66,6 +68,8 @@ export interface Spot {
   section: number | null;
   /** The section with its start near the point. Only in the detail. */
   border: number | null;
+  /** The second of the cue whose name is under the point, or null. */
+  cue: number | null;
 }
 
 export interface Wave {
@@ -137,6 +141,8 @@ export function createWave(canvas: HTMLCanvasElement, parts: 'both' | 'detail' |
   let picture: Picture | null = null;
   let ready: Ready | null = null;
   let view: View | null = null;
+  /** Where the names of the cues are now. */
+  let cues: ReturnType<typeof drawCues> = [];
   const names = matchMedia('(pointer: coarse)').matches ? FINGER_NAMES : NAMES;
   const stage = createStage(canvas, paint);
 
@@ -186,6 +192,7 @@ export function createWave(canvas: HTMLCanvasElement, parts: 'both' | 'detail' |
     drawPhrases(g, scale, phrases, track.grid);
     drawNames(g, scale, track, difference, { height: names, strong: false, chosen: touch?.on === 'section' ? touch.section : null, markers: question?.places.map(({ seconds }) => xOf(scale, seconds)) });
     drawBorders(g, scale, track, difference, held, box.y - names);
+    cues = drawCues(g, scale, gridIsOpen ? [] : (picture!.cues ?? []));
     g.save();
     g.beginPath();
     g.rect(box.x, 0, box.width, stage.height);
@@ -261,6 +268,7 @@ export function createWave(canvas: HTMLCanvasElement, parts: 'both' | 'detail' |
         seconds,
         section: section < 0 ? null : section,
         border: !onOverview && nearest.far <= reach ? nearest.i : null,
+        cue: cues.findLast((cue) => x >= cue.x && x <= cue.x + cue.width && y >= cue.y && y <= cue.y + cue.height)?.seconds ?? null,
       };
     },
     move(span, change) {

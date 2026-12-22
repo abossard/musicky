@@ -17,7 +17,7 @@ export function highlightBar(track: Track): number {
 }
 
 /** The tempo as the person reads it: "126" or "124.5". */
-export const bpmText = ({ grid: { bpm } }: Track) => String(Math.round(bpm * 10) / 10);
+export const bpmText = ({ grid: { bpm } }: Pick<Track, 'grid'>) => String(Math.round(bpm * 10) / 10);
 
 export const level = (lane: string, bar: number) => Number(lane[bar] ?? 0) / 9;
 

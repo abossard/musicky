@@ -351,6 +351,36 @@ export function drawNote(g: Context, x: number, y: number, text: string, box: Bo
   g.fillText(text, left + 7, y + 11.5);
 }
 
+/** A cue of VirtualDJ. */
+export interface Cue {
+  name: string;
+  seconds: number;
+}
+const CUE = 18;
+
+/** A line for each cue, with its name at the lower edge. The answer says where the names are, for a pointer. */
+export function drawCues(g: Context, scale: Scale, cues: Cue[]): (Box & { seconds: number })[] {
+  const { box } = scale;
+  const y = box.y + box.height - CUE;
+  const places: (Box & { seconds: number })[] = [];
+  g.font = FONT;
+  g.textBaseline = 'middle';
+  clipped(g, box, () => {
+    for (const { name, seconds } of cues) {
+      const x = crisp(xOf(scale, seconds));
+      const width = g.measureText(name).width + 10;
+      if (x + width < box.x || x > box.x + box.width) continue;
+      g.fillStyle = GROUND;
+      g.fillRect(x - 1, y - 1, width + 2, CUE + 1);
+      line(g, x, box.y + box.height / 2, box.y + box.height, INK, 1.5);
+      g.fillStyle = INK;
+      g.fillText(name, x + 5, y + CUE / 2 + 1);
+      places.push({ x, y, width, height: CUE, seconds });
+    }
+  });
+  return places;
+}
+
 /** Darker outside of the parts that the person hears. */
 export function drawHeard(g: Context, scale: Scale, heard: (readonly [number, number])[]) {
   const { box } = scale;

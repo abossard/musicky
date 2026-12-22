@@ -1,8 +1,9 @@
 import { IconArrowRight } from '@tabler/icons-react';
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { Track } from '../../core/types';
 import { sourceOf } from '../store';
 import { useCurve } from '../trackCurve';
+import { useTrackDetail } from '../trackDetail';
 import { useOpen } from './editing';
 import { usePosition } from './position';
 import { createSurface, type Surface } from './surface';
@@ -14,6 +15,8 @@ export function Wave({ track }: { track: Track }) {
   const back = useRef<HTMLButtonElement>(null);
   const surface = useRef<Surface>(null);
   const curve = useCurve(track.id);
+  const found = useTrackDetail(track)?.virtualDjCues;
+  const cues = useMemo(() => found?.map(({ name, number, time }) => ({ name: name || `cue ${number ?? ''}`, seconds: time })), [found]);
   const source = sourceOf(track.id) ?? track;
   const otherGrid = useOpen().is === 'grid' ? track.virtualDjGrid : null;
 
@@ -21,7 +24,7 @@ export function Wave({ track }: { track: Track }) {
     surface.current = createSurface({ box: box.current!, canvas: canvas.current!, back: back.current! });
     return () => surface.current!.dispose();
   }, []);
-  useEffect(() => surface.current!.show({ track, source, curve, otherGrid }), [track, source, curve, otherGrid]);
+  useEffect(() => surface.current!.show({ track, source, curve, otherGrid, cues }), [track, source, curve, otherGrid, cues]);
   usePosition(track, useCallback((seconds, plays) => surface.current!.goTo(seconds, plays), []));
 
   return (

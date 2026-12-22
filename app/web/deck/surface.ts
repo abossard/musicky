@@ -151,7 +151,8 @@ export function createSurface({ box, canvas, back }: Parts): Surface {
 
   function tap(at: Point) {
     const { track } = picture!;
-    const { part, name, seconds, section } = wave.at(at);
+    const { part, name, seconds, section, cue } = wave.at(at);
+    if (cue != null) return player.play(track, cue);
     const start = section == null ? 0 : barTime(track.grid, track.sections[section].start);
     if (part === 'overview') return player.play(track, Math.max(0, name ? start : barOf(track, seconds)));
     if (!name) return player.play(track, seconds);
@@ -194,8 +195,11 @@ export function createSurface({ box, canvas, back }: Parts): Surface {
     mouse = null;
     paintSoon();
   };
-  box.addEventListener('pointermove', onHover);
-  box.addEventListener('pointerleave', onLeave);
+  /** Press or Tab key: only the second one needs a frame to show the focus. */
+  const onPress = () => void (box.dataset.pressed = 'true');
+  const onBlur = () => void (box.dataset.pressed = 'false');
+  const listeners = [['pointermove', onHover], ['pointerleave', onLeave], ['pointerdown', onPress], ['blur', onBlur]] as [string, EventListener][];
+  listeners.forEach(([type, f]) => box.addEventListener(type, f));
   const observer = new ResizeObserver(paint);
   observer.observe(canvas);
 
@@ -228,8 +232,7 @@ export function createSurface({ box, canvas, back }: Parts): Surface {
       stopWatching();
       stopGestures();
       observer.disconnect();
-      box.removeEventListener('pointermove', onHover);
-      box.removeEventListener('pointerleave', onLeave);
+      listeners.forEach(([type, f]) => box.removeEventListener(type, f));
       wave.dispose();
     },
   };

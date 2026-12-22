@@ -176,6 +176,8 @@ function listen() {
         return void saving.onPersonNews(event);
       case 'online':
         return update({ online: event });
+      case 'wave':
+        return void dispatchEvent(new CustomEvent('musicky:wave', { detail: event.id }));
       case 'library':
         if (event.version !== state.library.version) void attempt(async () => update({ library: await api.library() }));
     }
