@@ -43,3 +43,14 @@ function next(state: State, event: Event): State
 - Musicky shows the source with the layers on top. `core/layers.ts` does it.
 - Each changed value shows that it is changed, and one action brings the original back.
 - Each change is one step with undo, also after a restart.
+
+## Tests: only real music
+
+This is a rule of the person. It is stronger than an older instruction.
+
+- Each test that needs music uses real tracks: `prepareLibrary()` in `app/test/fixtures/real-library.ts`. It gives a fresh copy of 44 real tracks with their tags, covers, stem files, analysis, VirtualDJ songs, and questions.
+- No generated sound, no invented analysis, no invented curves. The old artificial library (`make-library.ts`, `songs.ts`, `synth.ts`, `curves.ts`, `analysisFiles.ts`, `roundFiles.ts`, `virtualDjFiles.ts`) goes away. Move each test that uses it to the real library, then delete these files. The Python tests with sound use the same real files.
+- A test finds its tracks by what they are, such as "a track with a cover and two drops". It does not name a private title or path.
+- Pure calculations may use small tables of plain numbers. They need no music.
+- A computer without the music skips these tests with the reason from `noRealMusic()`. The tests never read or write the real folders after the copy exists.
+- A test with many tracks (10,000) repeats the real tracks. It does not invent them.
