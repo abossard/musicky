@@ -31,7 +31,8 @@ function shown(source: Track, { edits, tags, covers, groups: { moves, merged } }
   if (last?.layer.every((value, i) => value === layer[i])) return last;
   const hasTags = ownTags && !sameData(ownTags, source.tags);
   const changed: ChangedPart[] = [];
-  if (edit?.grid) changed.push('grid');
+  // The person can say that the grid of the analysis is correct. Then it is an edit, but it is not a change.
+  if (edit?.grid && (edit.grid.period !== source.grid.period || edit.grid.firstDownbeat !== source.grid.firstDownbeat)) changed.push('grid');
   if (edit?.sections) changed.push('sections');
   if (hasTags) changed.push('tags');
   if (ownCover) changed.push('cover');
