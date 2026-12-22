@@ -1,0 +1,12 @@
+/* No padding on the dialog itself: a click on it is a click outside of the content. */
+.dialog { padding: 0; overflow: hidden; }
+.dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.dialog.wide { width: min(980px, 94vw); }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 14px 10px 24px; }
+.dialog-head .icon { flex: none; }
+.dialog-body { padding: 2px 24px 22px; }
+
+@media (max-width: 500px) {
+  .dialog-head { padding: 12px 8px 8px 16px; }
+  .dialog-body { padding: 2px 16px 16px; }
+}
