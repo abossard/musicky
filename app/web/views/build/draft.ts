@@ -19,7 +19,7 @@ export function estimateCount({ amount, unit }: Goal, pool: Track[]): number {
 /** The largest tempo change, in percent, from the usual tempo of the pool to a track of the draft. */
 const TEMPO_RANGE = 6;
 
-const TRIES = 4;
+const TRIES = 5;
 
 /** The tracks around the usual tempo. A draft that starts at a rare tempo soon finds no track that fits. */
 function nearUsualTempo(pool: Track[], count: number): Track[] {
@@ -36,10 +36,13 @@ export function draft(goal: Goal, pool: Track[], phases: string[], chance = 0): 
   // The picked tracks can be longer or shorter than the average of the pool, so try again with more or fewer tracks.
   const byId = new Map(pool.map((t) => [t.id, t]));
   const missing = (set: SetItem[]) => goal.amount * 60 - set.reduce((sum, s) => sum + byId.get(s.id)!.duration, 0);
-  for (let set = best, tries = 0; set.length && tries < TRIES; tries++) {
-    const more = Math.round(missing(set) / meanSeconds(set.map((s) => byId.get(s.id)!)));
-    if (!more) break;
-    set = make(Math.max(1, set.length + more));
+  const tried = new Set([best.length]);
+  for (let tries = 0; best.length && tries < TRIES; tries++) {
+    const more = Math.round(missing(best) / meanSeconds(best.map((s) => byId.get(s.id)!)));
+    const count = [more, more - 1, more + 1].map((step) => best.length + step).find((n) => n > 0 && !tried.has(n));
+    if (!more || !count) break;
+    tried.add(count);
+    const set = make(count);
     if (Math.abs(missing(set)) < Math.abs(missing(best))) best = set;
   }
   return best;
