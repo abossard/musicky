@@ -11,8 +11,13 @@
 **Dead end**: a song in the set without a link to a different song of the set. It has a red wall. The songs of the last phase need no link.
 **Reason**: one of the five parts of a match: key, tempo, sound, energy, voices. It is good, possible, or weak.
 **Link**: "this song goes well into that song". The person makes it, for all sessions. It has a rating, and it can say where the first song goes out and where the second one starts.
-**Change**: the moment when one song goes into the next one. Both songs play for some bars.
+**Change**: the moment when one song goes into the next one. Both songs play for some bars. Musicky chooses the bars, and the person can move them.
+**Change to hear**: a step of the route without a link. Nobody heard it yet.
+**Live**: Musicky plays the route by itself, song after song. The person can take any way at the next phrase.
+**Trail**: the songs that played in the live mode, in their order. The person can keep it as the route.
 **Wish**: what the person wants from the route: its length and its energy line.
+**Energy line**: the wished energy over the evening, from the calmest song of the set to the strongest one. It uses the order of the songs, because most energy tags are 6 or 7.
+**Strength**: how much energy a song has, from its tag and from its measured power.
 **Edit**: a change of the beat grid or of the sections of a track. The original stays, and one action brings it back.
 **Layer**: one of three places for data, one on top of the other. The source is the analysis, the MP3 tags and VirtualDJ. The layer of the person holds edits, links, tags and sound groups, for all sessions. The session is the work on one set.
 **Session**: the work on one set: folders, set, phases, wish. Musicky saves each change.

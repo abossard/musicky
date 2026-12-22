@@ -28,7 +28,12 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 - `app/core/layers.ts` shows the source with the layer of the person on top. A track keeps its object until its own entries change, so 10,000 tracks do not render again.
 - `app/web/saving.ts` keeps each change in the browser until the server has it, so a server that is away and a second window lose nothing. The person layer has a version. The server sends each change of it to all windows.
 - The set holds the route and the songs that are aside. In an action, a place such as `at` or `to` is a place on the route.
-- `app/core/change.ts` decides where one song goes into the next one. The sound, the fit and the pictures use the same place.
+- `app/core/change.ts` decides where one song goes into the next one. The sound, the fit and the pictures use the same place. It looks at the borders of the sections, whole phrases, the voices, the kicks, and the drop of the second song. The person can choose each part of the place, and the link keeps it in seconds.
+- `app/core/route.ts` finds the route for a wish, and it knows when each song of a route plays. `app/core/energy.ts` puts the songs of a set in order from calm to strong. In the browser, a worker finds the route, so a drag of the energy line loses no frame.
+- `app/core/graph.ts` answers questions about links, and it finds the songs that can come after a song.
+- In Build, `views/build/work.ts` holds what the person looks at. The river, the list, the ways and the change use it. The two songs of a change are in the store, because the deck shows them.
+- `player/live.ts` plays the live mode in phrases of eight bars. Before each phrase it asks where the song goes, so the person can take a way until some seconds before it. `views/build/live/machine.ts` has the steps of the live mode.
+- An action can join several changes, such as a link and a new song. This is one step with undo.
 - `app/web/wave` draws all pictures of tracks: the deck, a question in Check, the lists, and a change. The upper half is the song, with the voice in front of the melody. The lower half is the beat. The section is the ground. A caller gives plain data and the seconds in view. One hidden canvas on the graphics chip draws all curves. Without the chip or without a curve, the levels of the bars give the same picture in steps.
 - `app/web/player.ts` is the one sound output. `player/machine.ts` says what can follow what: silent, loading, playing. Each sound has a number, so a late message of an earlier sound changes nothing. The clicks on the beats are exact: the clock of the browser can be 26 ms wrong in an MP3 file, so a short exact excerpt from the server tells where the file is.
 - `app/web/deck` is the work on one track. `editing.ts` is the machine of what is open and what the person holds, `camera.ts` is the machine of the seconds in view, and `changes.ts` says what a change makes of the edit. `surface.ts` connects them with the gestures and the picture, without React.
@@ -71,7 +76,7 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 | `GET /api/library` | `Library` |
 | `GET /api/tracks/:id` | `TrackDetail` |
 | `GET /api/tracks/:id/audio` | MP3, with ranges |
-| `GET /api/tracks/:id/wave?v` | the curves of the five stems, 150 values for each second. `analysis/src/edm_analysis/waves.py` describes the bytes. With `v`, the version of the library, the browser keeps them. 404 when there are none yet: then Musicky makes them now, and the event `wave` says when they are ready |
+| `GET /api/tracks/:id/wave?v` | the curves of the five stems, 150 values for each second. `analysis/src/edm_analysis/waves.py` describes the bytes. With `v`, which is `Track.wave`, the browser keeps them. 404 when there are none yet: then Musicky makes them now, and the event `wave` says when they are ready |
 | `GET /api/tracks/:id/clip?from&to&clicks&shift` | exact excerpt as WAV. `clicks=1` adds a click on each beat, `shift` moves the strong click by this number of beats |
 | `GET /api/tracks/:id/cover?size&v` | picture, or an empty answer (204) when there is none. `size` is 96, 192 or 384 pixels, without it the picture has its full size. With `v`, which is `Track.cover` or the picture in the file, the browser keeps it |
 | `GET /api/artists/:name`, `GET /api/artists/:name/picture?size&v` | `ArtistInfo`: what Deezer and Wikipedia say, and the picture |
