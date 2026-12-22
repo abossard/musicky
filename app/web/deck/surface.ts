@@ -96,6 +96,14 @@ export function createSurface({ box, canvas, back }: Parts): Surface {
     return withEdit(source, editAfter(held, track, source, getState().person.edits[track.id] ?? {}) ?? undefined);
   }
 
+  /** The key E opens the section at the playhead, also when the person looks at a different place. */
+  function isInView(section: number): boolean {
+    const { grid, sections } = picture!.track;
+    const [from, to] = span();
+    const { start, end } = sections[section] ?? { start: 0, end: 0 };
+    return barTime(grid, start) < to && barTime(grid, end) > from;
+  }
+
   const stopWatching = editing.subscribe(() => {
     const state = editing.now();
     if (!picture) return;
@@ -104,6 +112,8 @@ export function createSurface({ box, canvas, back }: Parts): Surface {
       zoomTo(bars[work]);
       change({ type: 'back' });
     }
+    const open = openOf(state);
+    if (open.is === 'section' && !isInView(open.section)) change({ type: 'back' });
     if (state.is === 'border' || state.is === 'beats') {
       const track = draft(state);
       wave.show({ ...picture, track });

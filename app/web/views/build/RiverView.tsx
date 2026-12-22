@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { apply } from '../../../core/session';
 import type { SessionState, TrackId } from '../../../core/types';
+import { isForView } from '../../focus';
 import { playOrStop } from '../../playOrStop';
 import { act, useStore } from '../../store';
 import { isLive } from './live/live';
@@ -27,7 +28,7 @@ export function RiverView({ state, planning, ways, song }: RiverViewProps) {
   const focus = useMemo(() => focusOf(song, pair), [song, pair]);
 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
-    if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented || (event.target as HTMLElement).matches('input, textarea') || document.querySelector('dialog[open]')) return;
+    if (!isForView(event)) return;
     const ids = chosen.size ? [...chosen] : song ? [song] : [];
     if (!ids.length) return;
     if (event.key === 'Delete' || event.key === 'Backspace') act({ type: 'remove', ids });

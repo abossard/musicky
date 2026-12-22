@@ -3,7 +3,7 @@ import { barAt, barLength, barTime, sectionAt } from '../../core/bars';
 import { changeGrid, type GridChange } from '../../core/edits';
 import { inScope } from '../../core/session';
 import { LABELS, type Track } from '../../core/types';
-import { hasKeyFocus } from '../focus';
+import { hasKeyFocus, isWriting } from '../focus';
 import { openHelp, viewOwns } from '../Help';
 import { player } from '../player';
 import { getState, goTo, load, VIEWS, type State } from '../store';
@@ -131,7 +131,6 @@ const ACTIONS: Record<string, () => void> = {
   ...Object.fromEntries(VIEWS.map((view, i) => [String(i + 1), () => goTo(view)])),
 };
 
-const WRITING = 'input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable="true"]';
 const LISTS = '.list, table, [role="listbox"], [role="grid"], [role="radiogroup"]';
 /** The deck, and what belongs to it on the screen. A press outside of it closes what is open in the deck, so an open part never takes a key from a view. */
 const WITH_DECK = '.deck, .with-deck';
@@ -141,7 +140,7 @@ const REPEATS = /LEFT|RIGHT/;
 function belongsToFocus(key: string, focus: Element | null): boolean {
   if (document.querySelector('dialog[open]')) return true;
   if (!focus) return false;
-  if (focus.matches(WRITING)) return true;
+  if (isWriting(focus)) return true;
   if (key === 'SPACE' || key === 'ENTER') return hasKeyFocus(focus);
   return (key === 'LEFT' || key === 'RIGHT') && !!focus.closest(LISTS) && !focus.closest(WITH_DECK);
 }

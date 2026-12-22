@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, type ReactNode } from 'reac
 import type { Graph } from '../../../../core/graph';
 import { count } from '../../../../core/session';
 import type { SetItem, Track, TrackId } from '../../../../core/types';
+import { isForView } from '../../../focus';
 import type { KeyHint } from '../../../Help';
 import { contentOf } from './content';
 import { nextFocus, songIn, type Focus, type FocusEvent } from './focus';
@@ -89,10 +90,8 @@ export function River(props: RiverProps) {
   }
 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
-    const target = event.target as HTMLElement;
-    if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
     // After a click on a button, the keys are for the river again.
-    if (target.closest('input, textarea, select, [role="listbox"], [role="grid"], [role="radiogroup"]') || document.querySelector('dialog[open], [role="menu"]')) return;
+    if (!isForView(event) || (event.target as Element).closest('[role="listbox"], [role="grid"], [role="radiogroup"]')) return;
     const isUsed = event.key === 'Escape' && stage.current!.cancel() ? true
       : /^l$/i.test(event.key) ? link()
       : /^f$/i.test(event.key) ? (stage.current!.showAll(), true)

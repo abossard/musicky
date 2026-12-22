@@ -6,7 +6,7 @@ import type { Track, TrackId } from '../../../core/types';
 import { ArtistNames } from '../../artist';
 import { Canvas } from '../../Canvas';
 import { Cover } from '../../Cover';
-import { hasKeyFocus } from '../../focus';
+import { hasKeyFocus, isWriting } from '../../focus';
 import { player, usePlaying } from '../../player';
 import { act, load, useStore } from '../../store';
 import { drawStrip } from '../../wave';
@@ -36,7 +36,6 @@ const KEY_REST = 110;
 let lastCurrent: TrackId | null | undefined;
 const rowId = (id: TrackId) => `track-${id}`;
 const idUnder = (target: EventTarget | null) => (target as Element).closest<HTMLElement>('[data-track]')?.dataset.track;
-const typesText = (target: EventTarget | null) => target instanceof Element && !!target.closest('input, select, textarea, dialog, [popover]');
 
 /** The tracks as a list. The arrow keys work in the full view, not only when the list has the focus. */
 export function Results({ found, fits, notesUnplaced, selected, onSelect, onChoose, onPress, onAdd, onPoint }: Props) {
@@ -84,7 +83,7 @@ export function Results({ found, fits, notesUnplaced, selected, onSelect, onChoo
   }
 
   const onKey = (event: KeyboardEvent) => {
-    if (typesText(event.target) || !found.length) return;
+    if (isWriting(event.target) || !found.length) return;
     const command = event.metaKey || event.ctrlKey;
     if (event.key === 'ArrowDown') step(1, event.shiftKey);
     else if (event.key === 'ArrowUp') step(-1, event.shiftKey);

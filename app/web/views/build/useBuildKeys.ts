@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent } from 'react';
 import type { Way } from '../../../core/graph';
 import type { Track } from '../../../core/types';
-import { hasKeyFocus } from '../../focus';
+import { hasKeyFocus, isForView } from '../../focus';
 import type { KeyHint } from '../../Help';
 import { getState } from '../../store';
 import type { Mode } from './BuildHead';
@@ -54,8 +54,7 @@ export function useBuildKeys({ mode, after, ways, nextEnd }: BuildKeys) {
     return undefined;
   };
   const onKey = useEffectEvent((event: KeyboardEvent) => {
-    if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
-    if ((event.target as HTMLElement).matches('input:not([type="range"]), textarea, select') || document.querySelector('dialog[open], [role="menu"]')) return;
+    if (!isForView(event)) return;
     const command = commandFor(event);
     if (!command) return;
     event.preventDefault();

@@ -1,6 +1,7 @@
 import { barAt, barTime } from '../../core/bars';
 import { changeGrid, type GridEdit, type TrackEdit } from '../../core/edits';
-import { otherGrids, type GridDifference } from '../../core/gridDifference';
+import { differenceWords, otherGrids, type GridDifference } from '../../core/gridDifference';
+import { copyName } from '../../core/songs';
 import type { Grid, Person, Track } from '../../core/types';
 
 type Beats = Omit<Grid, 'confidence'>;
@@ -13,12 +14,23 @@ const kindOf = ({ bar1, offset }: GridDifference): GridKind => (bar1 === null ? 
 
 export interface GridQuestion {
   track: Track;
+  /** The other copies of this file with the same difference. One decision is for all of them. */
+  copies: Track[];
   kind: GridKind;
 }
 
 /** The tracks with a different beat grid in VirtualDJ for which the person did not decide, the strongest difference first. A decision is an edit of the beat grid, also when it keeps the grid of Musicky. */
-export const gridQuestions = (tracks: Track[], edits: Person['edits']): GridQuestion[] =>
-  otherGrids(tracks).filter(({ track }) => !edits[track.id]?.grid).map(({ track, difference }) => ({ track, kind: kindOf(difference) }));
+export function gridQuestions(tracks: Track[], edits: Person['edits']): GridQuestion[] {
+  const questions = new Map<string, GridQuestion>();
+  for (const { track, difference } of otherGrids(tracks)) {
+    if (edits[track.id]?.grid) continue;
+    const name = `${copyName(track)} ${differenceWords(track.grid, track.virtualDjGrid!, track.duration)}`;
+    const known = questions.get(name);
+    if (known) known.copies.push(track);
+    else questions.set(name, { track, copies: [], kind: kindOf(difference) });
+  }
+  return [...questions.values()];
+}
 
 /** What the person decided about the beat grid of a track. Null: nothing yet. `source` is the track without the edit. */
 export function decisionOf({ grid }: Track, edit: TrackEdit | undefined): 'kept' | GridEdit['source'] | null {

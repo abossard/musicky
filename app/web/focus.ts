@@ -9,3 +9,11 @@ addEventListener('focusin', (event) => void (withKey = (event.target as Element)
 
 /** Did the person go to this control with the Tab key? Then Space and Enter are for the control. After a click on it, they are for the view and the deck. */
 export const hasKeyFocus = (control: Element | null) => withKey && !!control?.closest('button, a, summary, input');
+
+/** Does the person write here, or is this in a panel with its own keys? */
+export const isWriting = (target: EventTarget | null) =>
+  target instanceof Element && !!target.closest('input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select, [contenteditable="true"], dialog, [popover]');
+
+/** May a view use this key? Not when another part used it, with a command key, while the person writes, or while a dialog or a menu is open. */
+export const isForView = (event: KeyboardEvent) =>
+  !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.altKey && !isWriting(event.target) && !document.querySelector('dialog[open], [role="menu"]');

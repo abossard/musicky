@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { bpmText } from '../../core/bars';
 import { count } from '../../core/session';
 import { differenceWords } from '../../core/gridDifference';
-import type { Track, TrackId } from '../../core/types';
 import { Cover } from '../Cover';
+import { isForView } from '../focus';
 import { registerKeys } from '../Help';
 import { notify } from '../notice';
 import { player } from '../player';
@@ -96,19 +96,19 @@ export function GridList({ onClose }: { onClose: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current, decision]);
 
-  const keep = (track: Track) => decideGrids([[track.id, keepGrid((sourceOf(track.id) ?? track).grid)]]);
-  const take = (track: Track) => track.virtualDjGrid && decideGrids([[track.id, fromVirtualDj(track.virtualDjGrid)]]);
+  const keep = ({ track, copies }: GridQuestion) => decideGrids([track, ...copies].map((t) => [t.id, keepGrid((sourceOf(t.id) ?? t).grid)]));
+  const takeGrids = (questions: GridQuestion[]) => decideGrids(questions.flatMap(({ track, copies }) => [track, ...copies]).map((t) => [t.id, fromVirtualDj(t.virtualDjGrid!)]));
 
   useEffect(() => {
     const keys: Record<string, () => void> = {
       ArrowUp: () => go(rows[place - 1]),
       ArrowDown: () => go(rows[place + 1]),
-      k: () => rows[place] && keep(rows[place].track),
-      v: () => rows[place] && take(rows[place].track),
+      k: () => rows[place] && keep(rows[place]),
+      v: () => rows[place] && takeGrids([rows[place]]),
       Escape: onClose,
     };
     const press = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || document.querySelector('dialog[open]')) return;
+      if (!isForView(event)) return;
       const action = keys[event.key.length > 1 ? event.key : event.key.toLowerCase()];
       if (!action) return;
       event.preventDefault();
@@ -120,7 +120,7 @@ export function GridList({ onClose }: { onClose: () => void }) {
 
   const sameBeats = open.filter((question) => question.kind === 'bar 1');
   const takeAll = () => {
-    decideGrids(sameBeats.map(({ track }): [TrackId, ReturnType<typeof fromVirtualDj>] => [track.id, fromVirtualDj(track.virtualDjGrid!)]));
+    takeGrids(sameBeats);
     notify(`${count(sameBeats.length, 'track has', 'tracks have')} the beat grid of VirtualDJ now. Undo brings the old ones back.`);
   };
   return (
@@ -150,7 +150,7 @@ export function GridList({ onClose }: { onClose: () => void }) {
       </div>
       <ol ref={list} className="grids-rows scroll" tabIndex={-1} aria-label="Tracks with a different beat grid in VirtualDJ">
         {rows.map((row) => (
-          <Row key={row.track.id} row={row} decision={decisions.get(row.track.id)!} isCurrent={row.track.id === current} onShow={() => show(row, true)} onKeep={() => keep(row.track)} onTake={() => take(row.track)} />
+          <Row key={row.track.id} row={row} decision={decisions.get(row.track.id)!} isCurrent={row.track.id === current} onShow={() => show(row, true)} onKeep={() => keep(row)} onTake={() => takeGrids([row])} />
         ))}
       </ol>
     </div>
@@ -168,7 +168,7 @@ interface RowProps {
   onTake: () => void;
 }
 
-function Row({ row: { track }, decision, isCurrent, onShow, onKeep, onTake }: RowProps) {
+function Row({ row: { track, copies }, decision, isCurrent, onShow, onKeep, onTake }: RowProps) {
   const { grid } = sourceOf(track.id) ?? track;
   return (
     <li data-id={track.id} aria-current={isCurrent || undefined}>
@@ -176,7 +176,7 @@ function Row({ row: { track }, decision, isCurrent, onShow, onKeep, onTake }: Ro
         <Cover id={track.id} size={40} />
         <span>
           <span className="cut">{track.title}</span>
-          <small className="cut">{track.artist || 'Artist unknown'}</small>
+          <small className="cut">{track.artist || 'Artist unknown'}{copies.length > 0 && `, ${copies.length + 1} copies`}</small>
         </span>
       </button>
       <span className="grids-words">

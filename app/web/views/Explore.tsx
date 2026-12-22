@@ -2,6 +2,7 @@ import { IconArrowsShuffle, IconChevronDown, IconPlayerPlayFilled, IconPlayerSki
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as KeyPress } from 'react';
 import { count } from '../../core/session';
 import type { GroupId, TrackId } from '../../core/types';
+import { isForView } from '../focus';
 import { registerKeys } from '../Help';
 import { ArtistHits } from '../artist';
 import { player, usePlaying } from '../player';
@@ -81,7 +82,7 @@ export function Explore() {
   useEffect(() => void (newestSurprise.current = surprise));
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || (event.target as Element).closest('input, textarea, select, dialog')) return;
+      if (!isForView(event)) return;
       if (event.key === '/') field.current?.select();
       else if (event.key.toLowerCase() === 's' && !event.repeat) newestSurprise.current();
       else return;

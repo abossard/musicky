@@ -8,7 +8,7 @@ import { barStartsAt, gridQuestions, keepGrid, withTempo, type GridKind } from '
 const grid: Grid = { bpm: 120, period: 0.5, firstDownbeat: 0.5, confidence: 97 };
 const changed = (...changes: GridChange[]) => changes.reduce<Grid>((g, change) => ({ ...changeGrid(g, change), confidence: null }), grid);
 
-const track = (id: string, virtualDjGrid?: Grid) => ({ id, grid, duration: 240, virtualDjGrid }) as Track;
+const track = (id: string, virtualDjGrid?: Grid) => ({ id, artist: 'Artist', title: id, grid, duration: 240, virtualDjGrid }) as Track;
 
 it.each<[string, GridKind | null, Grid]>([
   ['the same beats', null, changed({ beats: 8 }, { seconds: 0.004 })],
@@ -25,11 +25,13 @@ it.each<[string, GridKind | null, Grid]>([
   expect(gridQuestions([track('a', other)], {})[0]?.kind ?? null).toBe(kind);
 });
 
-it('asks only about tracks without a decision', () => {
+it('asks only about tracks without a decision, and one time for the copies of a file', () => {
   const later = changed({ beats: 1 });
   const edits: Person['edits'] = { kept: { grid: keepGrid(grid) }, sections: { sections: [] } };
   const tracks = [track('unknown'), track('same', grid), track('kept', later), track('sections', later), track('open', later)];
   expect(gridQuestions(tracks, edits).map((q) => q.track.id)).toEqual(['sections', 'open']);
+  const copies = [track('one', later), { ...track('two', later), title: 'ONE' }, { ...track('three', changed({ beats: 2 })), title: 'one' }];
+  expect(gridQuestions(copies, {}).map((q) => [q.track.id, ...q.copies.map((t) => t.id)])).toEqual([['three'], ['one', 'two']]);
 });
 
 it.each([

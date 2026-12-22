@@ -36,6 +36,7 @@ export interface State {
 }
 
 const VIEW_KEY = 'musicky.view';
+const TRACK_KEY = 'musicky.track';
 const listeners = new Set<() => void>();
 let state = { status: 'loading', view: viewAtStart(), current: null, change: null, job: null, online: { allowed: null, open: 0 } } as unknown as State;
 let sources = new Map<TrackId, Track>();
@@ -97,8 +98,11 @@ export const goTo = (view: View) => {
   update({ view });
 };
 
-/** Put a track into the deck. */
-export const load = (id: TrackId | null) => update({ current: id });
+/** Put a track into the deck. It is there again after a reload. */
+export function load(id: TrackId | null) {
+  if (id) localStorage.setItem(TRACK_KEY, id);
+  update({ current: id });
+}
 
 /** Put the change between two songs in focus. */
 export const lookAt = (change: State['change']) => update({ change });
@@ -153,7 +157,8 @@ export async function start() {
     const wanted = Number(localStorage.getItem(SESSION_KEY));
     const known = sessions.find((s) => s.id === wanted) ?? sessions[0];
     await saving.open(() => (known ? api.session(known.id) : api.createSession('First session')));
-    update({ library, sessions: known ? sessions : await api.sessions(), status: 'ready', current: state.session.state.set[0]?.id ?? library.tracks[0]?.id ?? null });
+    const last = library.tracks.find((t) => t.id === localStorage.getItem(TRACK_KEY));
+    update({ library, sessions: known ? sessions : await api.sessions(), status: 'ready', current: last?.id ?? state.session.state.set[0]?.id ?? library.tracks[0]?.id ?? null });
     listen();
   } catch (error) {
     update({ status: 'failed' });

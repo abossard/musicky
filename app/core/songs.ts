@@ -29,15 +29,17 @@ export function firstSongs<T extends { track: Track }>(list: Iterable<T>, used: 
 
 const COPY_SECONDS = 2;
 
+/** Copies of one file have the same name and the same length. */
+export const copyName = (t: Track) => `${fullName(t) || t.id} ${Math.round(t.duration / COPY_SECONDS)}`;
+
 /** Of each group of file copies, only one track stays: the one in `keep`, else one with a file, else one that VirtualDJ knows. */
 export function withoutCopies(tracks: Track[], keep: ReadonlySet<TrackId>): Track[] {
   const rank = (t: Track) => (keep.has(t.id) ? 4 : 0) + (t.missing ? 0 : 2) + (t.inVirtualDj ? 1 : 0);
   const best = new Map<string, Track>();
-  const nameOf = (t: Track) => `${fullName(t) || t.id} ${Math.round(t.duration / COPY_SECONDS)}`;
   for (const track of tracks) {
-    const name = nameOf(track);
+    const name = copyName(track);
     const other = best.get(name);
     if (!other || rank(track) > rank(other)) best.set(name, track);
   }
-  return tracks.filter((t) => keep.has(t.id) || best.get(nameOf(t)) === t);
+  return tracks.filter((t) => keep.has(t.id) || best.get(copyName(t)) === t);
 }

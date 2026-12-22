@@ -2,6 +2,7 @@ import { IconPlus, IconSearch } from '@tabler/icons-react';
 import { useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { TrackId } from '../../../core/types';
 import { Cover } from '../../Cover';
+import { isForView } from '../../focus';
 import { useStore } from '../../store';
 import { findSongs } from './find';
 import './FindSong.css';
@@ -45,7 +46,7 @@ export function FindSong({ inSet, onSong }: FindSongProps) {
     event.stopPropagation();
   };
   const onSlash = useEffectEvent((event: globalThis.KeyboardEvent) => {
-    if (event.key !== '/' || (event.target as HTMLElement).matches('input, textarea')) return;
+    if (event.key !== '/' || !isForView(event)) return;
     event.preventDefault();
     field.current?.focus();
   });
