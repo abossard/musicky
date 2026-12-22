@@ -51,7 +51,7 @@ test('tags and groups of old sessions go to the layer of the person, undo still 
   const sessions = createSessions(db);
   const state = { ...EMPTY_SESSION, set: [{ id: 'a', phase: 'peak' }] };
 
-  expect(sessions.person().person).toEqual({ edits: {}, links: {}, tags: { a: ['vocal', 'dark'], b: ['deep'] }, groups: GROUPS });
+  expect(sessions.person().person).toEqual({ edits: {}, links: {}, tags: { a: ['vocal', 'dark'], b: ['deep'] }, covers: {}, groups: GROUPS });
   expect(sessions.get(1)).toMatchObject({ state, undo: 'step 2', redo: 'step 3', snapshots: [{ state }] });
   expect(Object.keys(sessions.get(1).state)).not.toContain('tags');
 
