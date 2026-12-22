@@ -41,17 +41,16 @@ test('the fit in words', () => {
 });
 
 describe('voices in the change', () => {
-  // 100 bars: without an outro, the change is in the last 16 bars and starts at bar 1 of the second song.
+  // 100 bars, and the change is in the last 16 bars of the first song.
   const sings = (from: number, to: number) => Array.from({ length: 100 }, (_, bar) => (bar >= from && bar < to ? '7' : '1')).join('');
   const at = (bar: number) => (bar * 4 * 60) / 124;
-  test.each<[string, string | undefined, string | undefined, { out: number | null; in: number | null }, number | null]>([
-    ['both sing for a moment', sings(80, 90), sings(0, 20), { out: null, in: null }, 6],
-    ['the first song is silent', sings(20, 80), sings(0, 20), { out: null, in: null }, 0],
-    ['the link starts the second song after its voice', sings(80, 100), sings(0, 20), { out: null, in: at(20) }, 0],
-    ['the link leaves the first song in its voice', sings(40, 60), sings(0, 20), { out: at(50), in: null }, 10],
-    ['no stems', undefined, sings(0, 20), { out: null, in: null }, null],
-  ])('%s', (_, a, b, places, bars) => {
-    const found = fit(track('a', { vocal: a }), track('b', { vocal: b }), 6, { ...newLink('a', 'b'), ...places });
+  test.each<[string, string | undefined, string | undefined, start: number, number | null]>([
+    ['both sing for a moment', sings(80, 90), sings(0, 20), 0, 6],
+    ['the first song is silent', sings(20, 80), sings(0, 20), 0, 0],
+    ['the second song starts after its voice', sings(80, 100), sings(0, 20), 20, 0],
+    ['no stems', undefined, sings(0, 20), 0, null],
+  ])('%s', (_, a, b, start, bars) => {
+    const found = fit(track('a', { vocal: a }), track('b', { vocal: b }), 6, { ...newLink('a', 'b'), out: at(84), in: at(start), bars: 16 });
     expect(found.voices).toBe(bars);
     expect(/two voices in/.test(describeFit(found))).toBe(!!bars);
   });

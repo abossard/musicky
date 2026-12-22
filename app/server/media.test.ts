@@ -115,7 +115,7 @@ test('an excerpt has the exact sound of the track, and the clicks are on the bea
 });
 
 test.each([
-  ['from=0&to=61', 400],
+  ['from=0&to=121', 400],
   ['from=5&to=4', 400],
   ['from=-1&to=4', 400],
   ['from=x', 400],

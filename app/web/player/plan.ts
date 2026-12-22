@@ -1,6 +1,5 @@
 import { barLength, barTime, highlightBar } from '../../core/bars';
-import { AROUND, changeBetween } from '../../core/change';
-import type { Link } from '../../core/graph';
+import { AROUND, changeBetween, type Wanted } from '../../core/change';
 import type { Track } from '../../core/types';
 
 /** One excerpt of a track on the timeline of a mix. All values are in seconds. */
@@ -46,8 +45,8 @@ export function dropPart(track: Track, previous: Part | null): Part {
   return { ...WHOLE, track, from: drop - lead, to, at: hit - lead, fadeIn: previous ? lead : 0, fadeOut: Math.min(bar, to - drop) };
 }
 
-/** How `from` goes into `to`. Both parts have the tempo of `from`, and their downbeats are at the same time. */
-export function transitionParts(from: Track, to: Track, link?: Link | null): [Part, Part] {
+/** How `from` goes into `to`, on the bars that `changeBetween` gives for this link. Both parts have the tempo of `from`, and their downbeats are at the same time. */
+export function transitionParts(from: Track, to: Track, link?: Wanted | null): [Part, Part] {
   const bar = barLength(from.grid);
   const { out, in: start, bars, fold } = changeBetween(from, to, link);
   const lead = Math.min(AROUND, out);

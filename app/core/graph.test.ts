@@ -3,7 +3,7 @@ import { deadEnds, findRoute, graphOf, linkId, newLink, waysOn, type Link } from
 import type { Track } from './types';
 
 const track = (id: string, change: Partial<Track> & { bpm?: number } = {}): Track =>
-  ({ id, artist: id, title: `Song ${id}`, key: '8A', energy: 6, duration: 300, missing: false, x: 0.5, y: 0.5, grid: { bpm: change.bpm ?? 124, period: 0.48, firstDownbeat: 0, confidence: 90 }, ...change }) as Track;
+  ({ id, artist: id, title: `Song ${id}`, key: '8A', energy: 6, duration: 300, missing: false, x: 0.5, y: 0.5, bars: 150, sections: [], loud: '', grid: { bpm: change.bpm ?? 124, period: 0.48, firstDownbeat: 0, confidence: 90 }, ...change }) as Track;
 const link = (from: string, to: string, rating: Link['rating'] = 2): Link => ({ ...newLink(from, to), rating });
 const ids = (tracks: Track[]) => tracks.map((t) => t.id).join('');
 

@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { stat } from 'node:fs/promises';
 import { promisify } from 'node:util';
+import { LONGEST_EXCERPT as LONGEST } from '../core/change';
 import type { Grid } from '../core/types';
 import { createFileCache } from './fileCache';
 import { UserError } from './userError';
@@ -14,7 +15,6 @@ export interface Clips {
 
 const RATE = 44100;
 const CHANNELS = 2;
-const LONGEST = 60;
 const WAV_HEADER = 44;
 /** The first frames after a jump in an MP3 file are not correct. So the decoder starts earlier. */
 const RUN_UP = 1;

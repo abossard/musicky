@@ -13,6 +13,8 @@ export interface Link {
   /** Where `from` starts to go out and where `to` starts, in seconds. Null: Musicky chooses. */
   out: number | null;
   in: number | null;
+  /** Both songs play for this number of bars of `from`. Missing: Musicky chooses. */
+  bars?: number;
   /** 1 works, 2 good, 3 magic. */
   rating: 1 | 2 | 3;
   note: string;

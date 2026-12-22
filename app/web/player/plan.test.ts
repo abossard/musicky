@@ -1,5 +1,6 @@
 import { describe, expect, it, test } from 'vitest';
 import { barAt, barTime } from '../../core/bars';
+import { changeBetween, LONGEST_EXCERPT } from '../../core/change';
 import type { Label, Track } from '../../core/types';
 import { dropPart, endOf, positionIn, startOf, transitionParts, type Part } from './plan';
 
@@ -42,34 +43,33 @@ describe('drops one after the other', () => {
 });
 
 describe('transition', () => {
-  it.each([
-    ['mixes into the outro', track({ sections: outroAt(80) }), track({ bpm: 126 }), { mix: 80, overlap: 16, fold: 1, rate: 120 / 126 }],
-    ['mixes at the end without an outro', track(), track({ bpm: 118 }), { mix: 84, overlap: 16, fold: 1, rate: 120 / 118 }],
-    ['starts before an outro that is too short', track({ sections: outroAt(92) }), track(), { mix: 84, overlap: 16, fold: 1, rate: 1 }],
-    ['goes to double time', track({ bpm: 98 }), track({ bpm: 196 }), { mix: 84, overlap: 16, fold: 2, rate: 1 }],
-    ['goes to half time', track({ bpm: 140 }), track({ bpm: 72 }), { mix: 84, overlap: 16, fold: 0.5, rate: 70 / 72 }],
-    ['has a slow track', track({ bpm: 88 }), track({ bpm: 90 }), { mix: 92, overlap: 8, fold: 1, rate: 88 / 90 }],
-    ['has a short first track', track({ bars: 18, sections: [['drop', 0]] }), track(), { mix: 10, overlap: 8, fold: 1, rate: 1 }],
-    ['has a short second track', track(), track({ bars: 20, sections: [['drop', 0]] }), { mix: 92, overlap: 8, fold: 1, rate: 1 }],
-  ])('%s', (_, from, to, { mix, overlap, fold, rate }) => {
-    const [a, b] = transitionParts(from, to);
+  it.each<[string, Track, Track, Parameters<typeof transitionParts>[2], fold: number, rate: number]>([
+    ['Musicky chooses the bars', track({ sections: outroAt(80) }), track({ bpm: 126 }), null, 1, 120 / 126],
+    ['the person chooses the bars', track(), track({ bpm: 118 }), { out: 100.5, in: 20.7, bars: 12 }, 1, 120 / 118],
+    ['double time', track({ bpm: 98 }), track({ bpm: 196 }), null, 2, 1],
+    ['half time', track({ bpm: 140 }), track({ bpm: 72 }), null, 0.5, 70 / 72],
+    ['a short first track', track({ bars: 9, sections: [['drop', 0]] }), track(), null, 1, 1],
+    ['a long change', track(), track(), { out: 60.5, in: 0.5, bars: 32 }, 1, 1],
+  ])('%s: the sound follows the bars of the change', (_, from, to, link, fold, rate) => {
+    const change = changeBetween(from, to, link);
+    const [a, b] = transitionParts(from, to, link);
     const bar = from.grid.period * 4;
+    expect(change.fold).toBe(fold);
     expect(b.rate).toBeCloseTo(rate);
-    expect(barOf(a, b.at)).toBeCloseTo(mix);
-    expect(barOf(a, 0)).toBeCloseTo(mix - Math.min(8, mix));
-    expect(endOf(a)).toBeCloseTo(b.at + overlap * bar);
-    for (const n of [0, 1, overlap / 2, overlap]) {
-      expect(barOf(a, b.at + n * bar)).toBeCloseTo(mix + n);
-      expect(barOf(b, b.at + n * bar)).toBeCloseTo(n * fold);
+    expect(barOf(a, 0)).toBeCloseTo(change.out - Math.min(8, change.out));
+    expect(endOf(a)).toBeCloseTo(b.at + change.bars * bar);
+    for (const n of [0, 1, change.bars / 2, change.bars]) {
+      expect(barOf(a, b.at + n * bar)).toBeCloseTo(change.out + n);
+      expect(barOf(b, b.at + n * bar)).toBeCloseTo(change.in + n * fold);
     }
     expect(endOf(b) - endOf(a)).toBeCloseTo(8 * bar);
-    for (const part of [a, b]) expect(part.to - part.from).toBeLessThanOrEqual(60);
+    for (const part of [a, b]) expect(part.to - part.from).toBeLessThanOrEqual(LONGEST_EXCERPT);
     expect(a.to).toBeLessThanOrEqual(barTime(from.grid, from.bars) + 1e-9);
     expect([a.bassOut, b.fadeIn]).toEqual([b.bassIn, a.fadeOut]);
   });
 
   it('keeps the downbeats together when the grid starts before the file', () => {
-    const [a, b] = transitionParts(track(), track({ first: -0.02 }));
+    const [a, b] = transitionParts(track(), track({ first: -0.02 }), { out: null, in: -0.02 });
     expect(b.from).toBe(0);
     expect(barOf(a, b.at + 2) % 1).toBeCloseTo(barOf(b, b.at + 2) % 1);
   });
