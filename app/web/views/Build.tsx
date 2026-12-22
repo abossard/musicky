@@ -4,7 +4,8 @@ import { clock } from '../../core/bars';
 import { count } from '../../core/session';
 import type { TrackId } from '../../core/types';
 import { Dialog } from '../Dialog';
-import { act, addToSet, attempt, getState, notify, useStore } from '../store';
+import { attempt, notify } from '../notice';
+import { act, getState, useStore } from '../store';
 import './Build.css';
 import { changesToCheck, inGoodOrder } from './build/arrange';
 import { Curve } from './build/Curve';
@@ -12,7 +13,7 @@ import { DraftForm } from './build/DraftForm';
 import { EmptySet } from './build/EmptySet';
 import { useMenu } from './build/Menu';
 import { NextTracks } from './build/NextTracks';
-import { trackList } from './build/order';
+import { onRoute, trackList } from './build/order';
 import { SetList, type Naming } from './build/SetList';
 import { useSetEditor } from './build/useSetEditor';
 
@@ -23,15 +24,16 @@ export function Build() {
 
 async function copyList() {
   const { session, byId } = getState();
-  await navigator.clipboard.writeText(trackList(session.name, session.state, byId));
+  await navigator.clipboard.writeText(trackList(session.name, onRoute(session.state), byId));
   notify('The track list is in the clipboard.');
 }
 
 function putInGoodOrder() {
   const { session: { state }, byId } = getState();
-  const set = inGoodOrder(state, byId);
-  act({ type: 'replaceSet', set });
-  notify(`${count(changesToCheck(set, byId), 'change')} to check in the new order. It was ${changesToCheck(state.set, byId)}.`);
+  const present = onRoute(state).set;
+  const set = inGoodOrder(onRoute(state), byId);
+  act({ type: 'replaceSet', set: [...set, ...state.set.filter((s) => s.aside)] });
+  notify(`${count(changesToCheck(set, byId), 'change')} to check in the new order. It was ${changesToCheck(present, byId)}.`);
 }
 
 /** The order gets its own button when this part of the changes needs a check. */
@@ -56,7 +58,7 @@ function SetWork() {
   const isRough = ids.length > 3 && changesToCheck(state.set, byId) / (ids.length - 1) > MANY;
 
   const insert = (id: TrackId) => {
-    addToSet([id], at + 1);
+    act({ type: 'add', ids: [id], at: at + 1 });
     editor.show(id);
     if (side === 'next') notify(`Track ${at + 2} of the set: ${byId.get(id)?.title}`);
   };

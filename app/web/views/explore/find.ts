@@ -1,4 +1,5 @@
-import { energyOf, suggest, type Fit } from '../../../core/fit';
+import { suggest } from '../../../core/draft';
+import { energyOf, type Fit } from '../../../core/fit';
 import type { Track, TrackId } from '../../../core/types';
 
 /** Letters that are not a plain letter with an accent. */

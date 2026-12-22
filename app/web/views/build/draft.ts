@@ -1,4 +1,5 @@
-import { draftSet, energyOf, suggest, tempoChange, type Suggestion } from '../../../core/fit';
+import { draftSet, suggest, type Suggestion } from '../../../core/draft';
+import { energyOf, tempoChange } from '../../../core/fit';
 import type { SetItem, Track } from '../../../core/types';
 
 export interface Goal {

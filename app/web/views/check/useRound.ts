@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Round } from '../../../core/types';
 import { api } from '../../api';
-import { notify } from '../../store';
+import { notify } from '../../notice';
 import { nextOpen, withAnswer } from './probe';
 
 /** The given answer stays on the screen this long, in milliseconds. A named bar is easier to miss, so it stays longer. */

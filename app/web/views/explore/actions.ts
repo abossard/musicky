@@ -1,7 +1,8 @@
 import { count } from '../../../core/session';
 import type { Track } from '../../../core/types';
 import { player } from '../../player';
-import { addToSet, getState, load, notify } from '../../store';
+import { notify } from '../../notice';
+import { act, getState, load } from '../../store';
 
 export function play(track: Track) {
   load(track.id);
@@ -22,7 +23,7 @@ export const playDrops = (tracks: Track[]) => player.playDrops(tracks, (track) =
 export function addTracks(tracks: Track[]) {
   const inSet = new Set(getState().session.state.set.map((item) => item.id));
   const fresh = tracks.filter((track) => !inSet.has(track.id));
-  addToSet(fresh.map((track) => track.id));
+  act({ type: 'add', ids: fresh.map((track) => track.id) });
   if (!fresh.length) notify(tracks.length === 1 ? `${tracks[0].title} is in the set already.` : 'All these tracks are in the set already.');
   else notify(fresh.length === 1 ? `Added: ${fresh[0].title}` : `${count(fresh.length, 'track')} added to the set.`);
 }

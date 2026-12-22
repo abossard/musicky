@@ -1,6 +1,7 @@
 import type { JobName } from '../../../core/types';
 import { api } from '../../api';
-import { attempt, useStore } from '../../store';
+import { attempt } from '../../notice';
+import { useStore } from '../../store';
 
 interface Part {
   name: string;

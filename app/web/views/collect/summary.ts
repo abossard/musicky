@@ -1,4 +1,4 @@
-import { fullName } from '../../../core/fit';
+import { fullName } from '../../../core/songs';
 import type { Track } from '../../../core/types';
 
 export interface Folder {

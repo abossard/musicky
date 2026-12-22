@@ -1,6 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { withoutCopies, type Fit } from '../../../core/fit';
-import { EMPTY_SESSION, inScope } from '../../../core/session';
+import type { Fit } from '../../../core/fit';
+import { inScope } from '../../../core/session';
+import { withoutCopies } from '../../../core/songs';
 import type { GroupId, Track, TrackId } from '../../../core/types';
 import { act, useStore } from '../../store';
 import { genresOf, matcher, sortTracks, tagsOf, type Sort } from './find';
@@ -59,7 +60,7 @@ export function useSearch() {
 
   const songs = useMemo(() => {
     const keep = new Set(set.map((item) => item.id));
-    const inFolders = withoutCopies(tracks.filter((t) => inScope(t, { ...EMPTY_SESSION, scope })), keep);
+    const inFolders = withoutCopies(tracks.filter((t) => inScope(t, { scope })), keep);
     return { inFolders, everywhere: scope.length ? withoutCopies(tracks, keep) : inFolders };
   }, [tracks, scope, set]);
   const { inFolders } = songs;

@@ -69,6 +69,7 @@ export function importTrack(id: string, file: string, raw: RawFile, final: Final
     })),
     loud: lanes.loud,
     vocals: levels.vocal && Math.round(mean(levels.vocal) * 1000) / 1000,
+    vocal: levels.vocal && lanes.vocal,
     tags: tag?.tags ?? [],
     genres: tag?.genres.length ? tag.genres : undefined,
     cover: tag?.cover ?? undefined,

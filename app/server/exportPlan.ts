@@ -1,11 +1,14 @@
+import { barAt } from '../core/bars';
+import { moveToGrid } from '../core/edits';
 import { count } from '../core/session';
-import type { HiddenTag, Section, Track, TrackChange } from '../core/types';
+import type { Grid, HiddenTag, Section, Track, TrackChange } from '../core/types';
 import { toHashtag, type Mp3Change } from './mp3';
 import type { VirtualDjChange } from './virtualdj';
 
 /** The parts of final/<id>.json that the hidden tag needs and the library does not keep. */
 export interface FinalAnalysis {
   analyzer?: string;
+  grid: { period: number; first_downbeat: number };
   events: { kind: string; bar: number; time: number }[];
   bars: { energy: number[]; ramp: number[] };
 }
@@ -16,18 +19,23 @@ export interface PlaceInSet {
   group: string | null;
 }
 
+/** `track` can have a beat grid of the person. All bars in the tag are bars of this grid. */
 export function hiddenTag(track: Track, final: FinalAnalysis, { phase, group }: PlaceInSet, written: string): HiddenTag {
+  const { grid, bars } = track;
+  const from: Grid = { ...grid, period: final.grid.period, firstDownbeat: final.grid.first_downbeat };
+  const isMoved = from.period !== grid.period || from.firstDownbeat !== grid.firstDownbeat;
+  const move = (values: number[]) => (isMoved ? moveToGrid(values, from, grid, bars) : values);
   return {
     musicky: 1,
     id: track.id,
     analyzer: final.analyzer ?? null,
     written,
-    grid: track.grid,
+    grid,
     key: track.key,
     energy: track.energy,
     sections: track.sections.map(({ label, start, end, energy, confidence, nominal }): Section => ({ label, start, end, energy, confidence, nominal })),
-    events: final.events.map(({ kind, bar, time }) => ({ kind, bar, time })),
-    bars: { energy: final.bars.energy, ramp: final.bars.ramp },
+    events: final.events.map(({ kind, bar, time }) => ({ kind, bar: isMoved ? Math.max(0, Math.round(barAt(grid, time))) : bar, time })),
+    bars: { energy: move(final.bars.energy), ramp: move(final.bars.ramp) },
     phase: phase || null,
     group,
     tags: track.tags.filter((t) => t !== phase),

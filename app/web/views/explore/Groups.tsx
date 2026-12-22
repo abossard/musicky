@@ -1,7 +1,8 @@
 import { IconArrowMerge, IconDots, IconPencil, IconScissors } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import type { GroupId, SoundGroup, Track } from '../../../core/types';
-import { act, getState, notify } from '../../store';
+import { notify } from '../../notice';
+import { act, getState } from '../../store';
 import { Menu } from './Menu';
 import { splitGroup } from './split';
 

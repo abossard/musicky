@@ -2,7 +2,7 @@ import { IconCamera, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { count } from '../../core/session';
 import type { Snapshot } from '../../core/types';
-import { deleteSnapshot, saveSnapshot, useStore } from '../store';
+import { sessions, useStore } from '../store';
 import { CompareDialog } from './CompareDialog';
 import { NameForm } from './NameForm';
 import { Popover } from './Popover';
@@ -27,7 +27,7 @@ export function SnapshotMenu() {
       >
         {(close) => (
           <div className="stack">
-            <NameForm key={snapshots.length} label="Save the present state as a snapshot" start={nextName(snapshots)} save="Save" onSave={saveSnapshot} />
+            <NameForm key={snapshots.length} label="Save the present state as a snapshot" start={nextName(snapshots)} save="Save" onSave={sessions.saveSnapshot} />
             {snapshots.length ? (
               <ul className="list popover-part">
                 {snapshots.toReversed().map((snapshot) => (
@@ -59,7 +59,7 @@ function SnapshotLine({ snapshot, onCompare }: { snapshot: Snapshot; onCompare: 
       <li className="snapshot">
         <span className="cut">Delete “{snapshot.name}”?</span>
         <button autoFocus onClick={() => setAsks(false)}>Keep</button>
-        <button className="danger" onClick={() => void deleteSnapshot(snapshot.id)}>Delete</button>
+        <button className="danger" onClick={() => void sessions.deleteSnapshot(snapshot.id)}>Delete</button>
       </li>
     );
   }

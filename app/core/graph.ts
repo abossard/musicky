@@ -1,4 +1,6 @@
-import { energyCurve, energyOf, fit, songName, type Fit } from './fit';
+import { energyCurve, goalsAlong } from './draft';
+import { energyOf, fit, type Fit } from './fit';
+import { songName } from './songs';
 import type { Track, TrackId } from './types';
 
 /**
@@ -53,7 +55,7 @@ export interface Step {
 const LINK_COST = { 1: 0.6, 2: 0.2, 3: 0 } as const;
 
 function stepTo(from: Track, track: Track, link: Link | undefined, wantedEnergy: number): Step & { cost: number } {
-  const f = fit(from, track, wantedEnergy);
+  const f = fit(from, track, wantedEnergy, link);
   const energy = Math.abs(energyOf(track) - wantedEnergy);
   return { track, fit: f, link: link ?? null, cost: link ? LINK_COST[link.rating] + energy * 0.5 : f.cost + 1 };
 }
@@ -73,6 +75,8 @@ export interface RouteWish {
   start?: Track;
   /** Seconds of music, before the overlaps. */
   length: number;
+  /** The energy line of the person. Without it: a slow rise, a peak, and a soft landing. */
+  energy?: number[];
   /** Use only links of the person. */
   onlyLinks?: boolean;
 }
@@ -88,12 +92,12 @@ interface Walk {
 const WALKS = 80;
 const WAYS = 8;
 
-/** A good walk through the pool: it follows links, keeps key and tempo close, and follows the energy curve. An empty list when there is no way. */
-export function findRoute(pool: Track[], graph: Graph, { start, length, onlyLinks = false }: RouteWish): Track[] {
+/** A good walk through the pool: it follows links, keeps key and tempo close, and follows the energy line. An empty list when there is no way. */
+export function findRoute(pool: Track[], graph: Graph, { start, length, energy, onlyLinks = false }: RouteWish): Track[] {
   const usable = pool.filter((t) => !t.missing);
   const mean = usable.reduce((sum, t) => sum + t.duration, 0) / Math.max(1, usable.length);
   const count = Math.max(1, Math.min(new Set(usable.map(songName)).size, Math.round(length / mean)));
-  const goals = energyCurve(count);
+  const goals = energy ? goalsAlong(energy, count) : energyCurve(count);
   const begin = (t: Track): Walk => ({ tracks: [t], names: new Set([songName(t)]), length: t.duration, cost: start ? 0 : Math.abs(energyOf(t) - goals[0]) + (graph.out(t.id).length ? 0 : 1) });
   let walks = (start ? [start] : usable).map(begin).sort((a, b) => a.cost - b.cost).slice(0, WALKS);
   let best = walks[0];

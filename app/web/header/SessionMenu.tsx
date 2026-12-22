@@ -1,7 +1,7 @@
 import { IconChevronDown, IconCopy, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { count } from '../../core/session';
-import { createSession, deleteSession, openSession, renameSession, useStore } from '../store';
+import { sessions, useStore } from '../store';
 import { NameForm } from './NameForm';
 import { Popover } from './Popover';
 import { when } from './when';
@@ -29,17 +29,17 @@ export function SessionMenu() {
 
 function SessionPanel({ close }: { close: () => void }) {
   const session = useStore((s) => s.session);
-  const sessions = useStore((s) => s.sessions);
+  const all = useStore((s) => s.sessions);
   const [task, setTask] = useState<'choose' | 'rename' | 'copy' | 'new' | 'delete'>('choose');
-  const others = sessions.filter((s) => s.id !== session.id);
+  const others = all.filter((s) => s.id !== session.id);
   const run = (work: Promise<unknown>) => {
     close();
     return work;
   };
 
-  if (task === 'rename') return <NameForm label="New name for this session" start={session.name} save="Rename" onSave={(name) => run(renameSession(name))} />;
-  if (task === 'copy') return <NameForm label="Name of the copy" start={`${session.name}, copy`} save="Copy" onSave={(name) => run(createSession(name, session.id))} />;
-  if (task === 'new') return <NameForm label="Name of the new session" start={`Session ${sessions.length + 1}`} save="Start" onSave={(name) => run(createSession(name))} />;
+  if (task === 'rename') return <NameForm label="New name for this session" start={session.name} save="Rename" onSave={(name) => run(sessions.rename(name))} />;
+  if (task === 'copy') return <NameForm label="Name of the copy" start={`${session.name}, copy`} save="Copy" onSave={(name) => run(sessions.create(name, session.id))} />;
+  if (task === 'new') return <NameForm label="Name of the new session" start={`Session ${all.length + 1}`} save="Start" onSave={(name) => run(sessions.create(name))} />;
   if (task === 'delete') {
     return (
       <div className="stack">
@@ -47,7 +47,7 @@ function SessionPanel({ close }: { close: () => void }) {
         <p>{lost(session.state.set.length, session.snapshots.length)} You cannot undo this. Your music files stay.</p>
         <div className="row">
           <button autoFocus onClick={close}>Keep it</button>
-          <button className="danger" onClick={() => void run(deleteSession(session.id))}>Delete session</button>
+          <button className="danger" onClick={() => void run(sessions.delete(session.id))}>Delete session</button>
         </div>
       </div>
     );
@@ -70,7 +70,7 @@ function SessionPanel({ close }: { close: () => void }) {
             <ul className="list sessions" aria-labelledby="other-sessions">
               {others.map((s) => (
                 <li key={s.id}>
-                  <button className="line quiet" onClick={() => void run(openSession(s.id))}>
+                  <button className="line quiet" onClick={() => void run(sessions.open(s.id))}>
                     <span className="cut">{s.name}</span>
                     <small>{count(s.tracks, 'track')}</small>
                     <small>{when(s.updated)}</small>

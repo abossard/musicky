@@ -1,4 +1,4 @@
-import { songName } from '../../../core/fit';
+import { songName } from '../../../core/songs';
 import type { GroupId, Track } from '../../../core/types';
 
 /**

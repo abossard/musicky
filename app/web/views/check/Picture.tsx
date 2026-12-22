@@ -25,7 +25,7 @@ const LEAST_BARS = 4;
  * When the question takes a bar as its answer, each bar is a target for the pointer and the keyboard.
  */
 export function Picture({ probe, track, playing, onBar }: PictureProps) {
-  const detail = useTrackDetail(track.id);
+  const detail = useTrackDetail(track);
   const [pointed, setPointed] = useState<number | null>(null);
   const [from, to] = shownBars(probe, track);
   const box = useRef<HTMLDivElement>(null);

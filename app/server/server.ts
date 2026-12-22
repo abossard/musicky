@@ -26,7 +26,11 @@ export async function buildServer(config: Config): Promise<FastifyInstance> {
   const server = Fastify({ bodyLimit: 8 * 1024 * 1024 });
   guardLocal(server);
   const db = openDatabase(join(config.home, 'musicky.db'));
-  const events = registerEvents(server, () => [{ type: 'library', version: library.read().version }, { type: 'job', job: analysis.job() }]);
+  const events = registerEvents(server, () => [
+    { type: 'library', version: library.read().version },
+    { type: 'person', version: sessions.person().version, patch: null },
+    { type: 'job', job: analysis.job() },
+  ]);
   const library = createLibrary(db, config, events);
   const sessions = createSessions(db);
   const analysis = createAnalysis(config, events, () => library.refresh());

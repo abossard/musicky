@@ -1,4 +1,4 @@
-import type { Action, SessionState } from '../core/types';
+import { LABELS, type Action, type SessionState } from '../core/types';
 
 type Check = (value: unknown) => boolean;
 
@@ -8,35 +8,46 @@ const flag: Check = (v) => typeof v === 'boolean';
 const text: Check = (v) => typeof v === 'string' && v.trim() !== '' && v.length <= 1000;
 const optional = (check: Check): Check => (v) => v === undefined || check(v);
 const list = (check: Check, least = 0): Check => (v) => Array.isArray(v) && v.length >= least && v.length <= MANY && v.every(check);
-const map = (check: Check): Check => (v) => isPlain(v) && Object.values(v).every(check);
+const map = (check: Check, least = 0): Check => (v) => isPlain(v) && list(check, least)(Object.values(v));
+const between = (low: number, high: number): Check => (v) => typeof v === 'number' && v >= low && v <= high;
+const oneOf = (...values: unknown[]): Check => (v) => values.includes(v);
+const orNull = (check: Check): Check => (v) => v === null || check(v);
 const shape = (fields: Record<string, Check>): Check => (v) => isPlain(v) && Object.entries(fields).every(([name, check]) => check(v[name]));
 
 const isPlain = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const names = list(text);
 const ids = list(text, 1);
-const set = list(shape({ id: text, phase: text }));
+const set = list(shape({ id: text, phase: text, aside: optional(oneOf(true)) }));
 const targets = shape({ hidden: flag, visible: flag, cues: flag, list: flag });
-const state = shape({
-  scope: names,
-  phases: list(text, 1),
-  set,
-  tags: map(names),
-  groups: shape({ names: map(text), moves: map(whole), added: list(whole), merged: optional(map(whole)) }),
-  targets,
+const wish = shape({ minutes: between(1, 24 * 60), energy: list(between(1, 10), 2) });
+const state = shape({ scope: names, phases: list(text, 1), set, targets, wish });
+/** A place in a song, in seconds. A beat grid can start a moment before the file. */
+const seconds = between(-10, 24 * 3600);
+const edit = shape({
+  grid: optional(shape({ source: oneOf('virtualdj', 'person'), bpm: between(20, 400), period: between(0.1, 5), firstDownbeat: seconds })),
+  sections: optional(list(shape({ label: oneOf(...LABELS), at: seconds }), 1)),
 });
+const link = shape({ from: text, to: text, out: orNull(seconds), in: orNull(seconds), rating: oneOf(1, 2, 3), note: (v) => typeof v === 'string' && v.length <= 1000 });
 
 const ACTIONS: Record<Action['type'], Check> = {
   scope: shape({ folders: names }),
-  add: shape({ ids, at: optional(whole), phase: optional(text) }),
+  add: shape({ ids, at: optional(whole), phase: optional(text), aside: optional(flag) }),
   remove: shape({ ids }),
   move: shape({ ids, to: whole, phase: optional(text) }),
   phase: shape({ ids, phase: text }),
   replaceSet: shape({ set }),
+  route: shape({ ids: names }),
+  aside: shape({ ids, aside: flag }),
+  wish: shape({ wish }),
   addPhase: shape({ name: text, at: optional(whole) }),
   renamePhase: shape({ from: text, to: text }),
   removePhase: shape({ name: text }),
   movePhase: shape({ name: text, to: whole }),
+  edit: shape({ edits: map(orNull(edit), 1) }),
+  link: shape({ link }),
+  unlink: shape({ from: text, to: text }),
+  resetTags: shape({ ids }),
   tag: shape({ ids, tag: text, on: flag, before: map(names) }),
   renameGroup: shape({ group: whole, name: text }),
   mergeGroup: shape({ from: whole, into: whole }),

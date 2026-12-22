@@ -4,7 +4,7 @@ import { registerKeys } from '../../Help';
 import { player } from '../../player';
 import { act, getState, useStore } from '../../store';
 import { afterRemoval, extend, keepPresent, only, step, toggle, type Choice } from './choice';
-import { moveOne, moveTo, moveToPhase, parts, type Place } from './order';
+import { moveOne, moveTo, moveToPhase, onRoute, parts, type Place } from './order';
 import { useReach } from './useReach';
 import { useSetSound } from './useSetSound';
 
@@ -26,7 +26,8 @@ const rowOf = (id: TrackId) => `[data-id="${CSS.escape(id)}"]`;
 /** All work on the set: what is chosen, how it moves, and where the focus is after that. `list` is the element with the rows. */
 export function useSetEditor() {
   const list = useRef<HTMLDivElement>(null);
-  const state = useStore((s) => s.session.state);
+  const present = useStore((s) => s.session.state);
+  const state = useMemo(() => onRoute(present), [present]);
   const byId = useStore((s) => s.byId);
   const setParts = useMemo(() => parts(state, byId), [state, byId]);
   const ids = useMemo(() => state.set.map((s) => s.id), [state.set]);
@@ -48,7 +49,7 @@ export function useSetEditor() {
     reach(rowOf(choice.cursor));
   };
   const run = (change: (state: SessionState, ids: TrackId[]) => Action | null, moved: TrackId[]) => {
-    const action = change(getState().session.state, moved);
+    const action = change(onRoute(getState().session.state), moved);
     if (action) act(action);
     const cursor = choice.cursor && moved.includes(choice.cursor) ? choice.cursor : moved[0];
     if (cursor) choose({ cursor, anchor: cursor, chosen: new Set(moved) });

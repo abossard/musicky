@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
-import type { TrackDetail, TrackId } from '../core/types';
+import { useEffect, useMemo, useState } from 'react';
+import { withGrid } from '../core/edits';
+import type { Track, TrackDetail, TrackId } from '../core/types';
 import { api } from './api';
-import { attempt, getState, useStore } from './store';
+import { attempt } from './notice';
+import { getState, sourceOf, useStore } from './store';
 
 const KEEP = 50;
 
@@ -36,16 +38,16 @@ function fetchDetail(id: TrackId): Promise<TrackDetail> {
 /** Get the detail before the person needs it, for example on hover. */
 export const prefetch = (id: TrackId) => void fetchDetail(id).catch(() => undefined);
 
-/** The detail of one track, or null while it loads. */
-export function useTrackDetail(id: TrackId | null): TrackDetail | null {
+/** The detail of one track, in the bars of its beat grid, or null while it loads. The grid is the one of the library or the one of the person. */
+export function useTrackDetail(track: Track): TrackDetail | null {
+  const { id } = track;
   const version = useStore((s) => s.library.version);
   const [loaded, setLoaded] = useState<TrackDetail | null>(null);
   useEffect(() => {
-    if (!id) return;
     let wanted = true;
     void attempt(() => fetchDetail(id)).then((detail) => wanted && detail && setLoaded(detail));
     return () => void (wanted = false);
   }, [id, version]);
-  if (!id) return null;
-  return loaded?.id === id ? loaded : (cache.get(id)?.detail ?? null);
+  const detail = loaded?.id === id ? loaded : (cache.get(id)?.detail ?? null);
+  return useMemo(() => detail && withGrid(detail, sourceOf(id)?.grid ?? track.grid, track), [detail, id, track]);
 }

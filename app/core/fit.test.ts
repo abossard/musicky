@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest';
-import { describeFit, draftSet, energyCurve, fit, keyRelation, songName, suggest, tempoChange, withoutCopies } from './fit';
+import { draftSet, energyCurve, goalsAlong, suggest } from './draft';
+import { describeFit, fit, keyRelation, tempoChange } from './fit';
+import { newLink } from './graph';
 import { EMPTY_SESSION } from './session';
+import { songName, withoutCopies } from './songs';
 import type { Track } from './types';
 
 const track = (id: string, change: Partial<Track> & { bpm?: number } = {}): Track => ({
@@ -36,6 +39,29 @@ test('the fit in words', () => {
   expect(describeFit(fit(track('a'), track('b', { key: '9A', bpm: 125, x: 0.7 })))).toBe('neighbour key, tempo +0.8%, related sound');
   expect(describeFit(fit(track('a'), track('b', { key: null, x: null })))).toBe('key unknown, same tempo, sound unknown');
 });
+
+describe('voices in the change', () => {
+  // 100 bars: without an outro, the change is in the last 16 bars and starts at bar 1 of the second song.
+  const sings = (from: number, to: number) => Array.from({ length: 100 }, (_, bar) => (bar >= from && bar < to ? '7' : '1')).join('');
+  const at = (bar: number) => (bar * 4 * 60) / 124;
+  test.each<[string, string | undefined, string | undefined, { out: number | null; in: number | null }, number | null]>([
+    ['both sing for a moment', sings(80, 90), sings(0, 20), { out: null, in: null }, 6],
+    ['the first song is silent', sings(20, 80), sings(0, 20), { out: null, in: null }, 0],
+    ['the link starts the second song after its voice', sings(80, 100), sings(0, 20), { out: null, in: at(20) }, 0],
+    ['the link leaves the first song in its voice', sings(40, 60), sings(0, 20), { out: at(50), in: null }, 10],
+    ['no stems', undefined, sings(0, 20), { out: null, in: null }, null],
+  ])('%s', (_, a, b, places, bars) => {
+    const found = fit(track('a', { vocal: a }), track('b', { vocal: b }), 6, { ...newLink('a', 'b'), ...places });
+    expect(found.voices).toBe(bars);
+    expect(/two voices in/.test(describeFit(found))).toBe(!!bars);
+  });
+});
+
+test.each([
+  [[4, 8], 4, [4.5, 5.5, 6.5, 7.5]],
+  [[4, 8, 6], 3, [16 / 3, 8, 20 / 3]],
+  [[3, 9], 1, [6]],
+])('goals along the line %j for %d places', (energy, count, goals) => goalsAlong(energy, count).forEach((goal, i) => expect(goal).toBeCloseTo(goals[i])));
 
 describe('suggest', () => {
   const from = track('now');

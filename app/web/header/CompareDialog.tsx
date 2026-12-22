@@ -4,7 +4,8 @@ import type { SetItem, Snapshot, TrackId } from '../../core/types';
 import { Canvas } from '../Canvas';
 import { Dialog } from '../Dialog';
 import { drawStrip } from '../draw/strip';
-import { act, notify, useStore } from '../store';
+import { notify } from '../notice';
+import { act, useStore } from '../store';
 import { when } from './when';
 
 /** What changed between a snapshot and now, and the way back to the snapshot. */
@@ -12,11 +13,11 @@ export function CompareDialog({ snapshot, onClose }: { snapshot: Snapshot; onClo
   const now = useStore((s) => s.session.state);
   const before = snapshot.state;
   const difference = compareSets(before.set, now.set);
-  const { added, removed, phaseChanged } = difference;
+  const { added, removed, phaseChanged, asideChanged } = difference;
   // A track with a new phase also has a new place. It is in the list one time.
   const moved = difference.moved.filter((id) => !phaseChanged.includes(id));
   const others = otherChanges(before, now);
-  const sameSet = !(added.length + removed.length + moved.length + phaseChanged.length);
+  const sameSet = !(added.length + removed.length + moved.length + phaseChanged.length + asideChanged.length);
   const place = (set: SetItem[], id: TrackId) => set.findIndex((s) => s.id === id) + 1;
   const phase = (set: SetItem[], id: TrackId) => set.find((s) => s.id === id)!.phase;
 
@@ -42,6 +43,7 @@ export function CompareDialog({ snapshot, onClose }: { snapshot: Snapshot; onClo
           <Part title={`${count(removed.length, 'track')} removed`} ids={removed} text={(id) => `was at place ${place(before.set, id)}, ${phase(before.set, id)}`} />
           <Part title={`${count(moved.length, 'track')} moved`} ids={moved} text={(id) => `from place ${place(before.set, id)} to ${place(now.set, id)}`} />
           <Part title={`${count(phaseChanged.length, 'track')} in a different phase`} ids={phaseChanged} text={(id) => `from ${phase(before.set, id)} to ${phase(now.set, id)}, now at place ${place(now.set, id)}`} />
+          <Part title={`${count(asideChanged.length, 'track')} on or off the route`} ids={asideChanged} text={(id) => (now.set.find((s) => s.id === id)!.aside ? 'aside now' : 'on the route now')} />
         </div>
       </div>
     </Dialog>

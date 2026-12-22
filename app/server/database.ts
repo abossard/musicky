@@ -1,9 +1,10 @@
 import Sqlite from 'better-sqlite3';
+import { movePersonOutOfSessions } from './personMigration';
 
 export type Database = Sqlite.Database;
 
 /** Each entry runs once, in order. Never change an entry that is in use. Add a new one. */
-const MIGRATIONS = [
+const MIGRATIONS: (string | ((db: Database) => void))[] = [
   `
   CREATE TABLE tracks (
     id TEXT PRIMARY KEY,
@@ -55,6 +56,14 @@ const MIGRATIONS = [
   DROP TABLE own_lists;
   CREATE TABLE own_lists (session INTEGER NOT NULL, name TEXT NOT NULL COLLATE NOCASE, songs TEXT NOT NULL, PRIMARY KEY (session, name, songs)) WITHOUT ROWID;
   `,
+  `
+  -- What the person knows about the songs, for all sessions: one row for each edit, link and changed tag list, and one for the sound groups.
+  CREATE TABLE person (part TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (part, key)) WITHOUT ROWID;
+  CREATE TABLE person_version (version INTEGER NOT NULL);
+  INSERT INTO person_version VALUES (0);
+  ALTER TABLE steps ADD COLUMN person TEXT;   -- JSON: PersonChange, or NULL when the step changed only the session
+  `,
+  movePersonOutOfSessions,
 ];
 
 export function openDatabase(file: string): Database {
@@ -62,9 +71,10 @@ export function openDatabase(file: string): Database {
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
   const done = db.pragma('user_version', { simple: true }) as number;
-  MIGRATIONS.slice(done).forEach((sql, i) =>
+  MIGRATIONS.slice(done).forEach((entry, i) =>
     db.transaction(() => {
-      db.exec(sql);
+      if (typeof entry === 'string') db.exec(entry);
+      else entry(db);
       db.pragma(`user_version = ${done + i + 1}`);
     })(),
   );

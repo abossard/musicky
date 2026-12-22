@@ -33,14 +33,16 @@ export const api = {
   library: () => get<T.Library>('/library'),
   track: (id: T.TrackId) => get<T.TrackDetail>(`/tracks/${id}`),
 
+  person: () => get<T.PersonLayer>('/person'),
+
   sessions: () => get<T.SessionInfo[]>('/sessions'),
   session: (id: number) => get<T.Session>(`/sessions/${id}`),
   createSession: (name: string, copyOf?: number) => post<T.Session>('/sessions', { name, copyOf }),
   renameSession: (id: number, name: string) => call<T.Session>('PATCH', `/sessions/${id}`, { name }),
   deleteSession: (id: number) => call<void>('DELETE', `/sessions/${id}`),
-  act: (id: number, action: T.Action, step: number) => post<T.Session>(`/sessions/${id}/actions`, { action, step }),
-  undo: (id: number, step: number) => post<T.Session>(`/sessions/${id}/undo`, { step }),
-  redo: (id: number, step: number) => post<T.Session>(`/sessions/${id}/redo`, { step }),
+  act: (id: number, action: T.Action, step: number) => post<T.Changed>(`/sessions/${id}/actions`, { action, step }),
+  undo: (id: number, step: number) => post<T.Changed>(`/sessions/${id}/undo`, { step }),
+  redo: (id: number, step: number) => post<T.Changed>(`/sessions/${id}/redo`, { step }),
   saveSnapshot: (id: number, name: string) => post<T.Session>(`/sessions/${id}/snapshots`, { name }),
   deleteSnapshot: (id: number, snapshot: number) => call<T.Session>('DELETE', `/sessions/${id}/snapshots/${snapshot}`),
 

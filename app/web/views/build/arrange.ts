@@ -1,4 +1,6 @@
-import { energyCurve, energyOf, fit, phaseAt, songName } from '../../../core/fit';
+import { energyCurve, phaseAt } from '../../../core/draft';
+import { energyOf, fit } from '../../../core/fit';
+import { songName } from '../../../core/songs';
 import type { SessionState, SetItem, Track, TrackId } from '../../../core/types';
 
 /* Against the cost of a change in `fit`: a change that needs a check, two versions of one song in a row, one step of energy away from the goal. */

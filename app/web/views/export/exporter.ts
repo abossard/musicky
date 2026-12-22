@@ -1,7 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import type { ExportPlan, ExportRun } from '../../../core/types';
 import { api } from '../../api';
-import { attempt, getState, notify, useStore } from '../../store';
+import { attempt, notify } from '../../notice';
+import { getState, useStore } from '../../store';
 
 interface Exporting {
   /** The session that the plan and the runs belong to. */
@@ -66,12 +67,13 @@ const PAUSE = 300;
 /** The plan for the present session. It loads again a moment after the last change. */
 export function useExporter(): Exporting {
   const session = useStore((s) => s.session);
+  const person = useStore((s) => s.person);
   const version = useStore((s) => s.library.version);
   useEffect(() => {
     if (state.session !== session.id) set({ ...EMPTY, busy: state.busy });
     else set({ stale: true });
     const timer = setTimeout(check, state.plan ? PAUSE : 0);
     return () => clearTimeout(timer);
-  }, [session.id, session.state, session.step, version]);
+  }, [session.id, session.state, session.step, person, version]);
   return useSyncExternalStore(subscribe, () => state);
 }

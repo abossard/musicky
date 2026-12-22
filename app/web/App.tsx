@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import { count } from '../core/session';
 import { Deck } from './Deck';
 import { Header } from './Header';
+import { useNotice } from './notice';
 import { Safe } from './Safe';
 import { useStore, type View } from './store';
 import { Build } from './views/Build';
@@ -34,7 +35,7 @@ export function App() {
 
 /** One short message at a time. A server that does not answer is the message that stays. */
 function Notice() {
-  const notice = useStore((s) => s.notice);
+  const notice = useNotice();
   const unsaved = useStore((s) => s.unsaved);
   const { text, failed } = notice ?? { text: `Musicky does not answer. ${count(unsaved, 'change is', 'changes are')} not saved yet. This page tries again.`, failed: true };
   if (!notice && !unsaved) return null;

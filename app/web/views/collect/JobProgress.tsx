@@ -1,7 +1,7 @@
 import { IconPlayerStopFilled } from '@tabler/icons-react';
 import type { JobStatus } from '../../../core/types';
 import { api } from '../../api';
-import { attempt } from '../../store';
+import { attempt } from '../../notice';
 import './JobProgress.css';
 
 /** What a job does now, or how it ended. */

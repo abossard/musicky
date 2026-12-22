@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
 import { barLength } from '../../core/bars';
+import { inScope } from '../../core/session';
 import { hasKeyFocus } from '../focus';
 import { openHelp, viewOwns } from '../Help';
 import { player } from '../player';
-import { getState, goTo, load, scopeTracks, VIEWS } from '../store';
+import { getState, goTo, load, VIEWS } from '../store';
 import { positionOf } from './position';
 
 const NAMES: Record<string, string> = { ' ': 'Space', ArrowLeft: 'Left', ArrowRight: 'Right' };
@@ -32,7 +33,8 @@ function jump(bars: number) {
 }
 
 function playRandom() {
-  const tracks = scopeTracks().filter((t) => !t.missing && t.id !== getState().current);
+  const { tracks: all, session, current: loaded } = getState();
+  const tracks = all.filter((t) => inScope(t, session.state) && !t.missing && t.id !== loaded);
   const track = tracks[Math.floor(Math.random() * tracks.length)];
   if (!track) return;
   load(track.id);

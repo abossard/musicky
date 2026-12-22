@@ -4,7 +4,8 @@ import { barTime, clock } from '../../../core/bars';
 import type { ExportRun, HiddenTag as Tag, Track, TrackDetail } from '../../../core/types';
 import { api } from '../../api';
 import { COLOR } from '../../draw/strip';
-import { attempt, useStore } from '../../store';
+import { attempt } from '../../notice';
+import { useStore } from '../../store';
 
 /** What the hidden tag of the loaded track contains, in readable form. `runs` are the writes that can change it. */
 export function HiddenTag({ runs }: { runs: ExportRun[] }) {

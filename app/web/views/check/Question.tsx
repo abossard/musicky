@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import type { Probe } from '../../../core/types';
 import { clipUrl } from '../../api';
 import { player, usePlaying } from '../../player';
-import { useStore } from '../../store';
+import { sourceOf, useStore } from '../../store';
 import { prefetch } from '../../trackDetail';
 import { Picture } from './Picture';
 import { answeredLabel, barAnswer, isAboutGrid, keyOf, otherLabels, textOf } from './probe';
@@ -22,7 +22,8 @@ function excerptUrl(probe: Probe, play: Probe['plays'][number], clicks: boolean)
 
 export function Question({ round, index, goTo, answer }: OpenRound & { round: NonNullable<OpenRound['round']> }) {
   const probe = round.probes[index];
-  const track = useStore((s) => s.byId.get(probe.track));
+  // The question is about the analysis, so the edits of the person do not count here.
+  const track = useStore(() => sourceOf(probe.track));
   const sound = usePlaying();
   const [wanted, setWanted] = useState(0);
   const [clicks, setClicks] = useChoice('clicks', false);

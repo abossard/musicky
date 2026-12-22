@@ -1,4 +1,6 @@
 /** The words of Musicky. Every part of the app uses these types. See docs/glossary.md. */
+import type { TrackEdit } from './edits';
+import type { Link, LinkId } from './graph';
 
 export type TrackId = string;
 export type GroupId = number;
@@ -51,6 +53,8 @@ export interface Track {
   loud: string;
   /** Mean level of the vocal stem, 0 to 1. Missing when the stems are not measured. */
   vocals?: number;
+  /** The voice in each bar as one digit, 0 to 9. Missing when the stems are not measured. */
+  vocal?: string;
   /** Position on the sound map, 0 to 1. Null until the map has the track. */
   x: number | null;
   y: number | null;
@@ -127,6 +131,8 @@ export interface HiddenTag {
 export interface SetItem {
   id: TrackId;
   phase: string;
+  /** The song is in the set but not on the route. The route is all other songs, in the order of the set. */
+  aside?: true;
 }
 
 export interface ExportTargets {
@@ -136,40 +142,93 @@ export interface ExportTargets {
   list: boolean;
 }
 
-/** All the work of the person. Plain data: each change makes a new state. */
+/** What the person wants from the route. */
+export interface Wish {
+  minutes: number;
+  /** Energy goals, 1 to 10, at equal distances from the start to the end of the route. At least two. */
+  energy: number[];
+}
+
+/** The work of the person in one session. Plain data: each change makes a new state. */
 export interface SessionState {
   /** Folders in the session. Empty means all. */
   scope: string[];
   phases: string[];
   set: SetItem[];
-  /** Tags that replace the tags of the library for a track. */
-  tags: Record<TrackId, string[]>;
-  /**
-   * Changes to the sound groups. `added` holds groups made by a split. `moves` holds single tracks.
-   * `merged` says which group a whole group went into, so music that comes later goes there too.
-   */
-  groups: { names: Record<GroupId, string>; moves: Record<TrackId, GroupId>; added: GroupId[]; merged?: Record<GroupId, GroupId> };
   targets: ExportTargets;
+  wish: Wish;
 }
 
+/**
+ * Changes to the sound groups. `added` holds groups made by a split. `moves` holds single tracks.
+ * `merged` says which group a whole group went into, so music that comes later goes there too.
+ */
+export interface Groups {
+  names: Record<GroupId, string>;
+  moves: Record<TrackId, GroupId>;
+  added: GroupId[];
+  merged?: Record<GroupId, GroupId>;
+}
+
+/** What the person knows about the songs. One layer for all sessions, on top of the source. */
+export interface Person {
+  edits: Record<TrackId, TrackEdit>;
+  links: Record<LinkId, Link>;
+  /** Tags that replace the tags of the library for a track. */
+  tags: Record<TrackId, string[]>;
+  groups: Groups;
+}
+
+/** New values for some entries of the layer. Null takes an entry away, so the original is back. */
+export interface PersonPatch {
+  edits?: Record<TrackId, TrackEdit | null>;
+  links?: Record<LinkId, Link | null>;
+  tags?: Record<TrackId, string[] | null>;
+  groups?: Groups;
+}
+
+/** The layer as the server keeps it. The version rises with each change. */
+export interface PersonLayer {
+  version: number;
+  person: Person;
+}
+
+/** Each action is one step with undo, also when it changes the layer of the person. */
 export type Action =
   | { type: 'scope'; folders: string[] }
-  | { type: 'add'; ids: TrackId[]; at?: number; phase?: string }
+  /** `at` is a place on the route. With `aside`, the songs come into the set but not on the route. */
+  | { type: 'add'; ids: TrackId[]; at?: number; phase?: string; aside?: boolean }
   | { type: 'remove'; ids: TrackId[] }
-  /** Without a phase, the tracks stay in their phase. */
+  /** The songs go to this place on the route. Without a phase, they stay in their phase. */
   | { type: 'move'; ids: TrackId[]; to: number; phase?: string }
   | { type: 'phase'; ids: TrackId[]; phase: string }
   | { type: 'replaceSet'; set: SetItem[] }
+  /** These songs, in this order, are the route. A new song comes into the set, and all other songs of the set go aside. */
+  | { type: 'route'; ids: TrackId[] }
+  | { type: 'aside'; ids: TrackId[]; aside: boolean }
+  | { type: 'wish'; wish: Wish }
   | { type: 'addPhase'; name: string; at?: number }
   | { type: 'renamePhase'; from: string; to: string }
   | { type: 'removePhase'; name: string }
   | { type: 'movePhase'; name: string; to: number }
+  | { type: 'targets'; targets: ExportTargets }
+  | { type: 'restore'; state: SessionState; name: string }
+  | PersonAction;
+
+/** These actions change the layer of the person, so all sessions see the result. */
+export type PersonAction =
+  /** The full edit of each track. Null brings the original back. */
+  | { type: 'edit'; edits: Record<TrackId, TrackEdit | null> }
+  /** Makes the link, or replaces the link between the same songs. */
+  | { type: 'link'; link: Link }
+  | { type: 'unlink'; from: TrackId; to: TrackId }
+  /** `before` holds the tags that the person sees now. */
   | { type: 'tag'; ids: TrackId[]; tag: string; on: boolean; before: Record<TrackId, string[]> }
+  /** The tags of the library are back. */
+  | { type: 'resetTags'; ids: TrackId[] }
   | { type: 'renameGroup'; group: GroupId; name: string }
   | { type: 'mergeGroup'; from: GroupId; into: GroupId }
-  | { type: 'splitGroup'; into: GroupId; ids: TrackId[]; name: string }
-  | { type: 'targets'; targets: ExportTargets }
-  | { type: 'restore'; state: SessionState; name: string };
+  | { type: 'splitGroup'; into: GroupId; ids: TrackId[]; name: string };
 
 export interface SessionInfo {
   id: number;
@@ -192,6 +251,21 @@ export interface Session extends SessionInfo {
   undo: string | null;
   redo: string | null;
   snapshots: Snapshot[];
+}
+
+/** The answer to an action, undo and redo. */
+export interface Changed {
+  session: Session;
+  /** What changed in the layer of the person, or null. */
+  person: PersonNews | null;
+  /** Undo and redo: what they left as it is, because it changed later. Words that fit into "... stays". Null: nothing. */
+  stays: string | null;
+}
+
+/** The entries that made this version from the version before. Null: ask for the layer when you have a different version. */
+export interface PersonNews {
+  version: number;
+  patch: PersonPatch | null;
 }
 
 /** One planned write to one track. The person sees this before anything is written. */
@@ -291,4 +365,8 @@ export interface NewFiles {
 }
 
 /** The server sends these over /api/events when something changes. */
-export type ServerEvent = { type: 'library'; version: string } | { type: 'job'; job: JobStatus } | { type: 'session'; id: number; step: number };
+export type ServerEvent =
+  | { type: 'library'; version: string }
+  | { type: 'job'; job: JobStatus }
+  | { type: 'session'; id: number; step: number }
+  | ({ type: 'person' } & PersonNews);

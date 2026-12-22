@@ -4,7 +4,7 @@ import { count } from '../../../core/session';
 import type { FolderListing } from '../../../core/types';
 import { api } from '../../api';
 import { Dialog } from '../../Dialog';
-import { attempt } from '../../store';
+import { attempt } from '../../notice';
 
 const LAST = 'musicky.collect.folder';
 

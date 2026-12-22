@@ -8,7 +8,7 @@ import { Cover } from '../../Cover';
 import { drawStrip } from '../../draw/strip';
 import { hasKeyFocus } from '../../focus';
 import { player, usePlaying } from '../../player';
-import { act, addToSet, load, useStore } from '../../store';
+import { act, load, useStore } from '../../store';
 import type { Sorted } from './find';
 import { watchLongPress } from './longPress';
 import { VirtualList } from './VirtualList';
@@ -123,7 +123,7 @@ export function Results({ found, fits, notesUnplaced, selected, onSelect, onChoo
   const onClick = (event: MouseEvent) => {
     const track = trackOf(event);
     if (!track) return;
-    if ((event.target as Element).closest('button')) return inSet.has(track.id) ? act({ type: 'remove', ids: [track.id] }) : addToSet([track.id]);
+    if ((event.target as Element).closest('button')) return inSet.has(track.id) ? act({ type: 'remove', ids: [track.id] }) : act({ type: 'add', ids: [track.id] });
     if (event.shiftKey) return selectRange(place(track.id));
     anchor.current = track.id;
     if (event.metaKey || event.ctrlKey) return onChoose(track.id);

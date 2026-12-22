@@ -10,7 +10,7 @@ import { Overview } from './deck/Overview';
 import { usePosition } from './deck/position';
 import { Help } from './Help';
 import { player, usePlaying } from './player';
-import { addToSet, useStore } from './store';
+import { act, useStore } from './store';
 import { useTrackDetail } from './trackDetail';
 
 const OPEN_KEY = 'musicky.deck.open';
@@ -31,7 +31,7 @@ export function Deck() {
 }
 
 function Loaded({ track }: { track: Track }) {
-  const detail = useTrackDetail(track.id);
+  const detail = useTrackDetail(track);
   const isPhone = useMedia('(max-width: 700px)');
   const isTall = useMedia('(min-height: 900px)');
   const [open, setOpen] = useState(() => localStorage.getItem(OPEN_KEY) === 'yes');
@@ -108,7 +108,7 @@ function SetButton({ track }: { track: Track }) {
       </span>
     );
   return (
-    <button onClick={() => addToSet([track.id])}>
+    <button onClick={() => act({ type: 'add', ids: [track.id] })}>
       <IconPlus size={18} stroke={1.75} /> <span className="word">Add to set</span>
     </button>
   );

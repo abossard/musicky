@@ -1,10 +1,14 @@
+import { applyToPerson, difference, withPatch } from '../core/person';
 import { apply, describe, sameData } from '../core/session';
-import type { Action, Session, SessionState } from '../core/types';
+import type { Action, Changed, Person, PersonLayer, PersonNews, Session, SessionState } from '../core/types';
 import { api, ApiError, NO_ANSWER, noAnswer } from './api';
 
 export interface SavingEvents {
-  /** The open session, with the changes that the server does not have yet. `unsaved` is their number when the server does not answer, else 0. */
-  onSession(session: Session, unsaved: number): void;
+  /**
+   * The open session and the layer of the person, with the changes that the server does not have yet.
+   * `unsaved` is their number when the server does not answer, else 0.
+   */
+  onWork(session: Session, person: Person, unsaved: number): void;
   onNews(text: string, failed?: boolean): void;
 }
 
@@ -22,11 +26,12 @@ const CHANGED_ELSEWHERE = 409;
  * A change waits in a list until the server has it, so it survives a server that is away and a change in a second window.
  * To send a change two times is safe: each action names its result, such as "this track at place 3".
  */
-export function createSaving({ onSession, onNews }: SavingEvents) {
-  /** What the server knows about each session that was open. */
+export function createSaving({ onWork, onNews }: SavingEvents) {
+  /** What the server knows about each session that was open, and about the layer of the person. */
   const saved = new Map<number, Session>();
+  let layer: PersonLayer;
   let open = 0;
-  let shown: SessionState | null = null;
+  let shown: { state: SessionState; person: Person } | null = null;
   let waiting: Change[] = [];
   let isAway = false;
   let queue: Promise<unknown> = Promise.resolve();
@@ -36,9 +41,10 @@ export function createSaving({ onSession, onNews }: SavingEvents) {
     const actions = waiting.filter((change) => change.session === open).map((change) => change.action);
     const last = actions.at(-1);
     const state = actions.reduce(apply, session.state);
-    // The same object for the same data: the views do not draw again only because the server answers.
-    shown = shown && sameData(shown, state) ? shown : state;
-    onSession({ ...session, state: shown, ...(last && { undo: describe(last), redo: null }) }, isAway ? waiting.length : 0);
+    // All sessions share the layer of the person, so the changes from the session before are in it too.
+    const person = waiting.reduce((now, change) => applyToPerson(now, change.action), layer.person);
+    shown = shown ? { state: sameData(shown.state, state) ? shown.state : state, person: keepObjects(shown.person, person) } : { state, person };
+    onWork({ ...session, state: shown.state, ...(last && { undo: describe(last), redo: null }) }, shown.person, isAway ? waiting.length : 0);
   }
 
   function inOrder(work: () => Promise<void>): Promise<void> {
@@ -47,13 +53,24 @@ export function createSaving({ onSession, onNews }: SavingEvents) {
     return done;
   }
 
+  /** News can come two times or not at all: with the answer to a change, and for all windows. */
+  async function takePerson({ version, patch }: PersonNews) {
+    if (version <= layer.version) return;
+    layer = patch && version === layer.version + 1 ? { version, person: withPatch(layer.person, patch) } : await api.person();
+  }
+
+  async function take({ session, person }: Changed) {
+    saved.set(session.id, session);
+    if (person) await takePerson(person);
+  }
+
   /** Try until the server has the change. An error that the server gives as an answer ends it. */
   async function deliver({ session, action }: Change) {
     for (let isOld = false; ; ) {
       try {
         if (isOld) saved.set(session, await api.session(session));
         isOld = false;
-        saved.set(session, await api.act(session, action, saved.get(session)!.step));
+        await take(await api.act(session, action, saved.get(session)!.step));
         break;
       } catch (error) {
         const { status } = error as ApiError;
@@ -72,28 +89,33 @@ export function createSaving({ onSession, onNews }: SavingEvents) {
   }
 
   /** Work that only the server can do. It starts after all changes before it are saved. */
-  async function ask(work: () => Promise<Session>, opens: boolean) {
+  async function ask(work: () => Promise<void>) {
     if (isAway) throw noAnswer();
     await inOrder(async () => {
-      const session = await work();
-      saved.set(session.id, session);
-      if (opens) open = session.id;
+      await work();
       show();
     });
   }
 
+  /** Look for a change from a different window. The news about the own changes come here too, so the answers to them come first. */
+  const listen = (work: () => Promise<void>) => inOrder(work).catch(() => undefined); // The next change or the next connection tries again.
+
   return {
-    /** Look for a change from a different window. The news about the own changes come here too, so the answers to them come first. */
-    async look(news?: { id: number; step: number }) {
-      await inOrder(async () => {
+    onSessionNews: (news?: { id: number; step: number }) =>
+      listen(async () => {
         const known = saved.get(open)!;
         if (news && (news.id !== open || news.step === known.step)) return;
         saved.set(open, await api.session(open));
         show();
-      }).catch(() => undefined); // The next change or the next connection tries again.
-    },
+      }),
+    onPersonNews: (news: PersonNews) =>
+      listen(async () => {
+        const before = layer;
+        await takePerson(news);
+        if (layer !== before) show();
+      }),
     act(action: Action) {
-      if (!shown || apply(shown, action) === shown) return;
+      if (!shown || (apply(shown.state, action) === shown.state && applyToPerson(shown.person, action) === shown.person)) return;
       const change = { session: open, action };
       waiting.push(change);
       show();
@@ -103,11 +125,35 @@ export function createSaving({ onSession, onNews }: SavingEvents) {
         show();
       });
     },
-    /** Undo, redo, and snapshots. `work` gets the session as the server knows it. */
-    change(work: (saved: Session) => Promise<Session>) {
+    /** Rename and snapshots. `work` gets the session as the server knows it. It belongs to the session that is open now. */
+    change(work: (saved: Session) => Promise<Session>): Promise<void> {
       const session = open;
-      return ask(() => work(saved.get(session)!), false);
+      return ask(async () => void saved.set(session, await work(saved.get(session)!)));
     },
-    open: (find: () => Promise<Session>) => ask(find, true),
+    /** Undo and redo. */
+    async step(work: (saved: Session) => Promise<Changed>): Promise<{ moved: boolean; stays: string | null }> {
+      const session = open;
+      const result = { moved: false, stays: null as string | null };
+      await ask(async () => {
+        const before = saved.get(session)!;
+        const answer = await work(before);
+        await take(answer);
+        Object.assign(result, { moved: answer.session.step !== before.step, stays: answer.stays });
+      });
+      return result;
+    },
+    open: (find: () => Promise<Session>) =>
+      ask(async () => {
+        const session = await find();
+        layer ??= await api.person();
+        saved.set(session.id, session);
+        open = session.id;
+      }),
   };
+}
+
+/** The new data with the objects of the old data where nothing changed. So the views draw only what is different, and nothing when the server only confirms. */
+function keepObjects(old: Person, now: Person): Person {
+  const change = old === now ? null : difference(old, now);
+  return change ? withPatch(old, change.after) : old;
 }

@@ -1,5 +1,5 @@
 import { bpmText } from '../../../core/bars';
-import { apply } from '../../../core/session';
+import { apply, routeOf } from '../../../core/session';
 import type { Action, SessionState, Track, TrackId } from '../../../core/types';
 
 export interface Row {
@@ -16,6 +16,9 @@ export interface Part {
   rows: Row[];
   seconds: number;
 }
+
+/** The list shows the route. The songs that are aside are not in it. */
+export const onRoute = (state: SessionState): SessionState => (state.set.some((s) => s.aside) ? { ...state, set: routeOf(state.set) } : state);
 
 export function parts({ phases, set }: SessionState, byId: Map<TrackId, Track>): Part[] {
   const rows = set.map((item, place) => ({ id: item.id, track: byId.get(item.id), place }));

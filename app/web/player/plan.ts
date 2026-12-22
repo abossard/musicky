@@ -1,4 +1,6 @@
-import { barLength, barTime, firstOf, highlightBar } from '../../core/bars';
+import { barLength, barTime, highlightBar } from '../../core/bars';
+import { AROUND, changeBetween } from '../../core/change';
+import type { Link } from '../../core/graph';
 import type { Track } from '../../core/types';
 
 /** One excerpt of a track on the timeline of a mix. All values are in seconds. */
@@ -44,45 +46,23 @@ export function dropPart(track: Track, previous: Part | null): Part {
   return { ...WHOLE, track, from: drop - lead, to, at: hit - lead, fadeIn: previous ? lead : 0, fadeOut: Math.min(bar, to - drop) };
 }
 
-const LEAD = 8;
-const AFTER = 8;
-
-/** Bars of `to` that pass during one bar of `from`: 2 or 0.5 when half or double time needs the smaller change of tempo. */
-export function foldOf(from: Track, to: Track): number {
-  const change = (fold: number) => Math.abs(Math.log2((to.grid.period * fold) / from.grid.period));
-  return [1, 2, 0.5].reduce((best, fold) => (change(fold) < change(best) ? fold : best));
-}
-
-/** The server cuts excerpts up to this length, in seconds. */
-const LONGEST = 60;
-
-/** A phrase, or a part of it when a track is short or very slow. */
-function overlapBars(from: Track, to: Track, fold: number): number {
-  const bar = Math.max(barLength(from.grid), barLength(to.grid) * fold);
-  const most = Math.min(from.bars / 2, to.bars / fold / 2, LONGEST / bar - Math.max(LEAD, AFTER));
-  return [16, 8, 4, 2].find((bars) => bars <= most) ?? 1;
-}
-
 /** How `from` goes into `to`. Both parts have the tempo of `from`, and their downbeats are at the same time. */
-export function transitionParts(from: Track, to: Track): [Part, Part] {
+export function transitionParts(from: Track, to: Track, link?: Link | null): [Part, Part] {
   const bar = barLength(from.grid);
-  const fold = foldOf(from, to);
-  const overlap = overlapBars(from, to, fold);
-  const outro = firstOf(from, 'outro')?.start ?? from.bars;
-  const mix = Math.min(outro, from.bars - overlap);
-  const lead = Math.min(LEAD, mix);
-  const after = Math.min(AFTER, to.bars / fold - overlap);
-  const swap = (lead + overlap / 2) * bar;
+  const { out, in: start, bars, fold } = changeBetween(from, to, link);
+  const lead = Math.min(AROUND, out);
+  const after = Math.min(AROUND, (to.bars - start) / fold - bars);
+  const swap = (lead + bars / 2) * bar;
   return [
-    { ...WHOLE, track: from, from: barTime(from.grid, mix - lead), to: barTime(from.grid, mix + overlap), fadeOut: overlap * bar, bassOut: swap },
+    { ...WHOLE, track: from, from: barTime(from.grid, out - lead), to: barTime(from.grid, out + bars), fadeOut: bars * bar, bassOut: swap },
     {
       ...WHOLE,
       track: to,
-      from: barTime(to.grid, 0),
-      to: barTime(to.grid, (overlap + after) * fold),
+      from: barTime(to.grid, start),
+      to: barTime(to.grid, start + (bars + after) * fold),
       at: lead * bar,
       rate: (to.grid.period * fold) / from.grid.period,
-      fadeIn: overlap * bar,
+      fadeIn: bars * bar,
       fadeOut: bar,
       bassIn: swap,
     },

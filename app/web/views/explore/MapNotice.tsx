@@ -1,6 +1,7 @@
 import { count } from '../../../core/session';
 import { api } from '../../api';
-import { attempt, useStore } from '../../store';
+import { attempt } from '../../notice';
+import { useStore } from '../../store';
 
 /** Says that tracks have no place on the map, and starts the work that gives them one. */
 export function MapNotice({ unplaced, total, only, onOnly }: { unplaced: number; total: number; only: boolean; onOnly(only: boolean): void }) {

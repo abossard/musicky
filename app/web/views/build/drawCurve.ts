@@ -1,4 +1,5 @@
-import { energyCurve, energyOf } from '../../../core/fit';
+import { energyCurve } from '../../../core/draft';
+import { energyOf } from '../../../core/fit';
 import type { Track } from '../../../core/types';
 import { DIM, INK, prepare } from '../../draw/strip';
 import type { Row } from './order';

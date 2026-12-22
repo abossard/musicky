@@ -5,7 +5,7 @@ import { playFile, prepareFile } from './player/files';
 import { dropParts, playClip, playMix, transition } from './player/mix';
 import type { Sound, SoundEvents } from './player/output';
 import { dropPart, startOf, transitionParts } from './player/plan';
-import { notify } from './store';
+import { notify } from './notice';
 
 /** What the person hears now. */
 export interface Playing {

@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
-import { count } from '../../../core/session';
+import { count, inScope } from '../../../core/session';
 import { Canvas } from '../../Canvas';
 import { firstInDialog } from '../../focus';
-import { act, load, notify, scopeTracks, useStore } from '../../store';
+import { notify } from '../../notice';
+import { act, load, useStore } from '../../store';
 import { draft, estimateCount, LIMITS, type Goal } from './draft';
 import './DraftForm.css';
 import { drawCurve, plannedPoints } from './drawCurve';
@@ -14,7 +15,7 @@ export function DraftForm({ onDone }: { onDone?: () => void }) {
   const tracks = useStore((s) => s.tracks);
   const scope = useStore((s) => s.session.state.scope);
   const phases = useStore((s) => s.session.state.phases);
-  const pool = useMemo(() => scopeTracks().filter((t) => !t.missing), [tracks, scope]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pool = useMemo(() => tracks.filter((t) => inScope(t, { scope }) && !t.missing), [tracks, scope]);
   const [goal, setGoal] = useState(START.minutes);
   const { min, max } = LIMITS[goal.unit];
   const known = goal.amount >= min && goal.amount <= max;

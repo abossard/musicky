@@ -1,7 +1,8 @@
 import { open, readFile, realpath, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import { sessionGroups, sessionTracks } from '../core/session';
+import { shownGroups, shownTrack } from '../core/layers';
+import { routeOf } from '../core/session';
 import { VIRTUALDJ, type ExportPlan, type ExportRun, type ExportTargets, type Track, type TrackId } from '../core/types';
 import { putBack, readBackup, removeLeftovers, repair, writeWithBackup, type Entry } from './backup';
 import type { Config } from './config';
@@ -14,7 +15,7 @@ import type { Sessions } from './sessions';
 import { UserError } from './userError';
 import { changeVirtualDj, chooseListName, isVirtualDjOpen, readVirtualDj, sectionCues, withoutExport, type OwnSongs, type SongWish, type VirtualDjChange } from './virtualdj';
 
-/** Writes the set of a session to the MP3 files and to VirtualDJ, and can take each write back. */
+/** Writes the route of a session to the MP3 files and to VirtualDJ, and can take each write back. */
 export interface Exporter {
   plan(session: number): Promise<ExportPlan>;
   run(session: number): Promise<ExportRun>;
@@ -171,10 +172,11 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
     const { name, state } = sessions.get(session);
     const { targets, set } = state;
     const known = library.read();
-    const shown = sessionTracks(known.tracks, state);
+    const { person } = sessions.person();
+    const shown = known.tracks.map((t) => shownTrack(t, person));
     const tracks = new Map(shown.map((t) => [t.id, t]));
-    const groups = new Map(sessionGroups(known.groups, state, shown).map((g) => [g.id, g.name]));
-    const items = await forEach(set, ({ id, phase }) => {
+    const groups = new Map(shownGroups(known.groups, person, shown).map((g) => [g.id, g.name]));
+    const items = await forEach(routeOf(set), ({ id, phase }) => {
       const track = tracks.get(id);
       return prepareTrack(id, track, { phase, group: groups.get(track?.group ?? NaN) || null }, targets, at);
     });

@@ -1,9 +1,11 @@
 import type { FastifyInstance } from 'fastify';
+import { applyToPerson, difference, replay, type PersonChange } from '../core/person';
 import { apply, describe, EMPTY_SESSION } from '../core/session';
-import type { Action, Session, SessionInfo, SessionState, Snapshot } from '../core/types';
+import type { Action, Changed, PersonLayer, Session, SessionInfo, SessionState, Snapshot } from '../core/types';
 import { isAction, isConsistent } from './actions';
 import type { Database } from './database';
 import type { Events } from './events';
+import { createPersonStore } from './personStore';
 import { UserError } from './userError';
 
 export interface Sessions {
@@ -14,9 +16,12 @@ export interface Sessions {
   rename(id: number, name: string): Session;
   delete(id: number): void;
   /** `step` is the step that the browser knows. A different step in the database means that another window made a change: error 409. */
-  act(id: number, action: Action, step: number): Session;
-  undo(id: number, step: number): Session;
-  redo(id: number, step: number): Session;
+  act(id: number, action: Action, step: number): Changed;
+  /** An entry in the layer of the person that changed after this step, for example in a different session, stays as it is. */
+  undo(id: number, step: number): Changed;
+  redo(id: number, step: number): Changed;
+  /** What the person knows about the songs, for all sessions. */
+  person(): PersonLayer;
   saveSnapshot(id: number, name: string): Session;
   deleteSnapshot(id: number, snapshot: number): Session;
 }
@@ -27,6 +32,8 @@ interface Step {
   step: number;
   label: string;
   state: string;
+  /** PersonChange, or null when the step changed only the session. */
+  person: string | null;
 }
 
 /**
@@ -38,12 +45,13 @@ export function createSessions(db: Database): Sessions {
     FROM sessions s JOIN steps p ON p.session = s.id AND p.step = s.step`;
   const allInfos = db.prepare<[], SessionInfo & { step: number }>(`${infos} ORDER BY s.updated DESC, s.id DESC`);
   const oneInfo = db.prepare<[number], SessionInfo & { step: number }>(`${infos} WHERE s.id = ?`);
-  const stepAt = db.prepare<[number, number], Step>('SELECT step, label, state FROM steps WHERE session = ? AND step = ?');
-  const stepBefore = db.prepare<[number, number], Step>('SELECT step, label, state FROM steps WHERE session = ? AND step < ? ORDER BY step DESC LIMIT 1');
-  const stepAfter = db.prepare<[number, number], Step>('SELECT step, label, state FROM steps WHERE session = ? AND step > ? ORDER BY step LIMIT 1');
+  const stepAt = db.prepare<[number, number], Step>('SELECT step, label, state, person FROM steps WHERE session = ? AND step = ?');
+  const stepBefore = db.prepare<[number, number], Step>('SELECT step, label, state, person FROM steps WHERE session = ? AND step < ? ORDER BY step DESC LIMIT 1');
+  const stepAfter = db.prepare<[number, number], Step>('SELECT step, label, state, person FROM steps WHERE session = ? AND step > ? ORDER BY step LIMIT 1');
   const snapshotsOf = db.prepare<[number], Omit<Snapshot, 'state'> & { state: string }>('SELECT id, name, created, state FROM snapshots WHERE session = ? ORDER BY id');
   const pointTo = db.prepare('UPDATE sessions SET step = ?, updated = ? WHERE id = ?');
   const now = () => new Date().toISOString();
+  const layer = createPersonStore(db);
 
   function info(id: number) {
     const row = oneInfo.get(id);
@@ -53,11 +61,11 @@ export function createSessions(db: Database): Sessions {
 
   const stateOf = (id: number): SessionState => JSON.parse(stepAt.get(id, info(id).step)!.state);
 
-  function addStep(id: number, label: string, state: SessionState, present: number) {
+  function addStep(id: number, label: string, state: SessionState, present: number, person: PersonChange | null = null) {
     const { newest } = db.prepare<[number], { newest: number | null }>('SELECT MAX(step) AS newest FROM steps WHERE session = ?').get(id)!;
     const step = (newest ?? -1) + 1;
     db.prepare('DELETE FROM steps WHERE session = ? AND step > ?').run(id, present);
-    db.prepare('INSERT INTO steps (session, step, label, state, at) VALUES (?, ?, ?, ?, ?)').run(id, step, label, JSON.stringify(state), now());
+    db.prepare('INSERT INTO steps (session, step, label, state, person, at) VALUES (?, ?, ?, ?, ?, ?)').run(id, step, label, JSON.stringify(state), person && JSON.stringify(person), now());
     db.prepare('DELETE FROM steps WHERE session = ? AND step NOT IN (SELECT step FROM steps WHERE session = ? ORDER BY step DESC LIMIT ?)').run(id, id, KEPT_STEPS);
     pointTo.run(step, now(), id);
   }
@@ -81,10 +89,15 @@ export function createSessions(db: Database): Sessions {
     return step;
   }
 
-  const goTo = (id: number, target: Step | undefined): Session => {
-    if (target) pointTo.run(target.step, now(), id);
-    return get(id);
-  };
+  /** Go to the step before or after the present one. The change of the person layer is in the later one of the two steps. */
+  function goTo(id: number, target: Step | undefined, change: string | null | undefined, isUndo: boolean): Changed {
+    if (!target) return { session: get(id), person: null, stays: null };
+    pointTo.run(target.step, now(), id);
+    if (!change) return { session: get(id), person: null, stays: null };
+    const { before, after } = JSON.parse(change) as PersonChange;
+    const { patch, stays } = replay(layer.read().person, isUndo ? after : before, isUndo ? before : after);
+    return { session: get(id), person: layer.write(patch), stays };
+  }
 
   return {
     list: () => allInfos.all().map(({ id, name, tracks, updated }) => ({ id, name, tracks, updated })),
@@ -112,11 +125,20 @@ export function createSessions(db: Database): Sessions {
       const before = stateOf(id);
       const after = apply(before, action);
       if (!isConsistent(after)) throw new UserError('Musicky cannot make this change. The set stays as it was.');
-      if (after !== before) addStep(id, describe(action), after, present);
-      return get(id);
+      const { person } = layer.read();
+      const change = difference(person, applyToPerson(person, action));
+      if (after !== before || change) addStep(id, describe(action), after, present, change);
+      return { session: get(id), person: change && layer.write(change.after), stays: null };
     }),
-    undo: db.transaction((id: number, step: number) => goTo(id, stepBefore.get(id, presentStep(id, step)))),
-    redo: db.transaction((id: number, step: number) => goTo(id, stepAfter.get(id, presentStep(id, step)))),
+    undo: db.transaction((id: number, step: number) => {
+      const present = presentStep(id, step);
+      return goTo(id, stepBefore.get(id, present), stepAt.get(id, present)!.person, true);
+    }),
+    redo: db.transaction((id: number, step: number) => {
+      const next = stepAfter.get(id, presentStep(id, step));
+      return goTo(id, next, next?.person, false);
+    }),
+    person: layer.read,
     saveSnapshot: db.transaction((id: number, name: string) => {
       const state = JSON.stringify(stateOf(id));
       db.prepare('INSERT INTO snapshots (session, name, state, created) VALUES (?, ?, ?, ?)').run(id, name, state, now());
@@ -145,12 +167,15 @@ function nameFrom(body: unknown): string {
 export function registerSessions(server: FastifyInstance, sessions: Sessions, events: Events) {
   type Request = { Params: { id: string; snapshot: string }; Body: Record<string, unknown> | null };
   const session = '/api/sessions/:id';
-  /** A second window with the same session shows the change at once. */
-  const tell = (changed: Session) => {
-    events.send({ type: 'session', id: changed.id, step: changed.step });
+  /** A second window shows the change at once: a change of the session in this session, a change of the person layer in all sessions. */
+  const tell = (changed: Changed) => {
+    const { session, person } = changed;
+    if (person) events.send({ type: 'person', ...person });
+    events.send({ type: 'session', id: session.id, step: session.step });
     return changed;
   };
 
+  server.get('/api/person', () => sessions.person());
   server.get('/api/sessions', () => sessions.list());
   server.post<Request>('/api/sessions', ({ body }) => sessions.create(nameFrom(body), body?.copyOf == null ? undefined : wholeNumber(body.copyOf)));
   server.get<Request>(session, ({ params }) => sessions.get(wholeNumber(params.id)));

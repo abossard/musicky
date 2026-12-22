@@ -1,5 +1,5 @@
 import { barAt, barTime, level } from './bars';
-import type { Grid, Label, Section, Track } from './types';
+import type { Grid, Label, Lane, Section, Track, TrackDetail } from './types';
 
 /**
  * Non-destructive editing. The analysis, the MP3 file and VirtualDJ are sources: Musicky never changes them here.
@@ -40,9 +40,11 @@ function firstBar({ period, firstDownbeat }: GridEdit): number {
 const gridOf = (track: Track, edit: GridEdit): Grid => ({ bpm: edit.bpm, period: edit.period, firstDownbeat: firstBar(edit), confidence: track.grid.confidence });
 
 /** Values that belong to bars, moved to the bars of another grid. Each new bar takes the value of the old bar at its middle. */
-export function moveToGrid(lane: string, from: Grid, to: Grid, bars: number): string {
-  return Array.from({ length: bars }, (_, bar) => lane[Math.max(0, Math.min(lane.length - 1, Math.floor(barAt(from, barTime(to, bar + 0.5)))))]).join('');
+export function moveToGrid<T>(values: ArrayLike<T>, from: Grid, to: Grid, bars: number): T[] {
+  return Array.from({ length: bars }, (_, bar) => values[Math.max(0, Math.min(values.length - 1, Math.floor(barAt(from, barTime(to, bar + 0.5)))))]);
 }
+
+const moveLane = (lane: string, from: Grid, to: Grid, bars: number) => moveToGrid(lane, from, to, bars).join('');
 
 const mean = (lane: string, from: number, to: number) => {
   let sum = 0;
@@ -74,10 +76,18 @@ export function withEdit(track: Track, edit: TrackEdit | undefined): Track {
   if (!edit) return track;
   const grid = edit.grid ? gridOf(track, edit.grid) : track.grid;
   const bars = edit.grid ? Math.max(1, Math.round(barAt(grid, barTime(track.grid, track.bars)))) : track.bars;
-  const loud = edit.grid ? moveToGrid(track.loud, track.grid, grid, bars) : track.loud;
+  const move = (lane: string) => (edit.grid ? moveLane(lane, track.grid, grid, bars) : lane);
+  const loud = move(track.loud);
   const originals = edit.grid ? sectionsFrom(startsOf(track), grid, bars, loud, []).map((s, i) => ({ ...s, confidence: track.sections[i]?.confidence ?? null, nominal: track.sections[i]?.nominal ?? false })) : track.sections;
   const sections = edit.sections ? sectionsFrom(edit.sections, grid, bars, loud, originals) : originals;
-  return { ...track, grid, bars, loud, sections };
+  return { ...track, grid, bars, loud, ...(track.vocal && { vocal: move(track.vocal) }), sections };
+}
+
+/** The detail comes from the source, so its bars are the bars of `from`. This is the same detail in the bars of the track that the person sees. */
+export function withGrid(detail: TrackDetail, from: Grid, { grid, bars }: Track): TrackDetail {
+  if (from === grid) return detail;
+  const lanes = Object.fromEntries(Object.entries(detail.lanes).map(([name, lane]) => [name, moveLane(lane, from, grid, bars)])) as Record<Lane, string>;
+  return { ...detail, lanes, events: detail.events.map((e) => ({ ...e, bar: Math.max(0, Math.round(barAt(grid, e.time))) })) };
 }
 
 export type SectionChange =

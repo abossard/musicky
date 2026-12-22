@@ -2,7 +2,8 @@ import { IconVolume } from '@tabler/icons-react';
 import { useState } from 'react';
 import type { Track, TrackDetail } from '../../core/types';
 import { volume } from '../player/output';
-import { getState, toggleTag, useStore } from '../store';
+import { getState, useStore } from '../store';
+import { toggleTag } from '../toggleTag';
 import { Zoom } from './Zoom';
 
 /** More about the track in the deck: the large waveform with the cues of VirtualDJ, the tags, and the volume. */

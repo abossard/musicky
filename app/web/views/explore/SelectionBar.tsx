@@ -2,7 +2,8 @@ import { IconTag, IconX } from '@tabler/icons-react';
 import { useState } from 'react';
 import { count } from '../../../core/session';
 import type { Track } from '../../../core/types';
-import { toggleTag, useStore } from '../../store';
+import { useStore } from '../../store';
+import { toggleTag } from '../../toggleTag';
 import { Menu } from './Menu';
 
 interface Props {

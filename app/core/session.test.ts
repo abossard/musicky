@@ -1,14 +1,15 @@
 import { describe as suite, expect, test } from 'vitest';
-import { apply, compareSets, describe, EMPTY_SESSION, inScope, otherChanges, sessionGroups, sessionTracks } from './session';
-import type { Action, SessionState, SetItem, SoundGroup, Track } from './types';
+import { newLink } from './graph';
+import { apply, compareSets, describe, EMPTY_SESSION, inScope, otherChanges, routeOf } from './session';
+import type { Action, SessionState, SetItem, Track } from './types';
 
-/** "a:starter b" is two set items. Without a phase, the phase is the one of the item before. */
+/** "a:starter b*" is two set items, and b is aside. Without a phase, the phase is the one of the item before. */
 function setOf(text: string): SetItem[] {
   let phase = 'starter';
   return text.split(' ').filter(Boolean).map((part) => {
-    const [id, named] = part.split(':');
+    const [id, named] = part.replace('*', '').split(':');
     phase = named ?? phase;
-    return { id, phase };
+    return { id, phase, ...(part.includes('*') && { aside: true as const }) };
   });
 }
 
@@ -16,7 +17,6 @@ const start: SessionState = {
   ...EMPTY_SESSION,
   phases: ['starter', 'peak', 'release'],
   set: setOf('a:starter b c:peak d e:release'),
-  tags: { a: ['vocal'] },
 };
 const freeze = <T>(value: T): T => {
   if (value && typeof value === 'object') Object.values(Object.freeze(value)).forEach(freeze);
@@ -48,6 +48,36 @@ suite('the set', () => {
   ])('%s', (_, action, expected) => expect(after(action).set).toEqual(setOf(expected)));
 });
 
+suite('the route', () => {
+  const some = 'a:starter b* c:peak d* e:release';
+  test.each<[string, string, Action, string]>([
+    ['a new order: most songs keep their phase', 'a:starter b c:peak d e:release', { type: 'route', ids: ['a', 'c', 'b', 'e'] }, 'a:starter c:peak d* b e:release'],
+    ['a song before the first one that keeps its phase', 'a:starter b c:peak d', { type: 'route', ids: ['c', 'a', 'b', 'd'] }, 'c:starter a b d:peak'],
+    ['a new song takes the phase of the song before', 'a:starter b c:peak d e:release', { type: 'route', ids: ['a', 'b', 'c', 'x', 'd', 'e'] }, 'a:starter b c:peak x d e:release'],
+    ['a new song at the end', 'a:starter', { type: 'route', ids: ['a', 'x'] }, 'a:starter x'],
+    ['mostly new songs get equal parts', 'a:release', { type: 'route', ids: ['x', 'a', 'y'] }, 'x:starter a:peak y:release'],
+    ['a song that is not named goes aside and keeps its place', 'a:starter b c:peak d e:release', { type: 'route', ids: ['a', 'c', 'e'] }, some],
+    ['a song comes back from its place', some, { type: 'route', ids: ['a', 'b', 'c', 'e'] }, 'a:starter b c:peak d* e:release'],
+    ['the first song goes aside', 'a:starter b', { type: 'route', ids: ['b'] }, 'a*:starter b'],
+    ['no song', 'a:starter b', { type: 'route', ids: [] }, 'a*:starter b*'],
+    ['aside', 'a:starter b c:peak', { type: 'aside', ids: ['b', 'c', 'unknown'], aside: true }, 'a:starter b* c*:peak'],
+    ['back on the route', some, { type: 'aside', ids: ['b', 'd'], aside: false }, 'a:starter b c:peak d e:release'],
+    ['add at a place on the route', some, { type: 'add', ids: ['x'], at: 2 }, 'a:starter b* c:peak d* x e:release'],
+    ['add aside', some, { type: 'add', ids: ['x'], phase: 'peak', aside: true }, 'a:starter b* c:peak d* x* e:release'],
+    ['move to a place on the route', some, { type: 'move', ids: ['e'], to: 1, phase: 'peak' }, 'a:starter b* e:peak c d*'],
+    ['a move puts a song on the route', some, { type: 'move', ids: ['d'], to: 0, phase: 'starter' }, 'd:starter a b* c:peak e:release'],
+    ['a move to the same place', some, { type: 'move', ids: ['c'], to: 1 }, some],
+    ['a phase keeps a song aside', some, { type: 'phase', ids: ['b'], phase: 'peak' }, 'a:starter b*:peak c d* e:release'],
+  ])('%s', (_, before, action, expected) => expect(apply({ ...start, set: setOf(before) }, action).set).toEqual(setOf(expected)));
+
+  test('it is the songs that are not aside', () => expect(routeOf(setOf(some)).map((s) => s.id)).toEqual(['a', 'c', 'e']));
+});
+
+test('the wish for the route', () => {
+  const wish = { minutes: 90, energy: [3, 9, 5] };
+  expect(after({ type: 'wish', wish }).wish).toEqual(wish);
+});
+
 test.each<[string, Action, string[]]>([
   ['at the end', { type: 'addPhase', name: 'encore' }, ['starter', 'peak', 'release', 'encore']],
   ['at a place', { type: 'addPhase', name: 'warm', at: 1 }, ['starter', 'warm', 'peak', 'release']],
@@ -62,8 +92,10 @@ test.each<[string, Action]>([
   ['a track that is not in the set', { type: 'remove', ids: ['x'] }],
   ['a move to the same place', { type: 'move', ids: ['a', 'b'], to: 0 }],
   ['the phase that it has', { type: 'phase', ids: ['c', 'd'], phase: 'peak' }],
-  ['a tag that it has', { type: 'tag', ids: ['a'], tag: 'vocal', on: true, before: {} }],
-  ['a tag that it does not have', { type: 'tag', ids: ['b'], tag: 'vocal', on: false, before: { b: ['dark'] } }],
+  ['the route that it has', { type: 'route', ids: ['a', 'b', 'c', 'd', 'e'] }],
+  ['a song that is on the route', { type: 'aside', ids: ['a'], aside: false }],
+  ['the same wish', { type: 'wish', wish: { ...start.wish } }],
+  ['a tag, which is not in the session', { type: 'tag', ids: ['a'], tag: 'vocal', on: true, before: {} }],
   ['a phase name that is in use', { type: 'renamePhase', from: 'peak', to: 'starter' }],
   ['a phase that is there', { type: 'addPhase', name: 'peak' }],
   ['an unknown phase', { type: 'movePhase', name: 'nothing', to: 0 }],
@@ -77,12 +109,6 @@ test('the last phase cannot be removed', () => {
   expect(set).toHaveLength(5);
 });
 
-test('tags start from the tags of the library and keep them', () => {
-  const on: Action = { type: 'tag', ids: ['a', 'b'], tag: 'dark', on: true, before: { a: ['old'], b: ['warm'] } };
-  expect(after(on).tags).toEqual({ a: ['vocal', 'dark'], b: ['warm', 'dark'] });
-  expect(after(on, { ...on, on: false, tag: 'warm' }).tags).toEqual({ a: ['vocal', 'dark'], b: ['dark'] });
-});
-
 test('scope limits the tracks to the chosen folders', () => {
   const track = { folder: 'new' } as Track;
   expect(inScope(track, start)).toBe(true);
@@ -91,44 +117,8 @@ test('scope limits the tracks to the chosen folders', () => {
 });
 
 test('a restore gives back all parts of the state', () => {
-  const now = after({ type: 'remove', ids: ['a'] }, { type: 'scope', folders: ['new'] }, { type: 'renameGroup', group: 1, name: 'Warm' });
+  const now = after({ type: 'remove', ids: ['a'] }, { type: 'scope', folders: ['new'] }, { type: 'aside', ids: ['b'], aside: true });
   expect(apply(now, { type: 'restore', state: start, name: 'first' })).toEqual(start);
-});
-
-suite('sound groups', () => {
-  const tracks = [['a', 1], ['b', 1], ['c', 2], ['d', null]].map(([id, group]) => ({ id, group, tags: [] }) as unknown as Track);
-  const groups: SoundGroup[] = [{ id: 1, name: 'Dark', words: [] }, { id: 2, name: 'Bright', words: [] }];
-  const split: Action = { type: 'splitGroup', into: 9, ids: ['b'], name: 'Vocal' };
-
-  test.each<[string, Action[], Record<string, string[]>]>([
-    ['as the analysis made them', [], { Dark: ['a', 'b'], Bright: ['c'] }],
-    ['renamed', [{ type: 'renameGroup', group: 2, name: 'Sunny' }], { Dark: ['a', 'b'], Sunny: ['c'] }],
-    ['merged', [{ type: 'mergeGroup', from: 2, into: 1 }], { Dark: ['a', 'b', 'c'] }],
-    ['split', [split], { Dark: ['a'], Bright: ['c'], Vocal: ['b'] }],
-    ['split, then merged back', [split, { type: 'mergeGroup', from: 9, into: 1 }], { Dark: ['a', 'b'], Bright: ['c'] }],
-    ['split, then merged into the new group', [split, { type: 'mergeGroup', from: 1, into: 9 }], { Bright: ['c'], Vocal: ['a', 'b'] }],
-    ['split, merged, and split again with the same number', [split, { type: 'mergeGroup', from: 9, into: 1 }, { ...split, ids: ['a'], name: 'Deep' }], { Dark: ['b'], Bright: ['c'], Deep: ['a'] }],
-  ])('%s', (_, actions, expected) => {
-    const state = after(...actions);
-    show(state, tracks, expected);
-  });
-
-  test.each<[string, Action[], Record<string, string[]>]>([
-    ['a renamed group', [{ type: 'renameGroup', group: 1, name: 'Deep' }], { Deep: ['a', 'b', 'x'], Bright: ['c', 'y'] }],
-    ['a merged group', [{ type: 'mergeGroup', from: 2, into: 1 }], { Dark: ['a', 'b', 'c', 'x', 'y'] }],
-    ['a group that merged two times', [{ type: 'mergeGroup', from: 2, into: 1 }, split, { type: 'mergeGroup', from: 1, into: 9 }], { Vocal: ['a', 'b', 'c', 'x', 'y'] }],
-    ['a split group', [split], { Dark: ['a', 'x'], Vocal: ['b'], Bright: ['c', 'y'] }],
-  ])('%s keeps its meaning when a new map places more music', (_, actions, expected) => {
-    const later = [['x', 1], ['y', 2]].map(([id, group]) => ({ id, group, tags: [] }) as unknown as Track);
-    show(after(...actions), [...tracks, ...later], expected);
-  });
-
-  function show(state: SessionState, tracks: Track[], expected: Record<string, string[]>) {
-    const shown = sessionTracks(tracks, state);
-    const byName = sessionGroups(groups, state, shown).map((g) => [g.name, shown.filter((t) => t.group === g.id).map((t) => t.id)]);
-    expect(Object.fromEntries(byName)).toEqual(expected);
-    expect(byName).toHaveLength(Object.keys(expected).length);
-  }
 });
 
 test.each<[string, string, string, Partial<ReturnType<typeof compareSets>>]>([
@@ -138,21 +128,21 @@ test.each<[string, string, string, Partial<ReturnType<typeof compareSets>>]>([
   ['one track from the start to the end', 'a b c d', 'b c d a', { moved: ['a'] }],
   ['one track from the end to the start', 'a b c d', 'd a b c', { moved: ['d'] }],
   ['a removed track does not move the others', 'a b c d', 'b c d', { removed: ['a'] }],
+  ['aside', 'a b c*', 'a b* c', { asideChanged: ['b', 'c'] }],
   ['moved into a different phase', 'a b:peak c d', 'b:peak c d a:release', { moved: ['a'], phaseChanged: ['a'] }],
 ])('compare: %s', (_, before, now, expected) =>
-  expect(compareSets(setOf(before), setOf(now))).toEqual({ added: [], removed: [], moved: [], phaseChanged: [], ...expected }),
+  expect(compareSets(setOf(before), setOf(now))).toEqual({ added: [], removed: [], moved: [], phaseChanged: [], asideChanged: [], ...expected }),
 );
 
 test('the comparison names the parts that are not in the set', () => {
   expect(otherChanges(start, start)).toEqual([]);
   const now = after(
     { type: 'scope', folders: ['new'] },
-    { type: 'tag', ids: ['a', 'b'], tag: 'dark', on: true, before: {} },
-    { type: 'renameGroup', group: 1, name: 'Warm' },
+    { type: 'wish', wish: { minutes: 90, energy: [3, 9] } },
     { type: 'addPhase', name: 'encore' },
     { type: 'remove', ids: ['a'] },
   );
-  expect(otherChanges(start, now)).toEqual(['the folders', 'the list of phases', 'the tags of 2 tracks', 'the sound groups']);
+  expect(otherChanges(start, now)).toEqual(['the folders', 'the list of phases', 'the wish for the route']);
 });
 
 test.each<[Action, string]>([
@@ -160,4 +150,7 @@ test.each<[Action, string]>([
   [{ type: 'move', ids: ['a', 'b'], to: 0 }, 'move 2 tracks'],
   [{ type: 'replaceSet', set: [] }, 'clear the set'],
   [{ type: 'restore', state: start, name: 'First idea' }, 'return to First idea'],
+  [{ type: 'edit', edits: { a: { sections: [{ label: 'intro', at: 0 }] }, b: null } }, 'edit 2 tracks'],
+  [{ type: 'edit', edits: { a: null } }, 'bring back the original of 1 track'],
+  [{ type: 'link', link: newLink('a', 'b') }, 'link two tracks'],
 ])('describe %#', (action, expected) => expect(describe(action)).toBe(expected));
