@@ -16,13 +16,11 @@
 **Snapshot**: a named state of a session. The person can compare it and return to it.
 **Sound group**: tracks that sound similar. The analysis makes the groups. The person can rename, merge, and split them.
 **Sound map**: a picture where similar tracks are near each other.
-**Curve**: how loud one stem is at each moment, 150 values for each second. The waveform draws the curves of the five stems.
-**Stem**: one part of the sound: voice, melody, bass, kick, or hats.
 **Highlight**: the bar where a preview gets interesting. This is the first drop.
 **Hidden tag**: the analysis, the edits and the links inside the MP3 file, in a frame that players do not show. A different library can read them.
 **Second list**: the list in VirtualDJ with the songs that are aside. Its name is the name of the session and the word "more".
 **Stem**: one part of the sound of a track: voice, melody, bass, kick, or hats.
-**Curve**: how loud each stem is, many times in each second. Without it, a picture shows one step for each bar.
+**Curve**: how loud each stem is, 150 times in each second. Without it, a picture shows one step for each bar.
 **Voice phrase**: a part of a track where a voice sings without a pause of two beats or more. Quiet rests of other sounds are not a voice phrase.
 **Detail**: the large picture of some bars. It moves and zooms.
 **Overview**: the small picture of the full track below the detail.
