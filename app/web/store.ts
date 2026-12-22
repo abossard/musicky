@@ -96,6 +96,8 @@ export async function start() {
 
 function listen() {
   const events = new EventSource('/api/events');
+  // A job can start or stop while this window is not connected.
+  events.onopen = () => void attempt(async () => update({ job: await api.job() }));
   events.onmessage = (message) => {
     const event = JSON.parse(message.data) as ServerEvent;
     if (event.type === 'job') update({ job: event.job });
