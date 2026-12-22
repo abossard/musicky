@@ -25,7 +25,7 @@ export function Detail({ track, detail }: { track: Track; detail: TrackDetail | 
           empty={track.inVirtualDj ? 'No cues in VirtualDJ.' : 'This track is not in VirtualDJ.'}
           track={track}
           loading={!detail}
-          places={(detail?.virtualDjCues ?? []).map((c) => ({ name: c.name || `Cue ${c.number ?? ''}`, time: c.time, note: String(c.number ?? '') }))}
+          places={(detail?.virtualDjCues ?? []).map((c) => ({ name: c.name || `Cue ${c.number ?? ''}`, time: c.time }))}
         />
         <Fact title="Analysis">
           <ul>
@@ -60,7 +60,7 @@ function Fact({ title, action, children }: { title: string; action?: ReactNode; 
 interface Place {
   name: string;
   time: number;
-  note: string;
+  note?: string;
   color?: string;
 }
 

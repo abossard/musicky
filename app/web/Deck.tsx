@@ -72,7 +72,7 @@ function Facts({ track }: { track: Track }) {
   usePosition(track, show);
   return (
     <small className="deck-numbers">
-      <span>{track.grid.bpm} BPM</span>
+      <span>{Math.round(track.grid.bpm * 10) / 10} BPM</span>
       <span>{track.key ?? 'key unknown'}</span>
       <span>{track.energy == null ? 'energy unknown' : `energy ${track.energy}`}</span>
       <span className="deck-time">
