@@ -47,6 +47,8 @@ export interface Track {
   sections: Section[];
   /** Loudness of each bar as one digit, 0 to 9. */
   loud: string;
+  /** Mean level of the vocal stem, 0 to 1. Missing when the stems are not measured. */
+  vocals?: number;
   /** Position on the sound map, 0 to 1. Null until the map has the track. */
   x: number | null;
   y: number | null;
@@ -145,7 +147,8 @@ export type Action =
   | { type: 'scope'; folders: string[] }
   | { type: 'add'; ids: TrackId[]; at?: number; phase?: string }
   | { type: 'remove'; ids: TrackId[] }
-  | { type: 'move'; ids: TrackId[]; to: number }
+  /** Without a phase, the tracks stay in their phase. */
+  | { type: 'move'; ids: TrackId[]; to: number; phase?: string }
   | { type: 'phase'; ids: TrackId[]; phase: string }
   | { type: 'replaceSet'; set: SetItem[] }
   | { type: 'addPhase'; name: string; at?: number }
