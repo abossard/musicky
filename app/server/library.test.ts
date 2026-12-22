@@ -53,7 +53,7 @@ test('the first import knows all about the tracks', async () => {
 
   expect(sent).toEqual([{ type: 'library', version }]);
   expect(groups.map((g) => g.name)).toEqual(['Vocal house', 'Dark techno', 'Calm melodies']);
-  expect(coverage).toEqual({ tracks: 14, missing: 0, candidates: { allin1: 10, dropdetector: 10 }, withKey: 14, withEnergy: 12, inVirtualDj: 9, withAnswers: 3, withWave: 0 });
+  expect(coverage).toEqual({ tracks: 14, missing: 0, candidates: { allin1: 10, dropdetector: 10 }, withKey: 14, withEnergy: 12, inVirtualDj: 9, withAnswers: 3, withWave: 14 });
   expect(new Set(tracks.map((t) => t.folder))).toEqual(new Set(['Starters', '2026-01/Club', '2026-02/Club']));
 
   const [hold] = byTitle(library.read(), 'Hold The Line');
@@ -89,7 +89,7 @@ const changes: [string, Change, object | null][] = [
     const file = join(analysisDir, `${id}.json`);
     await writeFile(file, (await readFile(file, 'utf8')).replace(/"loud":\[[^,]+,/, '"loud":[NaN,'));
   }, { loud: expect.stringMatching(/^0\d{47}$/) }],
-  ['the curves of the stems are ready, and they say where the kicks are', async ({ analysisDir }, id) => writeCurves(waveFile(analysisDir, id), { seconds: 95, kicks: -0.021 }), { grid: expect.objectContaining({ firstDownbeat: expect.closeTo(-0.001, 6) }) }],
+  ['new curves of the stems say that the kicks are earlier', async ({ analysisDir }, id) => writeCurves(waveFile(analysisDir, id), { seconds: 95, kicks: -0.021 }), { grid: expect.objectContaining({ firstDownbeat: expect.closeTo(-0.001, 6) }) }],
   ['an older analysis stops before the end of the sound', async ({ analysisDir }, id) => {
     const file = join(analysisDir, `${id}.json`);
     const raw = JSON.parse(await readFile(file, 'utf8'));

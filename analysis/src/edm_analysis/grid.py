@@ -132,7 +132,7 @@ def _downbeat_phase(downbeats, t0, period):
 
 
 KICK_WINDOW = (-0.12, 0.08)   # seconds around a beat where its kick can start
-KICK_STARTS = 0.5             # share of the loudest moment of a kick. The beats of VirtualDJ are at this place too: median 0.5 ms, 80 of 100 tracks within 5 ms
+KICK_STARTS = 0.5             # share of the loudest moment of a kick. The beats of VirtualDJ are at this place too: 36 of 37 tracks within 5 ms
 KICK_QUIET = 0.03             # seconds of silence before a kick with a clear start
 MIN_KICKS = 32
 

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { constants, existsSync } from 'node:fs';
 import { copyFile, mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { songCurves } from './curves';
 import { CANDIDATES, finalFile, idOf, indexFile, PEAK_RATE, rawFile, type Made } from './analysisFiles';
 import { roundFiles } from './roundFiles';
 import { GROUPS, SONGS, type Song } from './songs';
@@ -55,6 +56,7 @@ export async function prepareLibrary(targetDir: string): Promise<TestLibrary> {
   await Promise.all([
     mkdir(home),
     ...files.map(([name, content]) => save(join(analysisDir, name), JSON.stringify(content))),
+    ...all.map((made) => save(join(analysisDir, 'waves', `${idOf(made)}.bin`), songCurves(made.song))),
     save(join(virtualDjDir, 'database.xml'), databaseXml(all, bytes)),
     save(join(virtualDjDir, 'MyLists', 'order'), 'Friday warmup\n'),
     save(join(virtualDjDir, 'MyLists', 'Friday warmup.vdjfolder'), listXml(all.filter(({ song }) => song.cues).slice(0, 3), bytes)),
