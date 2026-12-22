@@ -1,15 +1,15 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import type { PersonLayer, Track, TrackDetail } from '../../core/types';
+import type { Track, TrackDetail } from '../../core/types';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { otherGrids } from '../../core/edits';
-import { clearSongs, libraryOf, newSession, openStep, test } from './work';
+import { gridQuestions } from '../../web/deck/grids';
+import { clearSongs, libraryOf, newSession, openStep, personOf, test } from './work';
 
 /* The person corrects a track in the deck: its sections and its beat grid. */
 
 const deck = (page: Page) => page.getByRole('region', { name: 'Deck' });
 const picture = (page: Page) => page.getByRole('slider', { name: 'Place in the track' });
-const editsOf = async (page: Page) => ((await (await page.request.get('/api/person')).json()) as PersonLayer).person.edits;
+const editsOf = async (page: Page) => (await personOf(page.request)).edits;
 const changed = (page: Page) => deck(page).getByRole('button', { name: /changed by you/ });
 
 /** Drops a track into the deck by its name in the list, without sound. */
@@ -76,7 +76,11 @@ test('drag the start of a section, name it with a key, and bring the original ba
   await expect(page).toHaveURL(/#build/);
 });
 
-/** The person works in VirtualDJ: the beats of a song move by some seconds. The answer brings the old file back. */
+/** Brings the file of VirtualDJ back. */
+let back = () => {};
+test.afterEach(() => back());
+
+/** The person works in VirtualDJ: the beats of a song move by some seconds. */
 async function moveBeats(request: APIRequestContext, songs: [Track, seconds: number][]) {
   const pathOf = async ({ id }: Track) => ((await (await request.get(`/api/tracks/${id}`)).json()) as TrackDetail).path;
   const paths = await Promise.all(songs.map(([track]) => pathOf(track)));
@@ -88,45 +92,49 @@ async function moveBeats(request: APIRequestContext, songs: [Track, seconds: num
     const phase = Number(/ Phase="([^"]*)"/.exec(song)![1]);
     return song.replace(/ Phase="[^"]*"/, ` Phase="${phase + songs[at][1]}"`);
   });
+  back = () => writeFileSync(database, old);
   writeFileSync(database, parts.join(''));
-  return () => writeFileSync(database, old);
 }
 
 test('go through the beat grids that are different in VirtualDJ: take one, keep one, take all with a different bar 1', async ({ page, request, isMobile }) => {
   test.skip(isMobile, 'Keys.');
   test.slow();
-  const different = async () => otherGrids((await libraryOf(request)).tracks).length;
-  const { tracks } = await libraryOf(request);
-  // In some real songs, VirtualDJ has a different tempo. These come first.
-  const before = await different();
-  const [first, second, third] = clearSongs(tracks).filter((t) => t.virtualDjGrid && Math.abs(t.virtualDjGrid.bpm - t.grid.bpm) < 0.01);
-  const back = await moveBeats(request, [[first, 2 * first.grid.period], [second, second.grid.period], [third, 0.05]]);
-  const all = before + 3;
-  await expect.poll(different, { timeout: 20_000 }).toBe(all);
+  const questions = async () => gridQuestions((await libraryOf(request)).tracks, {});
+  // In some real songs, VirtualDJ has a different beat grid already. They are also in the list.
+  const real = await questions();
+  const [first, second, third] = clearSongs((await libraryOf(request)).tracks).filter((t) => t.virtualDjGrid && !real.some(({ track }) => track.id === t.id));
+  await moveBeats(request, [[first, 2 * first.grid.period], [second, second.grid.period], [third, 0.05]]);
+  const all = real.length + 3;
+  await expect.poll(async () => (await questions()).length, { timeout: 20_000 }).toBe(all);
+  const now = await questions();
+  const otherBar1 = now.filter(({ kind }) => kind === 'bar 1').length;
+
   const { id } = await newSession(request, `Beat grids ${Date.now()}`);
   await openStep(page, id, 'collect');
   await page.getByRole('button', { name: `Beat grids: ${all} tracks are different in VirtualDJ` }).click();
   const list = page.getByRole('list', { name: /different beat grid/ });
   const rows = list.getByRole('listitem');
   await expect(rows).toHaveCount(all);
-  const row = (at: number) => rows.nth(before + at);
-  await expect(row(0)).toContainText('bar 1 is 2 beats later');
-  await expect(row(1)).toContainText('bar 1 is 1 beat later');
-  await expect(row(2)).toContainText(/all beats \d+ ms later/);
+  const row = (track: Track) => list.locator(`[data-id="${track.id}"]`);
+  await expect(row(first)).toContainText('bar 1 is 2 beats later');
+  await expect(row(second)).toContainText('bar 1 is 1 beat later');
+  await expect(row(third)).toContainText(/all beats \d+ ms later/);
 
-  await page.getByRole('button', { name: /^Take VirtualDJ for all 2/ }).click();
-  await expect(rows.filter({ hasText: 'Keep Musicky' })).toHaveCount(all - 2);
-  await expect.poll(async () => Object.values(await editsOf(page)).filter((edit) => edit.grid?.source === 'virtualdj').length).toBe(2);
+  await page.getByRole('button', { name: `Take VirtualDJ for all ${otherBar1} where bar 1 is different` }).click();
+  await expect(rows.filter({ hasText: 'Keep Musicky' })).toHaveCount(all - otherBar1);
+  await expect.poll(async () => Object.values(await editsOf(page)).filter((edit) => edit.grid?.source === 'virtualdj').length).toBe(otherBar1);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(rows.filter({ hasText: 'Keep Musicky' })).toHaveCount(all);
 
-  await row(0).getByRole('button', { name: /^Hear/ }).click();
-  await expect(row(0)).toHaveAttribute('aria-current', 'true');
+  // After each decision, the next track in the list comes. The strongest difference is first.
+  const next = now[now.findIndex(({ track }) => track.id === first.id) + 1].track;
+  await row(first).getByRole('button', { name: /^Hear/ }).click();
+  await expect(row(first)).toHaveAttribute('aria-current', 'true');
   await page.keyboard.press('v');
-  await expect(row(0)).toContainText('VirtualDJ');
-  await expect(row(1)).toHaveAttribute('aria-current', 'true');
+  await expect(row(first).getByRole('button', { name: 'Keep Musicky' })).toHaveCount(0);
+  await expect(row(next)).toHaveAttribute('aria-current', 'true');
   await page.keyboard.press('k');
-  await expect(row(1).getByRole('button', { name: 'Keep Musicky' })).toHaveCount(0);
+  await expect(row(next).getByRole('button', { name: 'Keep Musicky' })).toHaveCount(0);
   await expect(changed(page)).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: 'to decide' })).toHaveText(`${all - 2} of ${all} tracks to decide`);
 
@@ -136,6 +144,4 @@ test('go through the beat grids that are different in VirtualDJ: take one, keep 
   await page.keyboard.press('ControlOrMeta+z');
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(async () => Object.values(await editsOf(page)).some((edit) => edit.grid)).toBe(false);
-  back();
-  await expect.poll(different, { timeout: 20_000 }).toBe(before);
 });

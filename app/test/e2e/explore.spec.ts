@@ -1,27 +1,25 @@
 import { expect, type Page } from '@playwright/test';
 import { plain } from '../../core/names';
 import { withoutCopies } from '../../core/songs';
-import type { Library, Session, SessionInfo } from '../../core/types';
-import { clearSongs, exactly, libraryOf, test } from './work';
+import type { Library } from '../../core/types';
+import { act, clearSongs, exactly, inSet, libraryOf, newSession, openStep, test } from './work';
 
 let library: Library;
+let session: number;
 /** Each song only one time, as the list shows them. */
 let count: number;
 
-/** Each test works in its own new session, so it never sees the changes of a different test. */
 test.beforeEach(async ({ page, request }) => {
-  const session = (await (await request.post('/api/sessions', { data: { name: 'Explore test' } })).json()) as Session;
-  await page.addInitScript((id) => localStorage.setItem('musicky.session', String(id)), session.id);
   library = await libraryOf(request);
   count = withoutCopies(library.tracks, new Set()).length;
-  await page.goto('/#explore');
+  session = (await newSession(request, 'Explore test')).id;
+  await openStep(page, session, 'explore');
   await expect(found(page)).toHaveText(`${count} tracks`);
 });
 
 const found = (page: Page) => page.getByRole('region', { name: 'Find tracks' }).getByRole('status');
 const tracks = (page: Page) => page.getByRole('listbox', { name: 'Tracks' }).getByRole('option');
 const playButton = (page: Page) => page.getByRole('region', { name: 'Deck' }).getByRole('button', { name: /^(Play|Stop)$/ });
-const inSet = (page: Page, text: string) => expect(page.getByRole('button', { name: /^Build/ })).toContainText(text);
 
 test('find a track, hear it, put it into the set, and undo', async ({ page }) => {
   // The search needs no accents, and it knows a tempo.
@@ -33,18 +31,24 @@ test('find a track, hear it, put it into the set, and undo', async ({ page }) =>
   await expect(page.locator('.deck')).toContainText(title);
   await expect(playButton(page)).toHaveText('Stop');
   await page.keyboard.press('Enter');
-  await inSet(page, '1 in set');
+  await inSet(page, 1);
   await page.getByRole('button', { name: `Remove ${title} from the set` }).click();
-  await inSet(page, '0 in set');
+  await inSet(page, 0);
   await page.reload();
   await expect(found(page)).toHaveText('1 track');
 });
 
 test('the drops go on from a track in the list, and Enter adds the track after a click on a button', async ({ page, isMobile }) => {
   await page.getByRole('button', { name: 'Play the drops' }).click();
-  await expect(tracks(page).and(page.locator('[data-sounds]'))).toBeInViewport();
+  const sounding = tracks(page).and(page.locator('[data-sounds]'));
+  await expect(sounding).toBeInViewport();
+  const first = (await sounding.getAttribute('id'))!;
   await page.getByRole('button', { name: 'Next drop' }).click();
-  const row = page.locator('.result:not([data-sounds])').first();
+  await expect(sounding).not.toHaveId(first);
+  await expect(sounding).toBeInViewport();
+  // The list went to the track that sounds. The person takes the one beside it.
+  const beside = page.locator('.result[data-sounds] + .result, .result:has(+ .result[data-sounds])').first();
+  const row = page.locator(`#${await beside.getAttribute('id')}`);
   const title = (await row.locator('.result-name span').textContent())!;
   await row.click();
   await expect(page.locator('.deck')).toContainText(title);
@@ -57,7 +61,7 @@ test('the drops go on from a track in the list, and Enter adds the track after a
   await page.getByRole('button', { name: 'Surprise me' }).click();
   await page.keyboard.press('Enter');
   await expect(page.getByText(/^Added: /)).toBeVisible();
-  await inSet(page, '1 in set');
+  await inSet(page, 1);
   await expect(playButton(page)).toHaveText('Stop');
 });
 
@@ -65,9 +69,7 @@ test('a filter that hides a track says so, and one click shows it', async ({ pag
   const { tracks: all } = library;
   const [track] = clearSongs(all);
   const other = all.find((t) => t.folder !== track.folder)!.folder;
-  const [session] = (await (await request.get('/api/sessions')).json()) as SessionInfo[];
-  const { step } = (await (await request.get(`/api/sessions/${session.id}`)).json()) as Session;
-  await request.post(`/api/sessions/${session.id}/actions`, { data: { action: { type: 'scope', folders: [other] }, step } });
+  await act(request, session, { type: 'scope', folders: [other] });
   await page.reload();
   await page.getByRole('searchbox', { name: 'Search' }).fill(track.title);
   await expect(found(page)).toHaveText('0 tracks');
@@ -86,7 +88,7 @@ test('a line around the map chooses all tracks for the set', async ({ page }) =>
   for (const [x, y] of corners) await page.mouse.move(map.x + x, map.y + y, { steps: 4 });
   await page.mouse.up();
   await page.getByRole('button', { name: `Add ${count} to the set` }).click();
-  await inSet(page, `${count} in set`);
+  await inSet(page, count);
 });
 
 test('rename, split and merge a sound group, each with one undo', async ({ page }) => {

@@ -17,6 +17,9 @@ export interface TestServices {
   close(): Promise<void>;
 }
 
+/** Each song has this length here, in seconds. A file with a different length is a different version of the song. */
+export const LENGTH = 180;
+
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQSJkPAAGmAS07mhVFAAAAAElFTkSuQmCC', 'base64');
 
 export async function startServices(): Promise<TestServices> {
@@ -34,7 +37,7 @@ export async function startServices(): Promise<TestServices> {
   const place = (kind: string, name: string) => `${address}/${kind}/${encodeURIComponent(name)}`;
   const artist = (name: string) => ({ name, link: place('artist', name), picture_xl: place('pictures', name) });
   const song = ({ artists, title }: KnownSong) => ({
-    title, duration: 180, link: place('track', title), artist: artist(artists[0]), contributors: artists.map(artist), album: { title, cover_xl: place('pictures', title) },
+    title, duration: LENGTH, link: place('track', title), artist: artist(artists[0]), contributors: artists.map(artist), album: { title, cover_xl: place('pictures', title) },
   });
   const page = (name: string) => ({ title: `${name} (DJ)`, description: 'DJ and producer (born 1990)', extract: `${name} (born 1990) is a DJ in a test.`, fullurl: place('wiki', name) });
 

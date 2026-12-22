@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { indexArtists } from '../../core/artists';
 import { artistKey } from '../../core/names';
+import { LENGTH } from '../fixtures/services';
 import { logosIn } from '../../core/logos';
 import type { Track } from '../../core/types';
 import { toScreen, WHOLE } from '../../web/views/explore/camera';
@@ -18,19 +19,20 @@ async function find(page: Page, title: string) {
 test('from a name to all tracks of the artist, to the set, and to the map', async ({ page, request, isMobile }) => {
   const { tracks } = await libraryOf(request);
   const artists = indexArtists(tracks);
-  const clear = clearSongs(tracks);
-  /** The first name of a song is always in view in the list. */
-  const firstName = (track: Track) => artists.creditsOf(track)[0];
-  // An artist with own songs, songs together with others, and remixes.
-  const own = clear.find((t) => {
-    const songs = artists.find(firstName(t).name)?.songs ?? [];
-    return songs.length > 2 && songs.length < 12 && songs.some((s) => s.role === 'remixer') && artists.creditsOf(t).length > 1;
-  })!;
-  const { name, songs } = artists.find(firstName(own).name)!;
-  const other = artists.find(artists.creditsOf(own)[1].name)!;
+  const namesOf = (track: Track) => artists.lineOf(track).filter((part) => part.role).map((part) => part.text);
+  /** With own songs and with remixes for others. */
+  const isBusy = (name: string) => {
+    const { songs } = artists.find(name)!;
+    return songs.length > 2 && songs.length < 12 && songs.some((s) => s.role === 'remixer');
+  };
+  // A song of this artist together with somebody else. In a short line of artists, all names are in view in the list.
+  const own = clearSongs(tracks).toSorted((a, b) => a.artist.length - b.artist.length).find((t) => namesOf(t).length > 1 && namesOf(t).some(isBusy))!;
+  const written = namesOf(own).find(isBusy)!;
+  const { name, songs } = artists.find(written)!;
+  const other = artists.find(namesOf(own).find((text) => text !== written)!)!;
 
   await openStep(page, (await newSession(request, 'Artist test')).id, 'explore');
-  await (await find(page, own.title)).getByRole('button', { name: firstName(own).name, exact: true }).click();
+  await (await find(page, own.title)).getByRole('button', { name: written, exact: true }).click();
   const artist = page_(page, name);
   await expect(artist).toContainText(`${songs.length} tracks`);
   await expect(artist.locator('.artist-song-play')).toHaveCount(songs.length);
@@ -66,7 +68,7 @@ test('from a name to all tracks of the artist, to the set, and to the map', asyn
   const at = toScreen(WHOLE, (await map.boundingBox())!, { x: alone.x!, y: alone.y! });
   await map.hover({ position: { x: at.x - 40, y: at.y } });
   await map.hover({ position: at });
-  const credit = firstName(alone);
+  const [credit] = artists.creditsOf(alone);
   await page.locator('.hover-card').getByRole('button', { name: credit.name, exact: true }).click();
   await expect(page_(page, artists.find(credit.name)!.name)).toBeVisible();
 });
@@ -78,7 +80,7 @@ test('pictures and texts come after a yes, and the picture of the file can come 
   const artists = indexArtists(tracks);
   // The file of this song has only the logo of a shop. The file name has the same artist and title as the tag.
   const logos = logosIn(tracks);
-  const track = clearSongs(tracks).find((t) => logos.has(t.cover!) && !t.release?.isrc && artistKey(t.file).startsWith(artistKey(t.artist)))!;
+  const track = clearSongs(tracks).find((t) => logos.has(t.cover!) && !t.release?.isrc && Math.abs(t.duration - LENGTH) > 10 && artistKey(t.file).startsWith(artistKey(t.artist)))!;
   const [credit] = artists.creditsOf(track);
   const { name } = artists.find(credit.name)!;
   await openStep(page, (await newSession(request, 'Online test')).id, 'explore');

@@ -1,13 +1,13 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { routeOf } from '../../core/session';
-import type { PersonLayer } from '../../core/types';
-import { newSession, openStep, sessionOf, test } from './work';
+import type { OneAction } from '../../core/types';
+import { act, inSet, libraryOf, newSession, openStep, personOf, sessionOf, test } from './work';
 
 test.skip(({ isMobile }) => isMobile, 'The mouse and the keys of this test need a wide screen.');
 
 const rows = (page: Page) => page.getByRole('grid', { name: 'Set' }).locator('[data-id]');
 const order = (page: Page) => rows(page).evaluateAll((all) => all.map((row) => (row as HTMLElement).dataset.id!));
-const linksOf = async (request: APIRequestContext) => Object.values(((await (await request.get('/api/person')).json()) as PersonLayer).person.links);
+const linksOf = async (request: APIRequestContext) => Object.values((await personOf(request)).links);
 const routeIds = async (request: APIRequestContext, id: number) => routeOf((await sessionOf(request, id)).state.set).map((s) => s.id);
 const deck = (page: Page) => page.getByRole('region', { name: 'Deck' });
 const places = async (page: Page) => (await deck(page).locator('.change-song small:last-child').allInnerTexts()).join(' / ');
@@ -60,6 +60,13 @@ test('draft a set, link songs, move the bars of a change, find a route, and take
   await expect.poll(() => places(page)).toBe(moved);
   await page.keyboard.press('Escape');
 
+  // Each phase gets more songs, so there is more than one route. They come from a second window.
+  const { set, phases } = (await sessionOf(request, id)).state;
+  const free = (await libraryOf(request)).tracks.filter((t) => t.energy != null && !set.some((s) => s.id === t.id)).map((t) => t.id);
+  const actions = phases.map((phase, i): OneAction => ({ type: 'add', ids: free.slice(i * 3, i * 3 + 3), phase, aside: true }));
+  await act(request, id, { type: 'together', name: 'add songs aside', actions });
+  await inSet(page, set.length + 3 * phases.length);
+
   // The route follows the energy line. One step back brings the route and the wish of before.
   const route = await routeIds(request, id);
   await page.keyboard.press('w');
@@ -82,15 +89,15 @@ test('draft a set, link songs, move the bars of a change, find a route, and take
 
 test('play live: the route plays by itself, a way out comes at the next phrase, and the way can stay as the route', async ({ page, request }) => {
   test.slow();
-  const { id, step } = await newSession(request, `Live ${Date.now()}`);
-  const { tracks } = await (await request.get('/api/library')).json();
-  const ids: string[] = tracks.slice(0, 4).map((t: { id: string }) => t.id);
-  await request.post(`/api/sessions/${id}/actions`, { data: { action: { type: 'add', ids }, step } });
+  const { id } = await newSession(request, `Live ${Date.now()}`);
+  const { tracks } = await libraryOf(request);
+  const ids = tracks.slice(0, 4).map((t) => t.id);
+  await act(request, id, { type: 'add', ids });
   await openStep(page, id, 'build');
   await page.getByRole('button', { name: 'List', exact: true }).click();
   await page.getByRole('button', { name: 'Play live' }).click();
   const live = page.getByRole('region', { name: 'Live' });
-  const titleOf = (track: string) => tracks.find((t: { id: string }) => t.id === track).title as string;
+  const titleOf = (track: string) => tracks.find((t) => t.id === track)!.title;
   await expect(live).toContainText(`${titleOf(ids[0])}, then ${titleOf(ids[1])}`);
   // The person wants a different song now.
   const way = page.locator('.way', { hasText: titleOf(ids[2]) }).or(page.locator('.way').nth(1)).first();

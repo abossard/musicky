@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { changeGrid } from '../../core/edits';
 import type { Probe, Round, Track } from '../../core/types';
-import { libraryOf, newSession, step, test } from './work';
+import { act, libraryOf, newSession, step, test } from './work';
 
 /** Questions about real tracks, in the form of the Python service and without it. The answers are in the returned list. */
 async function fakeRound(page: Page, tracks: Track[]): Promise<string[]> {
@@ -65,9 +65,8 @@ test('a question is about the analysis, also when the person changed the beat gr
   const { tracks } = await libraryOf(request);
   const answers = await fakeRound(page, tracks);
   const track = tracks.find((t) => t.sections.some((s) => s.label === 'drop'))!;
-  const { id, step: known } = await newSession(request, 'Check');
   const edits = { [track.id]: { grid: changeGrid(track.grid, { bpm: track.grid.bpm / 2 }), sections: [{ label: 'intro' as const, at: 0 }] } };
-  await request.post(`/api/sessions/${id}/actions`, { data: { action: { type: 'edit', edits }, step: known } });
+  await act(request, (await newSession(request, 'Check')).id, { type: 'edit', edits });
 
   await page.goto('/#check');
   const bars = page.getByRole('slider', { name: /^Bar where it starts/ });
@@ -88,5 +87,4 @@ test('a question is about the analysis, also when the person changed the beat gr
   await page.waitForTimeout(400);
   await page.mouse.click(picture.x + picture.width * 0.8, picture.y + picture.height / 2);
   await expect.poll(() => answers.at(-1)).toBe(`p0 bar:${pointed - 1}`);
-  await request.post(`/api/sessions/${id}/undo`, { data: { step: known + 1 } });
 });

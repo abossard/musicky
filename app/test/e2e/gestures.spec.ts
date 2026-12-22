@@ -93,13 +93,12 @@ test('the detail in the deck moves and zooms without a jump of the sound, a tap 
   expect(await pageZoom(page)).toBe(1);
 });
 
-test.describe('outside of the map', () => {
-  for (const [place, selector] of [['the deck', '.wave'], ['the list', '.result'], ['the header', 'header']] as const)
-    test(`a pinch on ${place} does not zoom the page`, async ({ page, context }) => {
-      await page.goto('/#explore');
-      const box = (await page.locator(selector).first().boundingBox())!;
-      const cdp = await context.newCDPSession(page);
-      for (const device of ['touchpad', 'touch'] as const) await pinch(cdp, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, 2, device);
-      expect(await pageZoom(page)).toBe(1);
-    });
+test('a pinch on the deck, on the list, or on the header does not zoom the page', async ({ page, context }) => {
+  await page.goto('/#explore');
+  const cdp = await context.newCDPSession(page);
+  for (const place of ['.wave', '.result', 'header']) {
+    const box = (await page.locator(place).first().boundingBox())!;
+    for (const device of ['touchpad', 'touch'] as const) await pinch(cdp, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, 2, device);
+    expect(await pageZoom(page), place).toBe(1);
+  }
 });

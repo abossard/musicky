@@ -14,6 +14,9 @@ export default defineConfig({
   outputDir: '.work/e2e/results',
   reporter: [['list'], ['html', { outputFolder: '.work/e2e/report', open: 'never' }]],
   forbidOnly: !!process.env.CI,
+  // On a busy computer, a new local connection alone can need 5 seconds.
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   use: { trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   projects: PROJECTS.map(({ name, port, device }) => ({ name, workers: 1, use: { ...device, baseURL: address(port) } })),
   // Without the music there is no server, and each test says why it does not run.

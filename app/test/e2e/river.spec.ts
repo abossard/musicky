@@ -1,11 +1,11 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { graphOf } from '../../core/graph';
 import { routeOf } from '../../core/session';
-import type { PersonLayer, SetItem, Track, TrackId } from '../../core/types';
+import type { SetItem, Track, TrackId } from '../../core/types';
 import { curveBetween, fullView, pointOn, roomIn, toScreen, type Camera } from '../../web/views/build/river/camera';
 import { contentOf } from '../../web/views/build/river/content';
 import { layoutRiver, type Layout } from '../../web/views/build/river/layout';
-import { libraryOf, newSession, openStep, sessionOf, test } from './work';
+import { act, libraryOf, newSession, openStep, personOf, sessionOf, test } from './work';
 
 test.use({ hasTouch: true });
 test.skip(({ isMobile }) => isMobile, 'The places in this test are for a wide screen.');
@@ -19,8 +19,8 @@ async function openRiver(page: Page, request: APIRequestContext, name: string) {
   const picked = [0, 1, 0.6, 0.7, 0.4, 0.99].map((part) => songs[part >= 0.99 ? songs.length - (part === 1 ? 2 : 1) : part === 0 ? 0 : Math.floor(part * songs.length)]);
   const set: SetItem[] = [['starter', 0], ['starter', 4], ['peak', 2], ['peak', 3], ['release', 1]].map(([phase, i]) => ({ id: picked[i as number].id, phase: phase as string }));
   set.splice(4, 0, { id: picked[5].id, phase: 'peak', aside: true });
-  const { id, step } = await newSession(request, name);
-  expect((await request.post(`/api/sessions/${id}/actions`, { data: { action: { type: 'replaceSet', set }, step } })).ok()).toBe(true);
+  const { id } = await newSession(request, name);
+  await act(request, id, { type: 'replaceSet', set });
   await openStep(page, id, 'build');
   await page.getByRole('button', { name: 'River', exact: true }).click();
   const river = page.getByRole('img', { name: /^River with 6 songs/ });
@@ -81,7 +81,7 @@ for (const hand of ['mouse', 'finger'] as const) {
     test.skip(hand === 'finger' && browserName !== 'chromium', 'Only Chromium can hold a finger on the screen in a test.');
     const { set, songAt } = await openRiver(page, request, `Link with the ${hand}`);
     const [from, to] = [set[0].id, set[2].id];
-    const links = async () => Object.keys(((await (await request.get('/api/person')).json()) as PersonLayer).person.links);
+    const links = async () => Object.keys((await personOf(request)).links);
     const target = songAt(to);
     // The magnet of the song catches the hand beside the cover.
     await HANDS[hand](page, songAt(from), { x: target.x - 38, y: target.y }, async () => {
