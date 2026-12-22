@@ -1,4 +1,4 @@
-import { IconArrowBackUp, IconArrowRight, IconChevronLeft, IconChevronRight, IconX } from '@tabler/icons-react';
+import { IconArrowBackUp, IconChevronLeft, IconChevronRight, IconX } from '@tabler/icons-react';
 import { useEffect, type ReactNode } from 'react';
 import { changeGrid, type GridChange } from '../../core/edits';
 import type { Track } from '../../core/types';
@@ -31,10 +31,11 @@ export function GridPanel({ track, clicks }: { track: Track; clicks: Clicks }) {
         <button title="The beat at the playhead is the first beat of a bar (B)" onClick={() => setGrid(track, barStartsAt(grid, positionOf(track)))}>is here</button>
         <button className="icon" aria-label="Bar 1 is one beat later" title="One beat later" onClick={move({ beats: 1 })}><IconChevronRight size={18} stroke={1.75} /></button>
       </Group>
-      <Group name="All beats, in ms">
+      <Group name="All beats">
         {[-10, -1, 1, 10].map((ms) => (
           <button key={ms} aria-label={`All beats ${Math.abs(ms)} milliseconds ${ms > 0 ? 'later' : 'earlier'}`} title={ms > 0 ? 'Later' : 'Earlier'} onClick={move({ seconds: ms / 1000 })}>
             {ms > 0 ? `+${ms}` : `\u2212${-ms}`}
+            {ms === 10 && ' ms'}
           </button>
         ))}
       </Group>
@@ -49,13 +50,12 @@ export function GridPanel({ track, clicks }: { track: Track; clicks: Clicks }) {
       </Group>
       {virtualDjGrid && (
         <button className="grid-take" disabled={isSame} onClick={() => setGrid(track, fromVirtualDj(virtualDjGrid))}>
-          <IconArrowRight size={18} stroke={1.75} />
-          <span>Use the beat grid of VirtualDJ</span>
-          <small>{differenceWords(grid, virtualDjGrid, track.duration)}</small>
+          Use the beat grid of VirtualDJ
+          <small className="cut">{differenceWords(grid, virtualDjGrid, track.duration)}</small>
         </button>
       )}
-      <button className="quiet" disabled={!isChanged} title={`The analysis says ${sourceOf(track.id)?.grid.bpm.toFixed(1)} BPM`} onClick={() => bringBack(track, 'grid')}>
-        <IconArrowBackUp size={18} stroke={1.75} /> Original
+      <button className="quiet grid-original" disabled={!isChanged} title={`The analysis says ${sourceOf(track.id)?.grid.bpm.toFixed(1)} BPM`} onClick={() => bringBack(track, 'grid')}>
+        <IconArrowBackUp size={18} stroke={1.75} /> <span className="word">Original</span>
       </button>
       <button className="quiet icon push" aria-label="Close" title="Close (Escape)" onClick={editing.close}>
         <IconX size={18} stroke={1.75} />

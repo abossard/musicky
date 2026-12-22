@@ -17,9 +17,9 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 | Click on the name of an artist | in the card beside a dot: open the page of the artist | the same |
 | Click on the picture in the deck | show it large, with the album, the label and the year | nothing |
 
-- "Waveform" means the large waveform in the open deck and the picture in Check. A tap plays from this place. In Check, a tap answers with this bar.
-- The large waveform follows the sound. After the person moves it, it stays, until the playhead jumps or leaves it.
-- The overview in the deck always shows the full track, so it does not move or zoom. A drag moves the playhead.
+- "Waveform" means the detail in the deck and the picture in Check. A tap plays from this place. In Check, a tap answers with this bar.
+- The detail follows the sound. After the person moves it, it stays, until the playhead jumps or leaves it.
+- The overview in the deck always shows the full track, so it does not move or zoom. A drag moves the playhead, also with a finger.
 - The deck shows the track that sounds. While a track sounds, the arrow keys go on to the sound of the next one.
 - In the set, the line between two tracks plays the change. The key Enter does the same.
 - In the river, a drag of a song or of the route moves this thing, not the view. A finger holds the song first: after a short rest, the song follows the finger.
@@ -28,6 +28,20 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 - A gesture never waits for React. It changes a canvas or a transform directly. React hears about the result after the gesture.
 - One change for each frame. No layout reads during a gesture.
 - Touch targets are at least 44 px on a touch screen. What appears on hover is also visible on a touch screen or opens with a long press.
+
+## Edits in the deck
+
+| What the person wants | How |
+|---|---|
+| Move the start of a section | Drag it. It snaps to the bars, and the original stays in the picture. On a screen, hold it first. After the drop, the sound starts one bar before the new place |
+| Name a section, split it, join it | Click its name, or press E for the section at the playhead. It gets a frame and a row with buttons |
+| Correct the beat grid | Press G or the button with the dots. Clicks on the beats tell the ear if the grid is correct. A drag in the detail moves all beats |
+| Take the beat grid of VirtualDJ | The same row says how the two grids are different. Collect has a list of all tracks with a difference |
+
+- What has a frame or an open row takes the keys first. A press outside the deck or the key Escape ends it. So 1 to 5 name a section only while a section has a frame, and at all other moments they go to a step.
+- A changed value says "changed by you". One button brings back the original of the section, of the beat grid, or of the full track.
+- A decision for the beat grid of Musicky against VirtualDJ stays. The track does not come back into the list.
+- Each change is one step with undo, also a change of many tracks.
 
 ## Speed goals
 

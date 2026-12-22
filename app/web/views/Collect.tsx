@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { count } from '../../core/session';
 import type { JobStatus, NewFiles } from '../../core/types';
 import { api } from '../api';
+import { GridLine, GridList } from '../deck/GridList';
 import { attempt } from '../notice';
 import { useStore } from '../store';
 import './Collect.css';
@@ -18,6 +19,7 @@ export function Collect() {
   const total = useStore((s) => s.library.tracks.length);
   const busy = useStore((s) => s.job?.running ?? false);
   const [adding, setAdding] = useState(false);
+  const [grids, setGrids] = useState(false);
   const fresh = useNewFiles();
   const browser = adding && <FolderBrowser onClose={() => setAdding(false)} />;
   const add = (text: string, isMain: boolean) => (
@@ -27,6 +29,7 @@ export function Collect() {
     </button>
   );
 
+  if (grids) return <GridList onClose={() => setGrids(false)} />;
   if (!total) {
     return (
       <>
@@ -74,6 +77,7 @@ export function Collect() {
         <section className="stack" aria-labelledby="problems-title">
           <h3 id="problems-title">For you to do</h3>
           <Problems />
+          <GridLine onOpen={() => setGrids(true)} />
         </section>
       </div>
       {browser}

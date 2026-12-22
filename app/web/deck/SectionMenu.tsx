@@ -28,16 +28,16 @@ export function SectionMenu({ track, section: index }: { track: Track; section: 
           </button>
         ))}
       </div>
-      <button onClick={() => splitHere(track)}>
-        <IconArrowsSplit2 size={18} stroke={1.75} /> Split at the playhead <kbd>S</kbd>
+      <button title="A new section starts at the playhead" onClick={() => splitHere(track)}>
+        <IconArrowsSplit2 size={18} stroke={1.75} /> <span>Split<span className="long"> at the playhead</span></span> <kbd>S</kbd>
       </button>
-      <button disabled={!index} onClick={() => join(track, index)}>
-        <IconArrowMerge size={18} stroke={1.75} /> Join with the one before <kbd>J</kbd>
+      <button disabled={!index} title="The section before takes its bars" onClick={() => join(track, index)}>
+        <IconArrowMerge size={18} stroke={1.75} /> <span>Join<span className="long"> with the one before</span></span> <kbd>J</kbd>
       </button>
-      <button disabled={source === track} onClick={() => bringSectionBack(track, index)}>
-        <IconArrowBackUp size={18} stroke={1.75} /> Original <kbd>Backspace</kbd>
+      <button disabled={source === track} title="This section is as in the analysis again" onClick={() => bringSectionBack(track, index)}>
+        <IconArrowBackUp size={18} stroke={1.75} /> Original <kbd className="long">Backspace</kbd>
       </button>
-      <small className="cut">
+      <small className="cut long">
         {clock(barTime(track.grid, section.start))}, bar {section.start + 1}, {count(section.end - section.start, 'bar')}, energy {section.energy}
         {change ? wasWords(change) : section.confidence != null && index ? `, start ${section.confidence}% sure` : ''}
       </small>

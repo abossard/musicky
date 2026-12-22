@@ -72,6 +72,8 @@ function Loaded({ track }: { track: Track }) {
           <div className="deck-actions">
             <PlayButton track={track} />
             <SetButton track={track} />
+          </div>
+          <div className="deck-actions deck-more">
             <button className="icon" aria-pressed={open.is === 'grid'} aria-keyshortcuts="G" aria-label="Beat grid" title="Beat grid (G)" onClick={open.is === 'grid' ? editing.close : openGrid}>
               <IconGridDots size={18} stroke={1.75} />
             </button>

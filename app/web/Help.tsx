@@ -15,10 +15,39 @@ const EVERYWHERE: KeyHint[] = [
   { keys: 'Space', text: 'Play or stop the track in the deck' },
   { keys: 'Left, Right', text: 'Go 4 bars back or forward' },
   { keys: 'S', text: 'Play the drop of a random track' },
+  { keys: 'E', text: 'Change the section at the playhead' },
+  { keys: 'G', text: 'Change the beat grid' },
   { keys: '1, 2, 3, 4, 5', text: 'Go to a step' },
   { keys: 'Cmd Z', text: 'Undo the last change of the session' },
   { keys: 'Shift Cmd Z', text: 'Do it again' },
   { keys: '?', text: 'Show this list' },
+];
+
+/** These keys go first while the person changes something in the deck. A press outside the deck ends it. */
+const IN_DECK: { title: string; list: KeyHint[] }[] = [
+  {
+    title: 'While a section has a frame in the deck',
+    list: [
+      { keys: '1, 2, 3, 4, 5', text: 'Name it intro, buildup, drop, breakdown or outro' },
+      { keys: 'S', text: 'Split it at the playhead' },
+      { keys: 'J', text: 'Join it with the section before' },
+      { keys: 'Backspace', text: 'Bring back the original of this section' },
+      { keys: 'Up, Down', text: 'Go to the section before or after' },
+      { keys: 'Escape', text: 'End the change' },
+    ],
+  },
+  {
+    title: 'While the beat grid is open',
+    list: [
+      { keys: 'Left, Right', text: 'Move all beats 1 ms earlier or later' },
+      { keys: 'Shift Left, Shift Right', text: 'Move all beats by 10 ms' },
+      { keys: 'B', text: 'Bar 1 is at the playhead' },
+      { keys: 'V', text: 'Use the beat grid of VirtualDJ' },
+      { keys: 'C', text: 'Hear the clicks of Musicky, of VirtualDJ, or none' },
+      { keys: 'Backspace', text: 'Bring back the original' },
+      { keys: 'Escape', text: 'Close the beat grid' },
+    ],
+  },
 ];
 
 /** The same as in docs/interaction.md, for a screen without a keyboard. */
@@ -28,6 +57,9 @@ const GESTURES = [
   ['One finger on the map', 'Move it'],
   ['Two fingers on the map', 'Zoom in and out'],
   ['Double tap on the map', 'Zoom in on this place'],
+  ['Tap the name of a section in the deck', 'Change its name, split it, or join it'],
+  ['Hold the start of a section, then move it', 'The section starts at a different bar'],
+  ['One finger on the full track in the deck', 'Move the playhead'],
   ['Drag a track of the set at its dots', 'Move it to a different place'],
   ['Tap a line between two tracks of the set', 'Hear the change'],
 ];
@@ -68,6 +100,7 @@ export function Help() {
   return (
     <Dialog title="Keys" onClose={close}>
       <Keys title="In all steps" list={EVERYWHERE} />
+      {IN_DECK.map((part) => <Keys key={part.title} {...part} />)}
       {[view, ...others].map((v) => hints.has(v) && <Keys key={v} title={`In ${v[0].toUpperCase()}${v.slice(1)}`} list={hints.get(v)!} />)}
     </Dialog>
   );

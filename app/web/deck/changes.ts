@@ -3,6 +3,7 @@ import { changeGrid, changeSections, tidy, withEdit, type GridEdit, type Section
 import type { Section, Track } from '../../core/types';
 import { differenceOf } from '../wave/compare';
 import type { Held } from './editing';
+import { sameBeats } from './grids';
 
 /* What a change in the deck makes of the edit of a track. Null: nothing is left of the edit, so the original is back. */
 
@@ -10,14 +11,13 @@ import type { Held } from './editing';
 const originalOf = (source: Track, edit: TrackEdit) => withEdit(source, edit.grid && { grid: edit.grid });
 
 const sameSections = (a: Section[], b: Section[]) => a.length === b.length && a.every((s, i) => s.start === b[i].start && s.label === b[i].label);
-const sameGrid = (a: Pick<GridEdit, 'period' | 'firstDownbeat'>, b: Pick<GridEdit, 'period' | 'firstDownbeat'>) => a.period === b.period && Math.abs(a.firstDownbeat - b.firstDownbeat) < 1e-6;
 
 export function editSections(source: Track, edit: TrackEdit, sections: SectionStart[]): TrackEdit | null {
   const next = { ...edit, sections };
   return tidy(sameSections(withEdit(source, next).sections, originalOf(source, edit).sections) ? { grid: edit.grid } : next);
 }
 
-export const editGrid = (source: Track, edit: TrackEdit, grid: GridEdit): TrackEdit | null => tidy({ ...edit, grid: sameGrid(grid, source.grid) ? undefined : grid });
+export const editGrid = (source: Track, edit: TrackEdit, grid: GridEdit): TrackEdit | null => tidy({ ...edit, grid: sameBeats(grid, source.grid) ? undefined : grid });
 
 /**
  * The starts after one section is again as in the source. The bars that it has now, and the bars that it had there, get the names of the source.
