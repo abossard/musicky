@@ -43,7 +43,7 @@ function Tags({ chosen, tags }: { chosen: Track[]; tags: string[] }) {
     >
       <label htmlFor="new-tag">New tag for {count(chosen.length, 'track')}</label>
       <div className="row">
-        <input id="new-tag" type="text" value={text} autoFocus maxLength={40} onChange={(event) => setText(event.target.value)} />
+        <input id="new-tag" type="text" value={text} maxLength={40} onChange={(event) => setText(event.target.value)} />
         <button disabled={!name}>Add</button>
       </div>
       {tags.length > 0 && (

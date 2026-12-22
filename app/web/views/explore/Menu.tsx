@@ -8,7 +8,10 @@ interface Props {
   children: ReactNode;
 }
 
-/** A button that opens a small panel beside it. The browser closes the panel on Escape and on a click outside. A click on an element with `data-close` closes it too. */
+/**
+ * A button that opens a small panel beside it. The first text field gets the focus.
+ * The browser closes the panel on Escape and on a click outside. A click on an element with `data-close` closes it too.
+ */
 export function Menu({ label, face, className, children }: Props) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -20,6 +23,7 @@ export function Menu({ label, face, className, children }: Props) {
         popover="auto"
         className="menu"
         onBeforeToggle={(event) => setOpen(event.newState === 'open')}
+        onToggle={(event) => event.newState === 'open' && event.currentTarget.querySelector('input')?.focus()}
         onClick={(event) => (event.target as Element).closest('[data-close]') && event.currentTarget.hidePopover()}
       >
         {open && children}

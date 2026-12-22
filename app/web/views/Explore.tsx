@@ -66,11 +66,14 @@ export function Explore() {
   useEffect(() => void (lastSearch = search), [search]);
 
   const text = useDeferredValue(search.text);
-  const { tags, unplaced, sort, measure } = search;
+  const { tags, sort, measure } = search;
   const group = groups.some((g) => g.id === search.group) ? search.group : null;
   const after = byId.get(search.after ?? '') ?? null;
 
   const inFolders = useMemo(() => tracks.filter((t) => inScope(t, { ...EMPTY_SESSION, scope })), [tracks, scope]);
+  const unplacedCount = useMemo(() => inFolders.filter((t) => t.x == null).length, [inFolders]);
+  // When the map is ready, the filter for tracks without a place has no meaning.
+  const unplaced = search.unplaced && unplacedCount > 0;
   const setTracks = useMemo(() => set.flatMap((item) => byId.get(item.id) ?? []), [set, byId]);
   const sorted = useMemo(() => sortTracks(inFolders, sort, after, setTracks), [inFolders, sort, after, setTracks]);
   const shown = useMemo(() => {
@@ -119,20 +122,22 @@ export function Explore() {
   return (
     <div className="view two explore">
       <section className="well explore-map" aria-label="Sound map">
-        <MapNotice unplaced={inFolders.filter((t) => t.x == null).length} total={inFolders.length} only={unplaced} onOnly={(only) => change({ unplaced: only })} />
-        <SoundMap
-          tracks={tracks}
-          shown={shown}
-          selected={selected}
-          groups={groups}
-          group={group}
-          measure={measure}
-          onMeasure={(m) => change({ measure: m })}
-          pointed={pointed}
-          onTrack={playOrStop}
-          onGroup={toggleGroup}
-          onSelect={(ids, add) => setSelected(new Set(add ? [...selected, ...ids] : ids))}
-        />
+        <MapNotice unplaced={unplacedCount} total={inFolders.length} only={unplaced} onOnly={(only) => change({ unplaced: only })} />
+        {unplacedCount < inFolders.length && (
+          <SoundMap
+            tracks={tracks}
+            shown={shown}
+            selected={selected}
+            groups={groups}
+            group={group}
+            measure={measure}
+            onMeasure={(m) => change({ measure: m })}
+            pointed={pointed}
+            onTrack={playOrStop}
+            onGroup={toggleGroup}
+            onSelect={(ids, add) => setSelected(new Set(add ? [...selected, ...ids] : ids))}
+          />
+        )}
       </section>
 
       <section className="explore-panel scroll" aria-label="Find tracks">
