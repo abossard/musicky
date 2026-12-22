@@ -1,9 +1,9 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { stat } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import type { Grid } from '../core/types';
+import { createFileCache } from './fileCache';
 import { UserError } from './userError';
 
 /** Exact excerpts of a track as WAV files, in a folder with a size limit. */
@@ -73,30 +73,14 @@ function wavHeader(bytes: number): Buffer {
   return header;
 }
 
-/** Deletes the files that nobody used for the longest time, until the folder is small enough. */
-async function limitFolder(folder: string, limit: number) {
-  const names = (await readdir(folder)).filter((name) => name.endsWith('.wav'));
-  const files = await Promise.all(names.map(async (name) => ({ path: join(folder, name), ...(await stat(join(folder, name))) })));
-  let total = files.reduce((sum, f) => sum + f.size, 0);
-  for (const file of files.sort((a, b) => a.mtimeMs - b.mtimeMs)) {
-    if (total <= limit) return;
-    await rm(file.path, { force: true });
-    total -= file.size;
-  }
-}
-
 export function createClips(folder: string, limit = 256 * 1024 * 1024): Clips {
-  const running = new Map<string, Promise<string>>();
+  const files = createFileCache(folder, limit);
 
-  async function make(file: string, track: string, from: number, to: number, clicks: Grid | null) {
+  async function make(track: string, from: number, to: number, clicks: Grid | null) {
     const sound = await decode(track, from, to - from);
     if (!sound.length) throw new UserError('This excerpt starts after the end of the track.');
     const content = clicks ? withClicks(sound, clicks, from) : sound;
-    await mkdir(folder, { recursive: true });
-    await writeFile(`${file}.part`, Buffer.concat([wavHeader(content.length), content]));
-    await rename(`${file}.part`, file);
-    await limitFolder(folder, limit);
-    return file;
+    return Buffer.concat([wavHeader(content.length), content]);
   }
 
   return {
@@ -105,11 +89,7 @@ export function createClips(folder: string, limit = 256 * 1024 * 1024): Clips {
       const { mtimeMs, size } = await stat(track);
       const beat = clicks && [clicks.firstDownbeat, clicks.period];
       const name = createHash('sha1').update(JSON.stringify([track, mtimeMs, size, from, to, beat])).digest('hex');
-      const file = join(folder, `${name}.wav`);
-      const now = new Date();
-      if (await utimes(file, now, now).then(() => true, () => false)) return file;
-      if (!running.has(file)) running.set(file, make(file, track, from, to, clicks).finally(() => running.delete(file)));
-      return running.get(file)!;
+      return files.get(`${name}.wav`, () => make(track, from, to, clicks));
     },
   };
 }

@@ -130,9 +130,8 @@ test('Musicky works without an analysis folder, and explains an unknown track', 
   const home = join(FOLDER, 'empty');
   await mkdir(home, { recursive: true });
   const { library } = open({ home, music: home, analysisDir: join(home, 'none'), virtualDjDir: join(home, 'none'), env: {} as TestLibrary['env'] });
-  await library.refresh();
   const server = Fastify();
-  registerLibrary(server, library);
+  registerLibrary(server, library, library.refresh());
   expect((await server.inject('/api/library')).json()).toMatchObject({ tracks: [], groups: [], coverage: { tracks: 0 } });
   const unknown = await server.inject('/api/tracks/..%2F..%2Fsecret');
   expect([unknown.statusCode, unknown.json().message]).toEqual([404, 'This track is not in the library.']);

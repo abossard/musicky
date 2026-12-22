@@ -60,7 +60,8 @@ export const api = {
 };
 
 export const audioUrl = (id: T.TrackId) => `/api/tracks/${id}/audio`;
-export const coverUrl = (id: T.TrackId) => `/api/tracks/${id}/cover`;
+/** The picture in the smallest size that is sharp in a square of `pixels` screen pixels. `version` is Track.cover. */
+export const coverUrl = (id: T.TrackId, pixels: number, version: string) => `/api/tracks/${id}/cover?size=${pixels <= 96 ? 96 : pixels <= 192 ? 192 : 384}&v=${version}`;
 /** An exact excerpt, cut by the server. `clicks` adds a click on each beat. */
 export const clipUrl = (id: T.TrackId, from: number, to: number, clicks = false) =>
   `/api/tracks/${id}/clip?from=${from.toFixed(3)}&to=${to.toFixed(3)}${clicks ? '&clicks=1' : ''}`;

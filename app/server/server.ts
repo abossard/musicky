@@ -26,13 +26,16 @@ export async function buildServer(config: Config): Promise<FastifyInstance> {
   const server = Fastify({ bodyLimit: 8 * 1024 * 1024 });
   guardLocal(server);
   const db = openDatabase(join(config.home, 'musicky.db'));
-  const events = registerEvents(server);
+  const events = registerEvents(server, () => [{ type: 'library', version: library.read().version }, { type: 'job', job: analysis.job() }]);
   const library = createLibrary(db, config, events);
   const sessions = createSessions(db);
   const analysis = createAnalysis(config, events, () => library.refresh());
   const exporter = createExporter(db, config, library, sessions);
-  registerLibrary(server, library);
-  registerMedia(server, library, config);
+  // Musicky answers at once. Only the library waits for the first import.
+  const imported = library.refresh();
+  imported.catch((error) => console.error('The library cannot be read.', error));
+  registerLibrary(server, library, imported);
+  const media = registerMedia(server, library, config);
   registerSessions(server, sessions);
   registerAnalysis(server, analysis);
   registerExport(server, exporter);
@@ -40,6 +43,6 @@ export async function buildServer(config: Config): Promise<FastifyInstance> {
     await analysis.close();
     db.close();
   });
-  await library.refresh();
+  server.addHook('onListen', async () => void imported.then(media.prepareCovers, () => {}));
   return server;
 }

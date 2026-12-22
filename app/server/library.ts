@@ -120,9 +120,11 @@ export function createLibrary(db: Database, config: Config, events: Events, sour
   };
 }
 
-export function registerLibrary(server: FastifyInstance, library: LibraryStore) {
+/** `imported` is the first import. A page that comes before its end waits for it. */
+export function registerLibrary(server: FastifyInstance, library: LibraryStore, imported: Promise<void>) {
   let ready = { version: '', body: Buffer.from(JSON.stringify(EMPTY)) };
-  server.get('/api/library', (_request, reply) => {
+  server.get('/api/library', async (_request, reply) => {
+    await imported;
     const current = library.read();
     if (ready.version !== current.version) ready = { version: current.version, body: Buffer.from(JSON.stringify(current)) };
     return reply.type('application/json; charset=utf-8').send(ready.body);

@@ -6,7 +6,8 @@ export interface Events {
   send(event: ServerEvent): void;
 }
 
-export function registerEvents(server: FastifyInstance): Events {
+/** `present` gives what a window must know when it connects, because it can miss events while it has no connection. */
+export function registerEvents(server: FastifyInstance, present: () => ServerEvent[]): Events {
   const clients = new Set<(event: ServerEvent) => void>();
   server.get('/api/events', (request, reply) => {
     reply.hijack();
@@ -14,6 +15,7 @@ export function registerEvents(server: FastifyInstance): Events {
     reply.raw.write(': ready\n\n');
     const write = (event: ServerEvent) => reply.raw.write(`data: ${JSON.stringify(event)}\n\n`);
     const beat = setInterval(() => reply.raw.write(': beat\n\n'), 20_000);
+    present().forEach(write);
     clients.add(write);
     request.raw.on('close', () => {
       clearInterval(beat);

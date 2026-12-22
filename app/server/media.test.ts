@@ -118,22 +118,29 @@ test.each([
 test('the folder with the excerpts stays small, and the excerpt that is used stays', async () => {
   const folder = join(FOLDER, 'clips');
   const second = RATE * FRAME + HEADER;
-  const clips = createClips(folder, 3 * second);
+  const clips = createClips(folder, 4 * second);
   const song = library.pathOf(track.id);
-  const [first, ...others] = [await clips.get(song, 0, 1, null), await clips.get(song, 1, 2, null), await clips.get(song, 2, 3, null)];
+  const [first, , , other] = [await clips.get(song, 0, 1, null), await clips.get(song, 1, 2, null), await clips.get(song, 2, 3, null), await clips.get(song, 4, 5, null)];
   expect(await clips.get(song, 0, 1, null)).toBe(first);
   const last = await clips.get(song, 3, 4, null);
   const left = readdirSync(folder).map((name) => join(folder, name));
-  expect(new Set(left)).toEqual(new Set([first, others[1], last]));
+  expect(new Set(left)).toEqual(new Set([first, other, last]));
   expect(statSync(first).size).toBe(second);
 });
 
-test('a cover, no cover, and a file that is gone', async () => {
-  const cover = (title: string) => fetch(url(`/api/tracks/${library.read().tracks.find((t) => t.title === title)!.id}/cover`));
-  const picture = await cover('Signal Loss');
-  expect([picture.status, picture.headers.get('content-type')]).toEqual([200, 'image/jpeg']);
-  expect([...new Uint8Array(await picture.arrayBuffer()).subarray(0, 2)]).toEqual([0xff, 0xd8]);
-  expect((await cover('Glasshouse')).status).toBe(404);
+test('a cover in each size, no cover, and a file that is gone', async () => {
+  const known = (title: string) => library.read().tracks.find((t) => t.title === title)!;
+  const cover = (title: string, query = '') => fetch(url(`/api/tracks/${known(title).id}/cover${query}`));
+  /** The size is in the first frame header of a JPEG file. */
+  const width = (jpeg: Buffer) => jpeg.readUInt16BE(jpeg.findIndex((byte, i) => byte === 0xff && [0xc0, 0xc2].includes(jpeg[i + 1])) + 7);
+  const { cover: version } = known('Signal Loss');
+  for (const [query, pixels, cache] of [['', 300, '3600'], ['?size=96', 96, '3600'], [`?size=192&v=${version}`, 192, 'immutable'], ['?size=97&v=old', 300, '3600']] as const) {
+    const picture = await cover('Signal Loss', query);
+    expect([picture.status, picture.headers.get('content-type'), picture.headers.get('cache-control')]).toEqual([200, 'image/jpeg', expect.stringContaining(cache)]);
+    expect(width(Buffer.from(await picture.arrayBuffer()))).toBe(pixels);
+  }
+  expect(readdirSync(join(files.home, 'covers')).toSorted()).toEqual([`${version}-192.jpg`, `${version}-96.jpg`]);
+  expect((await cover('Glasshouse', '?size=96')).status).toBe(204);
   await rm(join(files.music, 'Starters/Nova Lane - Paper Moons.mp3'));
   const gone = await cover('Paper Moons');
   expect([gone.status, (await gone.json()).message]).toEqual([404, 'The file "Nova Lane - Paper Moons.mp3" is not at its known place.']);

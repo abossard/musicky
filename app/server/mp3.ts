@@ -44,7 +44,7 @@ export async function readMp3Info(path: string): Promise<Mp3Info> {
   };
 }
 
-interface Picture {
+export interface Picture {
   mime: string;
   data: Buffer;
 }
