@@ -53,6 +53,8 @@
 .sound-groups li { position: relative; display: grid; border-bottom: 1px solid var(--line); }
 .sound-group { justify-content: space-between; min-height: 38px; padding: 4px 8px; border: 0; border-radius: 0; background: none; font: 800 19px/1.1 var(--title); letter-spacing: 0.01em; }
 .sound-group small { flex: none; font: 400 15px/1 var(--body); }
+/* Two groups can differ only in their last word, so a long name gets a second line. */
+.sound-group .cut { white-space: normal; text-wrap: balance; text-align: left; }
 .sound-group:hover:not([aria-pressed='true']) { background: var(--raised); }
 .sound-group:active:not(:disabled) { transform: none; }
 /* The tools take the place of the number, so nothing moves. */
@@ -102,6 +104,10 @@ button.quiet.group-tools:hover { border-color: transparent; background: none; }
 @media (max-width: 1240px) {
   .result { grid-template-columns: 42px minmax(0, 1fr) 46px 40px; }
   .result-strip { display: none; }
+  /* The field for the search needs the space more than the words on the button. */
+  .track-search { flex-basis: calc(100% - 104px); }
+  .explore-top .drops { min-width: 44px; padding: 6px; }
+  .drops .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (max-width: 900px) {
   /* The sticky parts need a scroll area without padding. */
@@ -111,11 +117,6 @@ button.quiet.group-tools:hover { border-color: transparent; background: none; }
   .explore-panel { overflow: visible; margin: 0; padding: 0 0 14px; }
   .explore-top { padding-top: 12px; }
   .chosen-bar { bottom: 0; margin-bottom: 0; }
-}
-@media (max-width: 500px) {
-  .track-search { flex-basis: calc(100% - 104px); }
-  .explore-top .drops { min-width: 44px; padding: 6px; }
-  .drops .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (hover: none) {
   /* No pointer can show the tools, so they are always there, in the place of the number. */

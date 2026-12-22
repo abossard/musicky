@@ -57,9 +57,10 @@ button.artist-song-play { position: relative; min-height: 44px; width: 44px; pad
 
 .artist-online { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .artist-online button { flex: none; }
+.artist-online.asks { display: grid; justify-content: stretch; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
 /* The question is above the text and the tracks. */
 .artist-page > section, .artist-facts { order: 2; }
-.artist-page > .asks { order: 1; display: grid; justify-content: stretch; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+.artist-page > .asks { order: 1; }
 
 @media (pointer: coarse) {
   .artist-chips button { min-height: 44px; }

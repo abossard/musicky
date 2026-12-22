@@ -167,11 +167,11 @@ export function summaryOf(artist: Artist, artists: Artists): ArtistSummary {
   const tracks = artist.songs.map((song) => song.track);
   const songs = [...new Map(tracks.map((t) => [songName(t), t])).values()];
   const tempos = tracks.map((t) => Math.round(t.grid.bpm)).sort((a, b) => a - b);
-  const at = (share: number) => tempos[Math.round(share * (tempos.length - 1))];
   const years = tracks.flatMap((t) => t.release?.year ?? []);
   const others = (t: Track) => artists.creditsOf(t).filter((c) => c.key !== artist.key).map((c) => artists.find(c.name)!.name);
   return {
-    bpm: tempos.length ? { low: at(0.1), high: at(0.9) } : null,
+    // With ten songs or fewer, all of them count.
+    bpm: tempos.length ? { low: tempos[Math.floor(0.1 * (tempos.length - 1))], high: tempos[Math.ceil(0.9 * (tempos.length - 1))] } : null,
     years: years.length ? { first: Math.min(...years), last: Math.max(...years) } : null,
     keys: countEach(tracks.flatMap((t) => t.key ?? [])),
     genres: countEach(tracks.flatMap((t) => t.genres ?? [])),
