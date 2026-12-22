@@ -1,0 +1,89 @@
+import { describe, expect, test } from 'vitest';
+import { describeFit, draftSet, energyCurve, fit, keyRelation, suggest, tempoChange } from './fit';
+import type { Track } from './types';
+
+const track = (id: string, change: Partial<Track> & { bpm?: number } = {}): Track => ({
+  id, file: `${id}.mp3`, folder: 'new', artist: 'Artist', title: id, key: '8A', energy: 6, duration: 300,
+  grid: { bpm: change.bpm ?? 124, period: 60 / 124, firstDownbeat: 0, confidence: 99 }, bars: 100, sections: [], loud: '',
+  x: 0.5, y: 0.5, group: null, tags: [], cues: 0, inVirtualDj: false, answers: 0, sources: [], missing: false, ...change,
+});
+
+test.each([
+  ['8A', '8A', 'same key'],
+  ['8A', '8B', 'relative key'],
+  ['8A', '9A', 'neighbour key'],
+  ['12B', '1B', 'neighbour key'],
+  ['1A', '12A', 'neighbour key'],
+  ['8A', '9B', 'key clash'],
+  ['8A', '2A', 'key clash'],
+  ['08a', '8A', 'same key'],
+  ['8A', null, 'key unknown'],
+  ['8A', 'F minor', 'key unknown'],
+] as const)('key %s to %s: %s', (a, b, expected) => {
+  expect(keyRelation(a, b)).toBe(expected);
+  expect(keyRelation(b, a)).toBe(expected);
+});
+
+test.each([
+  [120, 126, 5],
+  [126, 120, -4.76],
+  [128, 64, 0],
+  [87, 174, 0],
+  [100, 100, 0],
+])('tempo %d to %d changes by %d percent', (from, to, expected) => expect(tempoChange(from, to)).toBeCloseTo(expected, 1));
+
+test('the fit in words', () => {
+  expect(describeFit(fit(track('a'), track('b', { key: '9A', bpm: 125, x: 0.7 })))).toBe('neighbour key, tempo +0.8%, related sound');
+  expect(describeFit(fit(track('a'), track('b', { key: null, x: null })))).toBe('key unknown, same tempo, sound unknown');
+});
+
+describe('suggest', () => {
+  const from = track('now');
+  const best = track('best');
+  const names = (pool: Track[], used: Track[] = [], energy = 6, count = 9) => suggest(from, pool, used, energy, count).map((s) => s.track.id);
+
+  test.each<[string, Track]>([
+    ['a key clash', track('worse', { key: '3B' })],
+    ['a large tempo change', track('worse', { bpm: 132 })],
+    ['a different sound', track('worse', { x: 0.1, y: 0.9 })],
+    ['a wrong energy', track('worse', { energy: 9 })],
+  ])('%s comes later', (_, worse) => expect(names([worse, best])).toEqual(['best', 'worse']));
+
+  test('never the same song, a used song, or a missing file', () => {
+    const pool = [track('copy', { title: 'NOW!' }), track('gone', { missing: true }), track('used-copy', { title: 'Used' }), best, track('best-copy', { title: 'Best' })];
+    expect(names(pool, [track('used', { title: 'used' })])).toEqual(['best']);
+  });
+
+  test('stops at the count', () => expect(names([best, track('second', { bpm: 125 }), track('third', { bpm: 126 })], [], 6, 2)).toEqual(['best', 'second']));
+});
+
+describe('draftSet', () => {
+  const pool = Array.from({ length: 60 }, (_, i) => track(`t${i}`, { energy: 3 + (i % 7), bpm: 120 + (i % 9), key: `${1 + (i % 12)}A`, x: (i % 10) / 10 }));
+  const phases = ['starter', 'peak', 'release'];
+
+  test('has the wanted length, no track two times, and all phases in their order', () => {
+    const set = draftSet(pool, phases, 12);
+    expect(new Set(set.map((s) => s.id)).size).toBe(12);
+    expect([...new Set(set.map((s) => s.phase))]).toEqual(phases);
+    expect(set.map((s) => phases.indexOf(s.phase))).toEqual(set.map((s) => phases.indexOf(s.phase)).toSorted());
+  });
+
+  test('starts calm and gets its peak in the second half', () => {
+    const energies = draftSet(pool, phases, 12).map((s) => pool.find((t) => t.id === s.id)!.energy!);
+    expect(energies[0]).toBe(4);
+    expect(energies.indexOf(Math.max(...energies))).toBeGreaterThan(5);
+  });
+
+  test.each([
+    ['no tracks', [], 5, 0],
+    ['no wanted tracks', pool, 0, 0],
+    ['fewer tracks than wanted', pool.slice(0, 3), 10, 3],
+    ['tracks without key and energy', [track('a', { key: null, energy: null }), track('b', { key: null, energy: null })], 5, 2],
+  ])('%s', (_, tracks, wanted, expected) => expect(draftSet(tracks, phases, wanted)).toHaveLength(expected));
+});
+
+test.each([0, 1, 2, 10])('the energy curve has one goal for each of %d places, from 1 to 10', (count) => {
+  const curve = energyCurve(count);
+  expect(curve).toHaveLength(count);
+  expect(curve.every((e) => e >= 1 && e <= 10)).toBe(true);
+});

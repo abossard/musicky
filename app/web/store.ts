@@ -33,7 +33,7 @@ function update(change: Partial<State>) {
   if (next.library && next.session && (next.library !== state.library || next.session.state !== state.session?.state)) {
     next.tracks = sessionTracks(next.library.tracks, next.session.state);
     next.byId = new Map(next.tracks.map((t) => [t.id, t]));
-    next.groups = sessionGroups(next.library.groups, next.session.state);
+    next.groups = sessionGroups(next.library.groups, next.session.state, next.tracks);
   }
   state = next;
   listeners.forEach((f) => f());

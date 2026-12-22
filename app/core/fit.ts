@@ -14,13 +14,16 @@ const KEY_COST = { 'same key': 0, 'neighbour key': 0.3, 'relative key': 0.4, 'ke
 const MAX_TEMPO = 4;
 const LIMIT_TEMPO = 6;
 
+const camelot = (key: string | null) => /^0?([1-9]|1[0-2])([AB])$/i.exec(key ?? '');
+
 export function keyRelation(a: string | null, b: string | null): Fit['key'] {
-  if (!a || !b) return 'key unknown';
-  if (a === b) return 'same key';
-  const steps = Math.abs(parseInt(a) - parseInt(b));
+  const from = camelot(a);
+  const to = camelot(b);
+  if (!from || !to) return 'key unknown';
+  const steps = Math.abs(Number(from[1]) - Number(to[1]));
   const distance = Math.min(steps, 12 - steps);
-  const sameMode = a.slice(-1) === b.slice(-1);
-  if (distance === 0) return 'relative key';
+  const sameMode = from[2].toUpperCase() === to[2].toUpperCase();
+  if (distance === 0) return sameMode ? 'same key' : 'relative key';
   return distance === 1 && sameMode ? 'neighbour key' : 'key clash';
 }
 
@@ -91,13 +94,14 @@ export function energyCurve(count: number): number[] {
   });
 }
 
-/** A first set from the pool: start calm, then follow the best fit along the energy curve. */
+/** A first set from the pool: start calm, if possible with a known key and energy, then follow the best fit along the energy curve. */
 export function draftSet(pool: Track[], phases: string[], count: number): { id: TrackId; phase: string }[] {
   const goals = energyCurve(count);
+  const distance = (t: Track) => Math.abs(energyOf(t) - goals[0]) + (t.energy == null || !t.key ? 10 : 0);
   const start = pool
-    .filter((t) => !t.missing && t.energy != null && t.key)
-    .sort((a, b) => Math.abs(energyOf(a) - goals[0]) - Math.abs(energyOf(b) - goals[0]) || a.grid.bpm - b.grid.bpm || a.id.localeCompare(b.id))[0];
-  if (!start) return [];
+    .filter((t) => !t.missing)
+    .sort((a, b) => distance(a) - distance(b) || a.grid.bpm - b.grid.bpm || a.id.localeCompare(b.id))[0];
+  if (!start || !count) return [];
   const picked = [start];
   while (picked.length < count) {
     const next = suggest(picked[picked.length - 1], pool, picked, goals[picked.length], 1)[0];

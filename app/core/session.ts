@@ -23,8 +23,16 @@ function inPhaseOrder(state: SessionState): SessionState {
   return sorted ? state : { ...state, set: state.set.toSorted((a, b) => place(a) - place(b)) };
 }
 
-/** The one place where a session changes. The browser and the server both use it, so they always agree. */
-export const apply = (state: SessionState, action: Action): SessionState => inPhaseOrder(change(state, action));
+/**
+ * The one place where a session changes. The browser and the server both use it, so they always agree.
+ * It returns the same object when the action changes nothing, so undo never has a step without an effect.
+ */
+export function apply(state: SessionState, action: Action): SessionState {
+  const next = inPhaseOrder(change(state, action));
+  return sameData(state, next) ? state : next;
+}
+
+const sameData = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 function change(state: SessionState, action: Action): SessionState {
   const chosen = new Set('ids' in action ? action.ids : []);
@@ -37,7 +45,7 @@ function change(state: SessionState, action: Action): SessionState {
       const at = clamp(action.at ?? state.set.length, state.set.length);
       const phase = action.phase ?? state.set[at - 1]?.phase ?? state.phases[0] ?? '';
       const fresh = [...chosen].filter((id) => !present.has(id)).map((id) => ({ id, phase }));
-      return fresh.length ? { ...state, set: [...state.set.slice(0, at), ...fresh, ...state.set.slice(at)] } : state;
+      return { ...state, set: [...state.set.slice(0, at), ...fresh, ...state.set.slice(at)] };
     }
     case 'remove':
       return { ...state, set: state.set.filter((s) => !isChosen(s)) };
@@ -77,24 +85,20 @@ function change(state: SessionState, action: Action): SessionState {
     case 'tag': {
       const tags = { ...state.tags };
       for (const id of action.ids) {
-        const now = (tags[id] ?? action.before[id] ?? []).filter((t) => t !== action.tag);
-        tags[id] = action.on ? [...now, action.tag] : now;
+        const now = tags[id] ?? action.before[id] ?? [];
+        if (now.includes(action.tag) === action.on) continue;
+        tags[id] = action.on ? [...now, action.tag] : now.filter((t) => t !== action.tag);
       }
       return { ...state, tags };
     }
     case 'renameGroup':
       return { ...state, groups: { ...state.groups, names: { ...state.groups.names, [action.group]: action.name } } };
     case 'mergeGroup':
-      return { ...state, groups: { ...state.groups, moves: moveTo(state, action.ids, action.into) } };
-    case 'splitGroup':
-      return {
-        ...state,
-        groups: {
-          names: { ...state.groups.names, [action.into]: action.name },
-          moves: moveTo(state, action.ids, action.into),
-          added: [...state.groups.added, action.into],
-        },
-      };
+      return { ...state, groups: regroup(state.groups, action.ids, action.into) };
+    case 'splitGroup': {
+      const groups = { ...state.groups, added: [...new Set([...state.groups.added, action.into])] };
+      return { ...state, groups: { ...regroup(groups, action.ids, action.into), names: { ...groups.names, [action.into]: action.name } } };
+    }
     case 'targets':
       return { ...state, targets: action.targets };
     case 'restore':
@@ -102,10 +106,12 @@ function change(state: SessionState, action: Action): SessionState {
   }
 }
 
-const moveTo = (state: SessionState, ids: TrackId[], group: GroupId) => ({
-  ...state.groups.moves,
-  ...Object.fromEntries(ids.map((id) => [id, group])),
-});
+/** Put tracks into a group. A group that the person made goes away with its last track. */
+function regroup(groups: SessionState['groups'], ids: TrackId[], into: GroupId): SessionState['groups'] {
+  const moves = { ...groups.moves, ...Object.fromEntries(ids.map((id) => [id, into])) };
+  const used = new Set(Object.values(moves));
+  return { ...groups, moves, added: groups.added.filter((id) => used.has(id)) };
+}
 
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -169,15 +175,31 @@ function longestCommonOrder(a: TrackId[], b: TrackId[]): Set<TrackId> {
   return out;
 }
 
+/** The parts of two states that are different, without the set. Words that fit into "... changed". */
+export function otherChanges(before: SessionState, after: SessionState): string[] {
+  const tagged = Object.keys({ ...before.tags, ...after.tags }).filter((id) => !sameData(before.tags[id], after.tags[id]));
+  return [
+    !sameData(before.scope, after.scope) && 'the folders',
+    !sameData(before.phases, after.phases) && 'the list of phases',
+    tagged.length > 0 && `the tags of ${count(tagged.length, 'track')}`,
+    !sameData(before.groups, after.groups) && 'the sound groups',
+    !sameData(before.targets, after.targets) && 'the places to write',
+  ].filter((part) => part !== false);
+}
+
 /** The library as the session shows it: with the person's own groups, names and tags. */
 export function sessionTracks(tracks: Track[], state: SessionState): Track[] {
   const { moves } = state.groups;
   return tracks.map((t) => (t.id in moves || t.id in state.tags ? { ...t, group: moves[t.id] ?? t.group, tags: state.tags[t.id] ?? t.tags } : t));
 }
 
-export function sessionGroups(groups: SoundGroup[], state: SessionState): SoundGroup[] {
+/** The groups that have tracks, with the names of the person. A merged group has no tracks. `tracks` comes from sessionTracks. */
+export function sessionGroups(groups: SoundGroup[], state: SessionState, tracks: Track[]): SoundGroup[] {
   const { names, added } = state.groups;
-  return [...groups, ...added.map((id) => ({ id, name: '', words: [] }))].map((g) => ({ ...g, name: names[g.id] ?? g.name }));
+  const used = new Set(tracks.map((t) => t.group));
+  return [...groups, ...added.map((id) => ({ id, name: '', words: [] }))]
+    .filter((g) => used.has(g.id))
+    .map((g) => ({ ...g, name: names[g.id] ?? g.name }));
 }
 
 export const inScope = (track: Track, state: SessionState) => !state.scope.length || state.scope.includes(track.folder);
