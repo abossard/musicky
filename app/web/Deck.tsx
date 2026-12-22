@@ -6,7 +6,7 @@ import { ArtistNames } from './artist';
 import { Cover } from './Cover';
 import './Deck.css';
 import { bringBack } from './deck/edit';
-import { editing, useOpen } from './deck/editing';
+import { editing, openOf, useOpen } from './deck/editing';
 import { GridPanel } from './deck/GridPanel';
 import { openGrid, useDeckKeys } from './deck/keys';
 import { usePosition } from './deck/position';
@@ -52,9 +52,8 @@ function Loaded({ track }: { track: Track }) {
     player.prepare(latest.current);
     // The beat grid stays open, so that the person can go through many tracks. A section belongs to one track.
     return () => {
-      if (open.is === 'section') editing.close();
+      if (openOf(editing.now()).is === 'section') editing.close();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track.id]);
 
   return (

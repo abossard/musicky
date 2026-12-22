@@ -27,6 +27,7 @@
 **Voice phrase**: a part of a track where a voice sings without a pause of two beats or more. Quiet rests of other sounds are not a voice phrase.
 **Detail**: the large picture of some bars. It moves and zooms.
 **Overview**: the small picture of the full track below the detail.
+**Clicks**: a short tone on each beat of the beat grid while a track plays, higher on bar 1. The person hears if the grid is correct.
 **Guest**: an artist after "ft" in the names of a song.
 **Remixer**: the artist who made this version of a song.
 **Artwork**: the real picture of a song, from Deezer. Musicky shows it when the file has only a logo or no picture.

@@ -30,6 +30,8 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 - The set holds the route and the songs that are aside. In an action, a place such as `at` or `to` is a place on the route.
 - `app/core/change.ts` decides where one song goes into the next one. The sound, the fit and the pictures use the same place.
 - `app/web/wave` draws all pictures of tracks: the deck, a question in Check, the lists, and a change. The upper half is the song, with the voice in front of the melody. The lower half is the beat. The section is the ground. A caller gives plain data and the seconds in view. One hidden canvas on the graphics chip draws all curves. Without the chip or without a curve, the levels of the bars give the same picture in steps.
+- `app/web/player.ts` is the one sound output. `player/machine.ts` says what can follow what: silent, loading, playing. Each sound has a number, so a late message of an earlier sound changes nothing. The clicks on the beats are exact: the clock of the browser can be 26 ms wrong in an MP3 file, so a short exact excerpt from the server tells where the file is.
+- `app/web/deck` is the work on one track. `editing.ts` is the machine of what is open and what the person holds, `camera.ts` is the machine of the seconds in view, and `changes.ts` says what a change makes of the edit. `surface.ts` connects them with the gestures and the picture, without React.
 
 ## Writes to files of the person
 
