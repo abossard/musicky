@@ -45,6 +45,35 @@ export interface Release {
   isrc?: string;
 }
 
+/** Real artwork from the internet, for a file that has only the logo of a shop or no picture. The file does not change. */
+export interface Artwork {
+  /** `Track.cover` is this version while the artwork shows. */
+  version: string;
+  /** The picture in the file. Missing when there is none. */
+  file?: string;
+  /** Who gives the artwork, and the page about the song there. */
+  source: string;
+  link: string;
+  /** The same recording, or a different version of the same song. */
+  same: 'recording' | 'song';
+}
+
+/** What the internet knows about an artist. */
+export interface ArtistInfo {
+  picture: { version: string; source: string; link: string } | null;
+  text: { about: string; text: string; since: { year: number; born: boolean } | null; source: string; link: string } | null;
+  /** False: a service did not answer now, or the person did not permit it. */
+  complete: boolean;
+}
+
+/** May Musicky ask other computers for pictures and texts? */
+export interface OnlineState {
+  /** Null: the person did not answer yet. */
+  allowed: boolean | null;
+  /** The number of songs that still wait for their artwork. */
+  open: number;
+}
+
 /** What the browser knows about each track at all times. Keep it small: there can be 10,000. */
 export interface Track {
   id: TrackId;
@@ -81,8 +110,10 @@ export interface Track {
   genres?: string[];
   /** Missing when the tag says nothing about it. */
   release?: Release;
-  /** Changes with the picture. Missing when the file has no picture. */
+  /** Changes with the picture. Missing when there is no picture. */
   cover?: string;
+  /** Missing when only the file has a picture. */
+  artwork?: Artwork;
   cues: number;
   inVirtualDj: boolean;
   /** The beat grid in VirtualDJ. Missing when VirtualDJ has none. */
@@ -204,6 +235,8 @@ export interface Person {
   links: Record<LinkId, Link>;
   /** Tags that replace the tags of the library for a track. */
   tags: Record<TrackId, string[]>;
+  /** The tracks that show the picture of the file, although there is real artwork. */
+  covers: Record<TrackId, 'file'>;
   groups: Groups;
 }
 
@@ -212,6 +245,7 @@ export interface PersonPatch {
   edits?: Record<TrackId, TrackEdit | null>;
   links?: Record<LinkId, Link | null>;
   tags?: Record<TrackId, string[] | null>;
+  covers?: Record<TrackId, 'file' | null>;
   groups?: Groups;
 }
 
@@ -254,6 +288,8 @@ export type PersonAction =
   | { type: 'tag'; ids: TrackId[]; tag: string; on: boolean; before: Record<TrackId, string[]> }
   /** The tags of the library are back. */
   | { type: 'resetTags'; ids: TrackId[] }
+  /** Which picture shows: the one in the file, or the real artwork. */
+  | { type: 'cover'; ids: TrackId[]; from: 'file' | 'artwork' }
   | { type: 'renameGroup'; group: GroupId; name: string }
   | { type: 'mergeGroup'; from: GroupId; into: GroupId }
   | { type: 'splitGroup'; into: GroupId; ids: TrackId[]; name: string };
@@ -400,4 +436,5 @@ export type ServerEvent =
   | { type: 'library'; version: string }
   | { type: 'job'; job: JobStatus }
   | { type: 'session'; id: number; step: number }
-  | ({ type: 'person' } & PersonNews);
+  | ({ type: 'person' } & PersonNews)
+  | ({ type: 'online' } & OnlineState);

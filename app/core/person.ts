@@ -5,9 +5,9 @@ import type { Action, GroupId, Groups, Person, PersonPatch } from './types';
 
 /* The layer of the person: what they know about the songs, for all sessions. `layers.ts` puts it on top of the library. */
 
-export const EMPTY_PERSON: Person = { edits: {}, links: {}, tags: {}, groups: { names: {}, moves: {}, added: [] } };
+export const EMPTY_PERSON: Person = { edits: {}, links: {}, tags: {}, covers: {}, groups: { names: {}, moves: {}, added: [] } };
 
-const RECORDS = ['edits', 'links', 'tags'] as const;
+const RECORDS = ['edits', 'links', 'tags', 'covers'] as const;
 
 /** What changed: the touched entries only, with their old and their new values. */
 export interface PersonChange {
@@ -37,6 +37,8 @@ function patchOf(person: Person, action: Action): PersonPatch {
     }
     case 'resetTags':
       return { tags: Object.fromEntries(action.ids.map((id) => [id, null])) };
+    case 'cover':
+      return { covers: Object.fromEntries(action.ids.map((id) => [id, action.from === 'file' ? 'file' : null])) };
     case 'renameGroup':
       return { groups: { ...groups, names: { ...groups.names, [action.group]: action.name } } };
     case 'mergeGroup':
@@ -95,7 +97,7 @@ export function difference(before: Person, after: Person): PersonChange | null {
  */
 export function replay(person: Person, from: PersonPatch, to: PersonPatch): { patch: PersonPatch; stays: string | null } {
   const patch: PersonPatch = {};
-  const later: Record<keyof Person, number> = { edits: 0, links: 0, tags: 0, groups: 0 };
+  const later: Record<keyof Person, number> = { edits: 0, links: 0, tags: 0, covers: 0, groups: 0 };
   for (const part of RECORDS) {
     const open = Object.entries(to[part] ?? {}).filter(([key, value]) => !sameData(person[part][key] ?? null, value));
     const free = open.filter(([key]) => sameData(person[part][key] ?? null, from[part]?.[key]));
@@ -110,6 +112,7 @@ export function replay(person: Person, from: PersonPatch, to: PersonPatch): { pa
     later.edits && `the edit of ${count(later.edits, 'track')}`,
     later.links && count(later.links, 'link'),
     later.tags && `the tags of ${count(later.tags, 'track')}`,
+    later.covers && `the picture of ${count(later.covers, 'track')}`,
     later.groups && 'the change of the sound groups',
   ].filter((name) => name !== 0);
   return { patch, stays: names.length ? names.join(', ') : null };

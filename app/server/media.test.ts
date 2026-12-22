@@ -8,9 +8,12 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 import { prepareLibrary, type TestLibrary } from '../test/fixtures/make-library';
 import type { Track } from '../core/types';
 import { createClips } from './clips';
+import { createArtwork } from './artwork';
+import { createCovers } from './covers';
 import { openDatabase, type Database } from './database';
 import { createLibrary, type LibraryStore } from './library';
 import { registerMedia } from './media';
+import { createOnline } from './online';
 import { musicFolders } from './newFiles';
 import { readRange } from './sendFile';
 
@@ -32,7 +35,7 @@ beforeAll(async () => {
   const config = { port: 0, production: false, home: files.home, analysisDir: files.analysisDir, virtualDjDir: files.virtualDjDir, pythonProject: '' };
   library = createLibrary(db, config, { send: () => {} });
   await library.refresh();
-  registerMedia(server, library, config);
+  registerMedia(server, library, config, createCovers(join(files.home, 'covers')), createArtwork(createOnline(db, config)));
   await server.listen({ port: 0, host: '127.0.0.1' });
   track = library.read().tracks.find((t) => t.title.startsWith('Untergrund'))!;
   music = readFileSync(library.pathOf(track.id));

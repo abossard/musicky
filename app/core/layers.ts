@@ -5,9 +5,9 @@ import type { GroupId, Person, SoundGroup, Track } from './types';
 /* What the person sees: the source with their layer on top. */
 
 /** A part of a track that can have a different value than the source. */
-export type ChangedPart = 'grid' | 'sections' | 'tags' | 'group';
+export type ChangedPart = 'grid' | 'sections' | 'tags' | 'cover' | 'group';
 
-type Layer = Pick<Person, 'edits' | 'tags' | 'groups'>;
+type Layer = Pick<Person, 'edits' | 'tags' | 'covers' | 'groups'>;
 
 interface Shown {
   layer: readonly unknown[];
@@ -20,12 +20,13 @@ const known = new WeakMap<Track, Shown>();
 
 const UNCHANGED: readonly ChangedPart[] = [];
 
-function shown(source: Track, { edits, tags, groups: { moves, merged } }: Layer): Shown {
+function shown(source: Track, { edits, tags, covers, groups: { moves, merged } }: Layer): Shown {
   const edit = edits[source.id];
   const ownTags = tags[source.id];
   const group: GroupId | null = moves[source.id] ?? merged?.[source.group ?? NaN] ?? source.group;
-  if (!edit && !ownTags && group === source.group) return { layer: [], track: source, changed: UNCHANGED };
-  const layer = [edit, ownTags, group];
+  const ownCover = source.artwork && covers[source.id];
+  if (!edit && !ownTags && !ownCover && group === source.group) return { layer: [], track: source, changed: UNCHANGED };
+  const layer = [edit, ownTags, ownCover, group];
   const last = known.get(source);
   if (last?.layer.every((value, i) => value === layer[i])) return last;
   const hasTags = ownTags && !sameData(ownTags, source.tags);
@@ -33,8 +34,9 @@ function shown(source: Track, { edits, tags, groups: { moves, merged } }: Layer)
   if (edit?.grid) changed.push('grid');
   if (edit?.sections) changed.push('sections');
   if (hasTags) changed.push('tags');
+  if (ownCover) changed.push('cover');
   if (group !== source.group) changed.push('group');
-  const track = changed.length ? { ...withEdit(source, edit), tags: hasTags ? ownTags : source.tags, group } : source;
+  const track = changed.length ? { ...withEdit(source, edit), tags: hasTags ? ownTags : source.tags, cover: ownCover ? source.artwork!.file : source.cover, group } : source;
   const next = { layer, track, changed };
   known.set(source, next);
   return next;

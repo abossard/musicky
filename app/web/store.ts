@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { graphOf, type Graph } from '../core/graph';
 import { changedParts, shownGroups, shownTrack, type ChangedPart } from '../core/layers';
-import type { JobStatus, Library, Person, ServerEvent, Session, SessionInfo, SoundGroup, Track, TrackId } from '../core/types';
+import type { JobStatus, Library, OnlineState, Person, ServerEvent, Session, SessionInfo, SoundGroup, Track, TrackId } from '../core/types';
 import { api } from './api';
 import { attempt, notify } from './notice';
 import { createSaving } from './saving';
@@ -31,11 +31,13 @@ export interface State {
   /** The two songs in focus in Build. The deck shows how one goes into the other. */
   change: { from: TrackId; to: TrackId } | null;
   job: JobStatus | null;
+  /** The permission to ask for pictures and texts. */
+  online: OnlineState;
 }
 
 const VIEW_KEY = 'musicky.view';
 const listeners = new Set<() => void>();
-let state = { status: 'loading', view: viewAtStart(), current: null, change: null, job: null } as unknown as State;
+let state = { status: 'loading', view: viewAtStart(), current: null, change: null, job: null, online: { allowed: null, open: 0 } } as unknown as State;
 let sources = new Map<TrackId, Track>();
 
 export const getState = () => state;
@@ -51,8 +53,8 @@ function update(change: Partial<State>) {
 function derive(next: State, { library, person, tracks }: State) {
   const isNewLibrary = next.library !== library;
   if (isNewLibrary) sources = new Map(next.library.tracks.map((t) => [t.id, t]));
-  const { edits, tags, groups, links } = next.person;
-  if (isNewLibrary || edits !== person?.edits || tags !== person.tags || groups !== person.groups) {
+  const { edits, tags, covers, groups, links } = next.person;
+  if (isNewLibrary || edits !== person?.edits || tags !== person.tags || covers !== person.covers || groups !== person.groups) {
     const shown = next.library.tracks.map((t) => shownTrack(t, next.person));
     if (isNewLibrary || shown.some((t, i) => t !== tracks[i])) {
       next.tracks = shown;
@@ -172,6 +174,8 @@ function listen() {
         return void saving.onSessionNews(event);
       case 'person':
         return void saving.onPersonNews(event);
+      case 'online':
+        return update({ online: event });
       case 'library':
         if (event.version !== state.library.version) void attempt(async () => update({ library: await api.library() }));
     }

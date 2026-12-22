@@ -35,6 +35,9 @@ export const api = {
 
   person: () => get<T.PersonLayer>('/person'),
 
+  artist: (name: string) => get<T.ArtistInfo>(`/artists/${encodeURIComponent(name)}`),
+  allowOnline: (allowed: boolean) => post<T.OnlineState>('/online', { allowed }),
+
   sessions: () => get<T.SessionInfo[]>('/sessions'),
   session: (id: number) => get<T.Session>(`/sessions/${id}`),
   createSession: (name: string, copyOf?: number) => post<T.Session>('/sessions', { name, copyOf }),
@@ -62,8 +65,11 @@ export const api = {
 };
 
 export const audioUrl = (id: T.TrackId) => `/api/tracks/${id}/audio`;
+const sizeFor = (pixels: number) => (pixels <= 96 ? 96 : pixels <= 192 ? 192 : 384);
 /** The picture in the smallest size that is sharp in a square of `pixels` screen pixels. `version` is Track.cover. */
-export const coverUrl = (id: T.TrackId, pixels: number, version: string) => `/api/tracks/${id}/cover?size=${pixels <= 96 ? 96 : pixels <= 192 ? 192 : 384}&v=${version}`;
+export const coverUrl = (id: T.TrackId, pixels: number, version: string) => `/api/tracks/${id}/cover?size=${sizeFor(pixels)}&v=${version}`;
+export const largeCoverUrl = (id: T.TrackId, version: string) => `/api/tracks/${id}/cover?v=${version}`;
+export const artistUrl = (name: string, pixels: number, version: string) => `/api/artists/${encodeURIComponent(name)}/picture?size=${sizeFor(pixels)}&v=${version}`;
 /** An exact excerpt, cut by the server. `clicks` adds a click on each beat. */
 export const clipUrl = (id: T.TrackId, from: number, to: number, clicks = false) =>
   `/api/tracks/${id}/clip?from=${from.toFixed(3)}&to=${to.toFixed(3)}${clicks ? '&clicks=1' : ''}`;

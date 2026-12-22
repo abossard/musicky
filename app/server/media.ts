@@ -1,10 +1,11 @@
 import { stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import type { Grid, TrackId } from '../core/types';
+import type { Grid, Track, TrackId } from '../core/types';
 import { createClips } from './clips';
 import type { Config } from './config';
-import { COVER_SIZES, createCovers } from './covers';
+import type { ArtworkStore } from './artwork';
+import { COVER_SIZES, type Covers } from './covers';
 import { isOnlyInCloud } from './files';
 import { listFolder } from './folders';
 import { findNewFiles, mainFolder } from './newFiles';
@@ -21,9 +22,8 @@ interface OneTrack {
 const PICTURES = new Set(['image/png', 'image/gif', 'image/webp', 'image/bmp']);
 
 /** Sound and pictures: the whole track with ranges, exact excerpts, and covers. `prepareCovers` makes the pictures of the lists before the person scrolls. */
-export function registerMedia(server: FastifyInstance, library: LibraryStore, config: Config) {
+export function registerMedia(server: FastifyInstance, library: LibraryStore, config: Config, covers: Covers, artwork: ArtworkStore) {
   const clips = createClips(join(config.home, 'clips'));
-  const covers = createCovers(join(config.home, 'covers'));
 
   const trackOf = (id: TrackId) => library.read().tracks.find((track) => track.id === id);
 
@@ -53,16 +53,27 @@ export function registerMedia(server: FastifyInstance, library: LibraryStore, co
 
   const pictureIn = async (path: string) => (isOnlyInCloud(await stat(path)) ? null : readCover(path));
 
-  /** A picture of the size that the page needs, else the one in the file. An empty answer when there is none. With `v`, the version from the library, the browser keeps it for ever. */
+  /** The real artwork, or the picture in the file. The person can look at both, so the version decides. */
+  async function pictureOf(track: Track, version: string | undefined) {
+    if (version && version === track.artwork?.version) {
+      const data = await artwork.picture(track);
+      return data && { mime: 'image/jpeg', data };
+    }
+    return pictureIn(await musicFile(track.id));
+  }
+
+  /** A picture of the size that the page needs, else the one with its full size. An empty answer when there is none. With `v`, a version from the library, the browser keeps it for ever. */
   server.get<OneTrack & { Querystring: { size?: string; v?: string } }>('/api/tracks/:id/cover', async (request, reply) => {
     const size = Number(request.query.size);
-    const path = await musicFile(request.params.id);
-    const version = trackOf(request.params.id)?.cover;
+    const track = trackOf(request.params.id);
+    if (!track) throw new UserError('This track is not in the library.', 404);
+    const wanted = request.query.v;
+    const version = wanted && wanted === track.artwork?.file ? wanted : track.cover;
     if (!version) return reply.code(204).send();
-    const small = COVER_SIZES.includes(size) ? await covers.get(version, size, () => pictureIn(path)) : null;
-    const picture = small ?? (await pictureIn(path));
+    const small = COVER_SIZES.includes(size) ? await covers.get(version, size, () => pictureOf(track, version)) : null;
+    const picture = small ?? (await pictureOf(track, version));
     if (!picture) return reply.code(204).send();
-    reply.header('cache-control', request.query.v === version ? 'private, max-age=31536000, immutable' : 'private, max-age=3600');
+    reply.header('cache-control', wanted === version ? 'private, max-age=31536000, immutable' : 'private, max-age=3600');
     return reply.type(PICTURES.has(picture.mime) ? picture.mime : 'image/jpeg').send(picture.data);
   });
 
@@ -74,7 +85,7 @@ export function registerMedia(server: FastifyInstance, library: LibraryStore, co
     const tracks = new Map(library.read().tracks.flatMap((t) => (t.cover && !t.missing ? [[t.cover, t.id]] : [])));
     for (const [version, id] of tracks) {
       if (!server.server.listening) return;
-      await covers.get(version, COVER_SIZES[0], () => pictureIn(library.pathOf(id)));
+      await covers.get(version, COVER_SIZES[0], () => pictureOf(trackOf(id)!, version)).catch(() => null);
     }
   }
   return { prepareCovers };

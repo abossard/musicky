@@ -13,6 +13,8 @@ export interface Config {
   virtualDjDir: string;
   /** The Python project that does the ML. */
   pythonProject: string;
+  /** Tests have their own services for pictures and texts. Missing: the real ones. */
+  services?: { deezer: string; wikipedia: string };
 }
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -24,5 +26,6 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     analysisDir: resolve(env.MUSICKY_ANALYSIS_DIR ?? join(support, 'QLC+', 'edm-analysis')),
     virtualDjDir: resolve(env.MUSICKY_VIRTUALDJ_DIR ?? join(support, 'VirtualDJ')),
     pythonProject: resolve(env.MUSICKY_PYTHON_PROJECT ?? 'analysis'),
+    services: env.MUSICKY_SERVICES ? { deezer: `${env.MUSICKY_SERVICES}/deezer`, wikipedia: `${env.MUSICKY_SERVICES}/wikipedia` } : undefined,
   };
 }

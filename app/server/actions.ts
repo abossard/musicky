@@ -48,6 +48,7 @@ const ACTIONS: Record<Action['type'], Check> = {
   link: shape({ link }),
   unlink: shape({ from: text, to: text }),
   resetTags: shape({ ids }),
+  cover: shape({ ids, from: oneOf('file', 'artwork') }),
   tag: shape({ ids, tag: text, on: flag, before: map(names) }),
   renameGroup: shape({ group: whole, name: text }),
   mergeGroup: shape({ from: whole, into: whole }),
