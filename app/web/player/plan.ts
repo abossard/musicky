@@ -101,8 +101,9 @@ export function livePieces({ track, bar, at, rate }: LivePlace, way: LiveWay | n
     const inside = change.in + change.bars * change.fold;
     return {
       parts: [
-        { ...piece(track, bar, bar + change.bars, rate), fadeOut: fade, bassOut: swap },
-        { ...piece(into, change.in, inside, speed), fadeIn: fade, bassIn: swap },
+        // The browser allows only one ramp at a time, so there is a moment between the fade and the seam.
+        { ...piece(track, bar, bar + change.bars, rate), fadeOut: fade - SEAM, bassOut: swap },
+        { ...piece(into, change.in, inside, speed), fadeIn: fade - SEAM, bassIn: swap },
       ],
       next: { track: into, bar: inside, at: at + fade, rate: speed },
     };

@@ -108,6 +108,8 @@ describe('live: what plays next', () => {
       expect(barOf(a, time)).toBeCloseTo(60 + n);
       expect(barOf(b, time)).toBeCloseTo(8 + n);
     }
+    // Two ramps at the same time are an error in the browser.
+    for (const part of [a, b]) expect(part.fadeIn + part.fadeOut).toBeLessThan(endOf(part) - part.at - 0.001);
     expect(b.rate).toBeCloseTo((120 / 126) * rate);
     expect(next).toEqual({ track: b.track, bar: 24, at: expect.closeTo(a.at + 32 / rate), rate: b.rate });
     expect(barOf(b, next!.at)).toBeCloseTo(24);
