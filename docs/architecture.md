@@ -26,6 +26,7 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 - `app/web/saving.ts` keeps each change in the browser until the server has it, so a server that is away and a second window lose nothing. The person layer has a version. The server sends each change of it to all windows.
 - The set holds the route and the songs that are aside. In an action, a place such as `at` or `to` is a place on the route.
 - `app/core/change.ts` decides where one song goes into the next one. The sound, the fit and the pictures use the same place.
+- `app/web/wave` draws all pictures of tracks: the deck, a question in Check, the lists, and a change. The upper half is the song, with the voice in front of the melody. The lower half is the beat. The section is the ground. A caller gives plain data and the seconds in view. One hidden canvas on the graphics chip draws all curves. Without the chip or without a curve, the levels of the bars give the same picture in steps.
 
 ## Writes to files of the person
 
