@@ -70,8 +70,7 @@ export function createSaving({ onWork, onNews }: SavingEvents) {
       try {
         if (isOld) saved.set(session, await api.session(session));
         isOld = false;
-        await take(await api.act(session, action, saved.get(session)!.step));
-        break;
+        return await take(await api.act(session, action, saved.get(session)!.step));
       } catch (error) {
         const { status } = error as ApiError;
         if (status === CHANGED_ELSEWHERE) {
@@ -84,8 +83,6 @@ export function createSaving({ onWork, onNews }: SavingEvents) {
         } else throw error;
       }
     }
-    if (isAway) onNews('Musicky answers again. All changes are saved.');
-    isAway = false;
   }
 
   /** Work that only the server can do. It starts after all changes before it are saved. */
@@ -120,8 +117,12 @@ export function createSaving({ onWork, onNews }: SavingEvents) {
       waiting.push(change);
       show();
       void inOrder(async () => {
-        await deliver(change).catch((error: Error) => onNews(error.message, true));
+        const problem = await deliver(change).catch((error: Error) => error.message);
         waiting = waiting.filter((other) => other !== change);
+        const isBack = isAway && !waiting.length;
+        if (isBack) isAway = false;
+        if (problem) onNews(problem, true);
+        else if (isBack) onNews('Musicky answers again. All changes are saved.');
         show();
       });
     },
