@@ -1,0 +1,182 @@
+import { barTime } from '../core/bars';
+import type { Grid, Label, Section } from '../core/types';
+import { COLOR } from '../web/draw/strip';
+
+/**
+ * Calculations on the text of the VirtualDJ files. A change touches only the text of one song,
+ * so all other bytes stay as VirtualDJ wrote them.
+ */
+
+export interface Cue {
+  name: string;
+  /** Seconds from the start of the file. */
+  time: number;
+  /** Red, green and blue as one number. */
+  color: number;
+}
+
+/** A song element in database.xml: the path as VirtualDJ wrote it, and its place in the text. */
+export interface SongPlace {
+  path: string;
+  from: number;
+  to: number;
+}
+
+const ATTRIBUTES = String.raw`((?:\s+\w+="[^"]*")*)\s*`;
+const POI = new RegExp(`<Poi${ATTRIBUTES}/>`, 'g');
+/** The pads of a DJ controller show eight cues at a time. */
+const PADS = 8;
+/** VirtualDJ rounds the positions when it writes them again. */
+const SAME_PLACE = 0.005;
+
+const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'" };
+const MARKS = Object.fromEntries(Object.entries(ENTITIES).map(([entity, mark]) => [mark, entity]));
+
+const decode = (text: string) =>
+  text.replace(/&(?:amp|lt|gt|quot|apos|#\d+|#x[\da-f]+);/gi, (e) => ENTITIES[e.toLowerCase()] ?? String.fromCodePoint(Number(e.slice(2, -1).replace(/^x/i, '0x'))));
+// eslint-disable-next-line no-control-regex
+const encode = (text: string) => text.replace(/[\0-\x1f]/g, ' ').replace(/[&<>"']/g, (mark) => MARKS[mark]);
+
+const rawAttribute = (element: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(element)?.[1];
+const attribute = (element: string, name: string) => {
+  const raw = rawAttribute(element, name);
+  return raw == null ? null : decode(raw);
+};
+
+export function findSongs(database: string): SongPlace[] {
+  const start = new RegExp(`<Song${ATTRIBUTES}(/?)>`, 'g');
+  const songs: SongPlace[] = [];
+  for (let m = start.exec(database); m; m = start.exec(database)) {
+    if (!m[2]) start.lastIndex = database.indexOf('</Song>', start.lastIndex) + '</Song>'.length;
+    songs.push({ path: attribute(m[1], 'FilePath') ?? '', from: m.index, to: start.lastIndex });
+  }
+  return songs;
+}
+
+export interface SongCue {
+  name: string;
+  time: number;
+  number: number | null;
+}
+
+/** The hot cues of a song, in the order of the file. A cue without a position is an empty pad. */
+export function cuesOf(song: string): SongCue[] {
+  return [...song.matchAll(POI)]
+    .filter(([poi]) => attribute(poi, 'Type') === 'cue' && attribute(poi, 'Pos') != null)
+    .map(([poi]) => ({ name: attribute(poi, 'Name') ?? '', time: Number(attribute(poi, 'Pos')), number: numberOf(poi) }));
+}
+
+const numberOf = (poi: string) => {
+  const number = attribute(poi, 'Num');
+  return number == null ? null : Number(number);
+};
+
+const child = (song: string, name: string) => new RegExp(`<${name}${ATTRIBUTES}/?>`).exec(song)?.[0] ?? '';
+
+/** The key that VirtualDJ measured, or the one from the file tag. */
+export const keyOf = (song: string) => attribute(child(song, 'Scan'), 'Key') ?? attribute(child(song, 'Tags'), 'Key');
+
+const IMPORTANCE: Label[] = ['drop', 'breakdown', 'buildup', 'outro', 'intro'];
+
+/** One cue for each section start. A track with many sections gets the most useful ones, as many as there are pads. */
+export function sectionCues(grid: Grid, sections: Section[]): Cue[] {
+  const counts = new Map<Label, number>();
+  const cues = sections.map(({ label, start }) => {
+    const count = (counts.get(label) ?? 0) + 1;
+    counts.set(label, count);
+    const word = label[0].toUpperCase() + label.slice(1);
+    const name = label === 'intro' || label === 'outro' ? word : `${word} ${count}`;
+    return { label, name, time: Math.max(0, barTime(grid, start)), color: parseInt(COLOR[label].slice(1), 16) };
+  });
+  const chosen = new Set(cues.toSorted((a, b) => IMPORTANCE.indexOf(a.label) - IMPORTANCE.indexOf(b.label)).slice(0, PADS));
+  return cues.filter((c) => chosen.has(c)).map(({ name, time, color }) => ({ name, time, color }));
+}
+
+type Known = Pick<Cue, 'name' | 'time'>;
+const isSame = (a: Known, b: Known) => a.name === b.name && Math.abs(a.time - b.time) <= SAME_PLACE;
+
+/**
+ * The text of a song with the wanted cues. `ours` are the cues that Musicky wrote before: only these go away.
+ * The same text comes back when the song has the wanted cues already.
+ */
+export function withCues(song: string, wanted: Cue[], ours: Known[]): string {
+  const cues = cuesOf(song);
+  const isOurs = (cue: Known) => ours.some((known) => isSame(known, cue));
+  const old = cues.filter(isOurs);
+  if (old.length === wanted.length && wanted.every((cue) => old.some((o) => isSame(o, cue)))) return song;
+
+  const open = song.endsWith('/>') ? `${song.slice(0, -2).trimEnd()}>\r\n </Song>` : song;
+  const clean = open.replace(new RegExp(`[ \\t]*<Poi${ATTRIBUTES}/>\\r?\\n?`, 'g'), (line) => (cuesOf(line).some(isOurs) ? '' : line));
+  const last = Math.max(0, ...[...clean.matchAll(POI)].map(([poi]) => numberOf(poi) ?? 0));
+  const lines = wanted.map(
+    (cue, i) => `  <Poi Name="${encode(cue.name)}" Pos="${cue.time.toFixed(6)}" Num="${last + i + 1}" Color="${0xff000000 + cue.color}" Type="cue" />\r\n`,
+  );
+  const at = placeForCues(clean);
+  return clean.slice(0, at) + lines.join('') + clean.slice(at);
+}
+
+/** After the last cue, else before the other marks, else at the end of the song. */
+function placeForCues(song: string): number {
+  const lines = [...song.matchAll(/^[ \t]*<(\w+)[^\n]*\n/gm)];
+  const lastCue = lines.findLast(([line, name]) => name === 'Poi' && attribute(line, 'Type') === 'cue');
+  if (lastCue) return lastCue.index + lastCue[0].length;
+  return lines.find(([, name]) => ['Poi', 'Link', 'CustomMix'].includes(name))?.index ?? song.lastIndexOf('\n') + 1;
+}
+
+export interface NewSong {
+  path: string;
+  artist: string;
+  title: string;
+  /** Seconds. */
+  duration: number;
+  /** Bytes. */
+  size: number;
+}
+
+/** A song that VirtualDJ does not know yet. VirtualDJ adds the beats and the other tags when it reads the file. */
+export function newSong({ path, artist, title, duration, size }: NewSong, seconds: number): string {
+  return [
+    `<Song FilePath="${encode(path)}" FileSize="${size}">`,
+    `  <Tags Author="${encode(artist)}" Title="${encode(title)}" Flag="2" />`,
+    `  <Infos SongLength="${duration.toFixed(6)}" LastModified="${seconds}" FirstSeen="${seconds}" />`,
+    ' </Song>',
+  ].join('\r\n');
+}
+
+/** The database with new text for some songs, and with more songs at the end. */
+export function replaceSongs(database: string, changes: { place: SongPlace; text: string }[], added: string[]): string {
+  const parts: string[] = [];
+  let at = 0;
+  for (const { place, text } of changes.toSorted((a, b) => a.place.from - b.place.from)) {
+    parts.push(database.slice(at, place.from), text);
+    at = place.to;
+  }
+  const end = database.lastIndexOf('</VirtualDJ_Database>');
+  parts.push(database.slice(at, end), ...added.map((text) => ` ${text}\r\n`), database.slice(end));
+  return parts.join('');
+}
+
+/** A list of VirtualDJ. Each song shows the same data as in the collection. */
+export function listOf(songs: string[]): string {
+  const rows = songs.map((song, i) => {
+    const tags = child(song, 'Tags');
+    const scan = child(song, 'Scan');
+    const beat = Number(attribute(scan, 'Bpm'));
+    const values = {
+      path: rawAttribute(song, 'FilePath'),
+      size: rawAttribute(song, 'FileSize'),
+      songlength: Number(attribute(child(song, 'Infos'), 'SongLength') ?? 0).toFixed(1),
+      bpm: beat ? (60 / beat).toFixed(3) : undefined,
+      key: rawAttribute(scan, 'Key') ?? rawAttribute(tags, 'Key'),
+      artist: rawAttribute(tags, 'Author'),
+      title: rawAttribute(tags, 'Title'),
+      remix: rawAttribute(tags, 'Remix'),
+      idx: String(i),
+    };
+    const text = Object.entries(values).flatMap(([name, value]) => (value == null ? [] : `${name}="${value}"`));
+    return `\t<song ${text.join(' ')} />\r\n`;
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>\r\n<VirtualFolder noDuplicates="no">\r\n${rows.join('')}</VirtualFolder>\r\n`;
+}
+
+export const pathsInList = (list: string) => [...list.matchAll(new RegExp(`<song${ATTRIBUTES}/>`, 'g'))].map(([, song]) => attribute(song, 'path') ?? '');

@@ -1,10 +1,8 @@
-import { randomUUID } from 'node:crypto';
-import { constants, type Stats } from 'node:fs';
-import { copyFile, open, rename, rm, stat, type FileHandle } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { open, type FileHandle } from 'node:fs/promises';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { toCamelot } from '../core/key';
 import type { HiddenTag } from '../core/types';
+import { ChangedError, changeFile, hashOf } from './files';
 import { buildTag, decodeText, encodeText, encodingFor, frameBody, makeFrame, parseTag, splitText, tagLength, textEnd, type Frame, type Tag } from './id3';
 
 /** What Musicky reads from the tag of an MP3 file. */
@@ -52,24 +50,46 @@ export async function readCover(path: string): Promise<{ mime: string; data: Buf
   return { mime: cover.mime.includes('/') ? cover.mime : `image/${cover.mime.toLowerCase() || 'jpeg'}`, data: cover.data };
 }
 
-/** Change the tag. All other frames, the cover and the audio stay the same, byte for byte. Returns the tag bytes from before, for undo. */
-export async function writeMp3(path: string, change: Mp3Change): Promise<Buffer> {
-  const before = await readTag(path);
-  const tag = parseTag(before);
-  const frames = changeFrames(tag, change);
-  if (frames === tag.frames) return before;
-  if (tag.locked) throw new Error(tag.locked);
-  await replaceTag(path, before, buildTag(tag, frames), (written) => {
-    const same = written.length === frames.length && written.every((f, i) => f.bytes.equals(frames[i].bytes));
-    if (!same) throw new Error('The new tag was not correct. The file did not change.');
-  });
-  return before;
+export interface TagPreview {
+  before: Buffer;
+  /** The same bytes as `before` when nothing changes. */
+  after: Buffer;
+  changed: (keyof Mp3Change)[];
 }
 
-/** Put the tag bytes from before the write back. */
-export async function restoreMp3(path: string, tag: Buffer): Promise<void> {
-  const now = await readTag(path);
-  if (!now.equals(tag)) await replaceTag(path, now, tag);
+/** Calculate the tag bytes with a change. All other frames stay the same, byte for byte. It does not write. */
+export async function previewMp3(path: string, change: Mp3Change): Promise<TagPreview> {
+  const before = await readTag(path);
+  const tag = parseTag(before);
+  const { frames, changed } = changeFrames(tag, change);
+  if (!changed.length) return { before, after: before, changed };
+  if (tag.locked) throw new Error(tag.locked);
+  const after = buildTag(tag, frames);
+  const written = parseTag(after).frames;
+  if (written.length !== frames.length || !written.every((f, i) => f.bytes.equals(frames[i].bytes))) throw new Error('Musicky cannot write the tag of this file without a loss.');
+  return { before, after, changed };
+}
+
+/** Put these tag bytes in front of the audio. `expected` is the hash of the tag that the file must have now. */
+export async function replaceTag(path: string, expected: string, tag: Buffer): Promise<void> {
+  const old = await readTag(path);
+  if (hashOf(old) !== expected) throw new ChangedError();
+  if (old.equals(tag)) return;
+  await changeFile(path, async (clone) => {
+    const [source, target] = await Promise.all([open(path), open(clone, 'r+')]);
+    try {
+      await target.write(tag, 0, tag.length, 0);
+      if (tag.length !== old.length) {
+        await eachChunk(source, old.length, (chunk, at) => target.write(chunk, 0, chunk.length, tag.length + at));
+        await target.truncate((await source.stat()).size - old.length + tag.length);
+      }
+      await target.sync();
+      const same = (await readAt(target, 0, tag.length)).equals(tag) && (await sameAudio(source, old.length, target, tag.length));
+      if (!same) throw new Error('The copy was not correct. The file did not change.');
+    } finally {
+      await Promise.all([source.close(), target.close()]);
+    }
+  });
 }
 
 /** Hashtags as they are in the comment. A tag can have spaces, a hashtag cannot: "deep house" is "#deep_house". */
@@ -125,27 +145,30 @@ function findComment(tag: Tag): { frame: Frame; encoding: number; language: Buff
   return plain.find((c) => c.language.toString('latin1') === 'eng') ?? plain[0] ?? null;
 }
 
-/** The frames after the change, or the same array when there is nothing to change. */
-function changeFrames(tag: Tag, { hidden, tags }: Mp3Change): Frame[] {
+function changeFrames(tag: Tag, { hidden, tags }: Mp3Change): { frames: Frame[]; changed: (keyof Mp3Change)[] } {
+  const comment = findComment(tag);
+  const oldHashtags = (comment?.text.match(HASHTAG) ?? []).join(' ');
+  const hashtags = tags?.map(toHashtag).join(' ') ?? oldHashtags;
+  const changed: (keyof Mp3Change)[] = [];
   let { frames } = tag;
-  if (tags) {
-    const comment = findComment(tag);
-    const hashtags = tags.map(toHashtag).join(' ');
-    if (hashtags !== (comment?.text.match(HASHTAG) ?? []).join(' ')) {
-      const words = comment?.text.replace(/(^|\s)#\S+/g, '');
-      const after = [words, hashtags].filter(Boolean).join(' ');
-      const encoding = encodingFor(tag, comment?.encoding ?? 0, after);
-      const language = comment?.language ?? Buffer.from('eng');
-      const body = Buffer.concat([Buffer.from([encoding]), language, encodeText(encoding, ''), textEnd(encoding), encodeText(encoding, after)]);
-      frames = put(frames, comment?.frame, makeFrame(tag, 'COMM', body));
-    }
-  }
-  if (hidden && JSON.stringify(hiddenOf(tag)) !== JSON.stringify(hidden)) {
+  if (hidden && !sameAnalysis(hidden, hiddenOf(tag))) {
     const data = gzipSync(JSON.stringify(hidden), { level: 9 });
     frames = put(frames, tag.frames.find((f) => isHidden(tag, f)), makeFrame(tag, 'GEOB', Buffer.concat([HIDDEN_HEAD, data])));
+    changed.push('hidden');
   }
-  return frames;
+  if (hashtags !== oldHashtags) {
+    const words = comment?.text.replace(/(^|\s)#\S+/g, '');
+    const text = [words, hashtags].filter(Boolean).join(' ');
+    const encoding = encodingFor(tag, comment?.encoding ?? 0, text);
+    const language = comment?.language ?? Buffer.from('eng');
+    const body = Buffer.concat([Buffer.from([encoding]), language, encodeText(encoding, ''), textEnd(encoding), encodeText(encoding, text)]);
+    frames = put(frames, comment?.frame, makeFrame(tag, 'COMM', body));
+    changed.push('tags');
+  }
+  return { frames, changed };
 }
+
+const sameAnalysis = (a: HiddenTag, b: HiddenTag | null) => b != null && JSON.stringify({ ...a, written: '' }) === JSON.stringify({ ...b, written: '' });
 
 const put = (frames: Frame[], old: Frame | undefined, fresh: Frame) => (old ? frames.map((f) => (f === old ? fresh : f)) : [...frames, fresh]);
 
@@ -168,36 +191,6 @@ async function readAt(file: FileHandle, at: number, length: number): Promise<Buf
   return buffer.subarray(0, bytesRead);
 }
 
-/** Write a new tag into a clone, compare the clone with the original, then let it take the place of the original. */
-async function replaceTag(path: string, old: Buffer, fresh: Buffer, check: (frames: Frame[]) => void = () => {}): Promise<void> {
-  const temporary = join(dirname(path), `.musicky-${randomUUID()}.tmp`);
-  const before = await stat(path);
-  try {
-    // The clone keeps the dates, the rights and the extended attributes.
-    await copyFile(path, temporary, constants.COPYFILE_FICLONE);
-    const [source, target] = await Promise.all([open(path), open(temporary, 'r+')]);
-    try {
-      await target.write(fresh, 0, fresh.length, 0);
-      if (fresh.length !== old.length) {
-        await eachChunk(source, old.length, (chunk, at) => target.write(chunk, 0, chunk.length, fresh.length + at));
-        await target.truncate(before.size - old.length + fresh.length);
-      }
-      await target.sync();
-      if (!(await readAt(target, 0, fresh.length)).equals(fresh)) throw new Error('The new tag was not correct. The file did not change.');
-      check(parseTag(fresh).frames);
-      await compareAudio(source, old.length, target, fresh.length);
-    } finally {
-      await Promise.all([source.close(), target.close()]);
-    }
-    if (changed(before, await stat(path))) throw new Error('A different program changed the file at the same time. Try again.');
-    await rename(temporary, path);
-  } finally {
-    await rm(temporary, { force: true });
-  }
-}
-
-const changed = (a: Stats, b: Stats) => a.size !== b.size || a.mtimeMs !== b.mtimeMs || a.ino !== b.ino;
-
 /** Read the audio part in pieces. `at` counts from the start of the audio. */
 async function eachChunk(file: FileHandle, start: number, use: (chunk: Buffer, at: number) => Promise<unknown>): Promise<void> {
   for (let at = 0; ; at += CHUNK) {
@@ -207,11 +200,10 @@ async function eachChunk(file: FileHandle, start: number, use: (chunk: Buffer, a
   }
 }
 
-async function compareAudio(source: FileHandle, sourceStart: number, target: FileHandle, targetStart: number): Promise<void> {
-  let length = 0;
+async function sameAudio(source: FileHandle, sourceStart: number, target: FileHandle, targetStart: number): Promise<boolean> {
+  let same = (await source.stat()).size - sourceStart === (await target.stat()).size - targetStart;
   await eachChunk(source, sourceStart, async (chunk, at) => {
-    length = at + chunk.length;
-    if (!chunk.equals(await readAt(target, targetStart + at, chunk.length))) throw new Error('The sound of the copy was different. The file did not change.');
+    same &&= chunk.equals(await readAt(target, targetStart + at, chunk.length));
   });
-  if ((await target.stat()).size !== targetStart + length) throw new Error('The sound of the copy was different. The file did not change.');
+  return same;
 }
