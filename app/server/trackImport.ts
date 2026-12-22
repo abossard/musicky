@@ -70,6 +70,8 @@ export function importTrack(id: string, file: string, raw: RawFile, final: Final
     loud: lanes.loud,
     vocals: levels.vocal && Math.round(mean(levels.vocal) * 1000) / 1000,
     tags: tag?.tags ?? [],
+    genres: tag?.genres.length ? tag.genres : undefined,
+    cover: tag?.cover ?? undefined,
   };
   const events = final.events.map((e) => ({ kind: e.kind, bar: e.bar, time: e.time, confidence: e.confidence ?? null }));
   return { row, detail: { lanes, peaks: peakBytes(raw.peaks.values), peakRate: raw.peaks.rate, events, hiddenTag: tag?.hidden ?? null } };

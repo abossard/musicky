@@ -55,7 +55,7 @@ test('the first import knows all about the tracks', async () => {
   expect(new Set(tracks.map((t) => t.folder))).toEqual(new Set(['Starters', '2026-01/Club', '2026-02/Club']));
 
   const [hold] = byTitle(library.read(), 'Hold The Line');
-  expect(hold).toMatchObject({ artist: 'Juno Hale ft Amari Stone', key: '8A', energy: 6, tags: ['vocal'], cues: 3, inVirtualDj: true, bars: 48, group: 0, missing: false, sources: ['allin1', 'dropdetector'] });
+  expect(hold).toMatchObject({ artist: 'Juno Hale ft Amari Stone', key: '8A', energy: 6, tags: ['vocal'], genres: ['House'], cover: expect.stringMatching(/^[0-9a-f]{12}$/), cues: 3, inVirtualDj: true, bars: 48, group: 0, missing: false, sources: ['allin1', 'dropdetector'] });
   expect(hold.sections[2]).toEqual({ label: 'drop', start: 8, end: 16, energy: 10, confidence: 71, nominal: false });
   expect(hold.loud).toMatch(/^\d{8}9{8}\d{32}$/);
   expect(byTitle(library.read(), 'Glasshouse')).toMatchObject([{ artist: 'Lantern Road', key: '9A', energy: null, inVirtualDj: false }]);

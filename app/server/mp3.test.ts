@@ -30,6 +30,7 @@ const frames = (size: Size, comment: string | null = 'eng\x005A - 6') => [
   frame('TPE1', '\0Juno Hale', size),
   frame('TKEY', '\0Am', size),
   frame('TXXX', '\0EnergyLevel\0' + '7', size),
+  frame('TCON', '\x0018, Tech House,  Tech House, House', size),
   ...(comment == null ? [] : [frame('COMM', `\0${comment}`, size)]),
   frame('COMM', '\0engID3v1 Comment\0Bought in a shop #1', size),
   frame('APIC', PICTURE, size),
@@ -75,7 +76,7 @@ test.each(forms)('a file with %s takes the analysis and the hashtags, and undo g
   const original = Buffer.concat([bytes, AUDIO]);
   writeFileSync(FILE, original);
   const info = await readMp3Info(FILE);
-  if (bytes.length) expect(info).toEqual({ artist: 'Juno Hale', title: 'Hold The Line', key: '8A', energy: 7, tags: [], hidden: null });
+  if (bytes.length) expect(info).toEqual({ artist: 'Juno Hale', title: 'Hold The Line', key: '8A', energy: 7, genres: ['Tech House', 'House'], cover: expect.any(String), tags: [], hidden: null });
 
   const { before, after, changed } = await write({ hidden: HIDDEN, tags: ['peak', 'deep house', 'a_b', 'Σ'] });
   expect(changed).toEqual(['hidden', 'tags']);
@@ -93,7 +94,8 @@ test.each([
   ['5A - 6', ['peak'], '5A - 6 #peak'],
   ['5A - 6 #old #deep_house', ['peak', 'deep house'], '5A - 6 #peak #deep_house'],
   ['#old #dark 5A - 6 #x', ['peak'], '5A - 6 #peak'],
-  ['5A #peak - 6', ['peak'], '5A #peak - 6'],
+  ['Bought at shop #42, see #7 for the edit, cue #2', ['peak'], 'Bought at shop #42, see #7 for the edit, cue #2 #peak'],
+  ['Shop #42 #old #2026', ['peak', '2026'], 'Shop #42 #peak #2026'],
   ['C# Minor, A#m', ['peak'], 'C# Minor, A#m #peak'],
   ['Two\nlines  here #x', [], 'Two\nlines  here'],
   ['Café', ['Øst'], 'Café #Øst'],
@@ -104,6 +106,15 @@ test.each([
   const written = readFileSync(FILE);
   expect(written.includes(Buffer.from(`\0eng\0${expected}`, 'latin1'))).toBe(true);
   expect(read(written).foreign.map(([id]) => id)).toContain('COMM');
+});
+
+test.each([
+  ['a sound file of a different kind', Buffer.from('\0\0\0\x18ftypM4A \0\0\0\0', 'latin1')],
+  ['an empty file', Buffer.alloc(0)],
+])('%s with the name of an MP3 file stays as it is', async (_, bytes) => {
+  writeFileSync(FILE, bytes);
+  await expect(write({ tags: ['peak'] })).rejects.toThrow('This is not an MP3 file.');
+  expect(readFileSync(FILE).equals(bytes)).toBe(true);
 });
 
 test.each([

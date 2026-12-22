@@ -56,6 +56,10 @@ export interface Track {
   y: number | null;
   group: GroupId | null;
   tags: string[];
+  /** From the MP3 tag, such as "Tech House". Missing when the tag has none. */
+  genres?: string[];
+  /** Changes with the picture. Missing when the file has no picture. */
+  cover?: string;
   cues: number;
   inVirtualDj: boolean;
   answers: number;

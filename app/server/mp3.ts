@@ -1,4 +1,4 @@
-import { open, type FileHandle } from 'node:fs/promises';
+import { open, stat, type FileHandle } from 'node:fs/promises';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { toCamelot } from '../core/key';
 import type { HiddenTag } from '../core/types';
@@ -12,6 +12,9 @@ export interface Mp3Info {
   /** Camelot notation. */
   key: string | null;
   energy: number | null;
+  genres: string[];
+  /** Hash of the picture. Null when there is no picture. */
+  cover: string | null;
   /** Hashtags in the comment, without the "#" and without the phase that Musicky wrote. */
   tags: string[];
   hidden: HiddenTag | null;
@@ -28,18 +31,27 @@ export async function readMp3Info(path: string): Promise<Mp3Info> {
   const tag = parseTag(await readTag(path));
   const hidden = hiddenOf(tag);
   const energy = Number(userText(tag, 'EnergyLevel'));
+  const cover = coverOf(tag);
   return {
     artist: text(tag, 'TPE1'),
     title: text(tag, 'TIT2'),
     key: toCamelot(text(tag, 'TKEY') ?? ''),
     energy: energy >= 1 && energy <= 10 ? Math.round(energy) : null,
-    tags: hashtagsIn(findComment(tag)?.text ?? '').filter((t) => t !== hidden?.phase),
+    genres: genresIn(text(tag, 'TCON') ?? ''),
+    cover: cover && hashOf(cover.data).slice(0, 12),
+    tags: splitComment(findComment(tag)?.text ?? '').hashtags.map(fromHashtag).filter((t) => t !== hidden?.phase),
     hidden,
   };
 }
 
-export async function readCover(path: string): Promise<{ mime: string; data: Buffer } | null> {
-  const tag = parseTag(await readTag(path));
+interface Picture {
+  mime: string;
+  data: Buffer;
+}
+
+export const readCover = async (path: string): Promise<Picture | null> => coverOf(parseTag(await readTag(path)));
+
+function coverOf(tag: Tag): Picture | null {
   const pictures = bodies(tag, 'APIC').map((body) => {
     const [mime, rest] = splitText(0, body.subarray(1));
     const [, data] = splitText(body[0], rest.subarray(1));
@@ -64,6 +76,7 @@ export async function previewMp3(path: string, change: Mp3Change): Promise<TagPr
   const { frames, changed } = changeFrames(tag, change);
   if (!changed.length) return { before, after: before, changed };
   if (tag.locked) throw new Error(tag.locked);
+  if (!before.length && !(await startsWithMpeg(path))) throw new Error('This is not an MP3 file.');
   const after = buildTag(tag, frames);
   const written = parseTag(after).frames;
   if (written.length !== frames.length || !written.every((f, i) => f.bytes.equals(frames[i].bytes))) throw new Error('Musicky cannot write the tag of this file without a loss.');
@@ -72,31 +85,39 @@ export async function previewMp3(path: string, change: Mp3Change): Promise<TagPr
 
 /** Put these tag bytes in front of the audio. `expected` is the hash of the tag that the file has now. */
 export async function replaceTag(path: string, expected: string | null, tag: Buffer): Promise<void> {
+  const seen = await stat(path);
   const old = await readTag(path);
   if (old.equals(tag)) return;
   if (hashOf(old) !== expected) throw new ChangedError();
-  await changeFile(path, async (clone) => {
-    const [source, target] = await Promise.all([open(path), open(clone, 'r+')]);
-    try {
-      await target.write(tag, 0, tag.length, 0);
-      if (tag.length !== old.length) {
-        await eachChunk(source, old.length, (chunk, at) => target.write(chunk, 0, chunk.length, tag.length + at));
-        await target.truncate((await source.stat()).size - old.length + tag.length);
-      }
-      await target.sync();
-      const same = (await readAt(target, 0, tag.length)).equals(tag) && (await sameAudio(source, old.length, target, tag.length));
-      if (!same) throw new Error('The copy was not correct. The file did not change.');
-    } finally {
-      await Promise.all([source.close(), target.close()]);
-    }
-  });
+  await changeFile(path, seen, (clone) => using(path, 'r', (source) => using(clone, 'r+', (target) => putTag(source, target, old.length, tag))));
 }
+
+/** Write the tag into the copy of the file, move the sound when the length of the tag changes, and compare the sound with the file. */
+async function putTag(source: FileHandle, target: FileHandle, oldLength: number, tag: Buffer): Promise<void> {
+  await target.write(tag, 0, tag.length, 0);
+  if (tag.length !== oldLength) {
+    await eachChunk(source, oldLength, (chunk, at) => target.write(chunk, 0, chunk.length, tag.length + at));
+    await target.truncate((await source.stat()).size - oldLength + tag.length);
+  }
+  await target.sync();
+  const same = (await readAt(target, 0, tag.length)).equals(tag) && (await sameAudio(source, oldLength, target, tag.length));
+  if (!same) throw new Error('The copy was not correct. The file did not change.');
+}
+
+/** Shops write one genre or a list. Old programs add the number of the genre. */
+const genresIn = (text: string) => [...new Set(text.split(/[,;]/).map((genre) => genre.trim()).filter((genre) => /\D/.test(genre)))];
 
 /** Hashtags as they are in the comment. A tag can have spaces, a hashtag cannot: "deep house" is "#deep_house". */
 export const toHashtag = (tag: string) => `#${tag.trim().replace(/_/g, '__').replace(/\s+/g, '_')}`;
 const fromHashtag = (word: string) => word.slice(1).replace(/__|_/g, (m) => (m === '__' ? '_' : ' '));
-const HASHTAG = /(?<!\S)#\S+/g;
-const hashtagsIn = (comment: string) => (comment.match(HASHTAG) ?? []).map(fromHashtag);
+/** Tags are at the start or at the end of the comment, and the first one has a letter. "Shop #42" and "see #7 for the edit" are plain words. */
+const TAGS_AT_START = /^(?:#\S*\p{L}\S*(?:\s+|$))+/u;
+const TAGS_AT_END = /(?:^|\s+)#\S*\p{L}\S*(?:\s+#\S+)*\s*$/u;
+function splitComment(comment: string): { words: string; hashtags: string[] } {
+  const start = TAGS_AT_START.exec(comment)?.[0] ?? '';
+  const end = TAGS_AT_END.exec(comment.slice(start.length))?.[0] ?? '';
+  return { words: comment.slice(start.length, comment.length - end.length), hashtags: `${start} ${end}`.split(/\s+/).filter(Boolean) };
+}
 
 // ---- Frames ----
 
@@ -147,8 +168,8 @@ function findComment(tag: Tag): { frame: Frame; encoding: number; language: Buff
 
 function changeFrames(tag: Tag, { hidden, tags }: Mp3Change): { frames: Frame[]; changed: (keyof Mp3Change)[] } {
   const comment = findComment(tag);
-  const oldHashtags = (comment?.text.match(HASHTAG) ?? []).join(' ');
-  const hashtags = tags?.map(toHashtag).join(' ') ?? oldHashtags;
+  const { words, hashtags: old } = splitComment(comment?.text ?? '');
+  const hashtags = (tags?.map(toHashtag) ?? old).join(' ');
   const changed: (keyof Mp3Change)[] = [];
   let { frames } = tag;
   if (hidden && !sameAnalysis(hidden, hiddenOf(tag))) {
@@ -156,8 +177,7 @@ function changeFrames(tag: Tag, { hidden, tags }: Mp3Change): { frames: Frame[];
     frames = put(frames, tag.frames.find((f) => isHidden(tag, f)), makeFrame(tag, 'GEOB', Buffer.concat([HIDDEN_HEAD, data])));
     changed.push('hidden');
   }
-  if (hashtags !== oldHashtags) {
-    const words = comment?.text.replace(/^(?:#\S+(?:\s|$))+|\s#\S+/g, '');
+  if (hashtags !== old.join(' ')) {
     const text = [words, hashtags].filter(Boolean).join(' ');
     const encoding = encodingFor(tag, comment?.encoding ?? 0, text);
     const language = comment?.language ?? Buffer.from('eng');
@@ -176,14 +196,21 @@ const put = (frames: Frame[], old: Frame | undefined, fresh: Frame) => (old ? fr
 
 const CHUNK = 4 * 1024 * 1024;
 
-async function readTag(path: string): Promise<Buffer> {
-  const file = await open(path);
+async function using<R>(path: string, flags: string, work: (file: FileHandle) => Promise<R>): Promise<R> {
+  const file = await open(path, flags);
   try {
-    const head = await readAt(file, 0, 10);
-    return await readAt(file, 0, tagLength(head));
+    return await work(file);
   } finally {
     await file.close();
   }
+}
+
+const readTag = (path: string) => using(path, 'r', async (file) => readAt(file, 0, tagLength(await readAt(file, 0, 10))));
+
+/** The first bits of a frame of MPEG sound are all 1. */
+async function startsWithMpeg(path: string): Promise<boolean> {
+  const [first, second] = await using(path, 'r', (file) => readAt(file, 0, 2));
+  return first === 0xff && second >= 0xe0;
 }
 
 async function readAt(file: FileHandle, at: number, length: number): Promise<Buffer> {
