@@ -3,12 +3,18 @@ import { stat } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
-/** The part of a file that a Range header asks for. Undefined means the whole file, null means that there is no such part. */
+/**
+ * The browser has only 6 connections to Musicky for all its windows, and an audio element keeps one until its answer ends.
+ * So an answer has at most this many bytes. The browser asks for the next part when it needs it.
+ */
+const LONGEST_PART = 2 * 1024 * 1024;
+
+/** The part of a file that answers a Range header. Undefined means the whole file, null means that there is no such part. */
 export function readRange(header: string | undefined, size: number): { start: number; end: number } | null | undefined {
   const [, first, last] = /^bytes=(\d*)-(\d*)$/.exec(header?.trim() ?? '') ?? [];
   if (!first && !last) return undefined;
   const start = first ? Number(first) : Math.max(0, size - Number(last));
-  const end = first && last ? Math.min(Number(last), size - 1) : size - 1;
+  const end = Math.min(first && last ? Number(last) : size - 1, size - 1, start + LONGEST_PART - 1);
   if (first && last && Number(last) < start) return undefined;
   return start < size ? { start, end } : null;
 }

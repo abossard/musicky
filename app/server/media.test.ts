@@ -11,6 +11,7 @@ import { createClips } from './clips';
 import { openDatabase, type Database } from './database';
 import { createLibrary, type LibraryStore } from './library';
 import { registerMedia } from './media';
+import { readRange } from './sendFile';
 
 const FOLDER = join(import.meta.dirname, '../../.work/tests/media', String(process.pid));
 const RATE = 44100;
@@ -61,6 +62,14 @@ test.each([
   expect(response.headers.get('content-type')).toBe('audio/mpeg');
   expect(response.headers.get('content-range')).toBe(status === 206 ? `bytes ${from}-${to - 1}/${music.length}` : null);
   expect(Buffer.from(await response.arrayBuffer()).equals(music.subarray(from, to))).toBe(true);
+});
+
+test.each([
+  ['bytes=0-', [0, 2 * 2 ** 20 - 1]],
+  ['bytes=9000000-', [9_000_000, 9_999_999]],
+  ['bytes=100-8000000', [100, 99 + 2 * 2 ** 20]],
+])('one answer has at most 2 MB of a large file: %s', (range, [start, end]) => {
+  expect(readRange(range, 10_000_000)).toEqual({ start, end });
 });
 
 test('audio after the end of the file, only the head, and a range of an older file', async () => {
