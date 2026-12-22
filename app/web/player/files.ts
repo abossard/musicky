@@ -43,8 +43,8 @@ function release(slot: Slot) {
 export const prepareFile = (id: TrackId, at: number) => void take(id, at);
 
 export interface FileSound extends Sound {
-  /** The last short piece that it played, with all channels as one, and the second of the file at its end. This time can be wrong by some hundredths. */
-  now(): { piece: Float32Array; end: number } | null;
+  /** The last short piece that it played, with all channels as one, and the second of the file at its end. This second can be wrong by some hundredths. `clock` is the exact time of the sound clock at the end of the piece. */
+  now(): { piece: Float32Array; end: number; clock: number } | null;
   /** Stop now, or at a time of the sound clock. */
   stop(at?: number): void;
 }
@@ -76,8 +76,12 @@ export function playFile(id: TrackId, at: number, events: Pick<SoundEvents, 'pla
     now() {
       if (!heard) return null;
       const piece = new Float32Array(PIECE);
-      ear.getFloatTimeDomainData(piece);
-      return { piece, end: element.currentTime };
+      let clock: number;
+      do {
+        clock = ear.context.currentTime;
+        ear.getFloatTimeDomainData(piece);
+      } while (clock !== ear.context.currentTime);
+      return { piece, end: element.currentTime, clock };
     },
     stop(when) {
       element.onplaying = element.onwaiting = element.onended = element.onerror = null;

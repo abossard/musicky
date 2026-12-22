@@ -1,33 +1,15 @@
 import { barLength } from '../../core/bars';
 import type { Track } from '../../core/types';
-import { ApiError, clipUrl } from '../api';
+import { clipUrl } from '../api';
+import { channelsOf, loadClip } from './clips';
 import { playFile, type FileSound } from './files';
-import { CLOSE, connection, createGate, latency, speakers, type Sound, type SoundEvents } from './output';
-import { dropPart, endOf, positionIn, takesOver, transitionParts, type Part } from './plan';
+import { CLOSE, createGate, latency, speakers, type Sound, type SoundEvents } from './output';
+import { dropPart, endOf, positionIn, takesOver, type Part } from './plan';
 import { endIn } from './similar';
 import { stretch } from './stretch';
 
 /** A ramp of this length at the start and the end of an excerpt removes the click. */
 const EDGE = 0.005;
-
-const KEEP = 6;
-/** Decoded clips. The last used one is at the end. */
-const clips = new Map<string, Promise<AudioBuffer>>();
-
-function loadClip(url: string): Promise<AudioBuffer> {
-  const clip = clips.get(url) ?? fetchClip(url);
-  clips.delete(url);
-  clips.set(url, clip);
-  if (clips.size > KEEP) clips.delete(clips.keys().next().value!);
-  clip.catch(() => clips.delete(url));
-  return clip;
-}
-
-async function fetchClip(url: string): Promise<AudioBuffer> {
-  const response = await fetch(url);
-  if (!response.ok) throw new ApiError(response.status, (await response.json()).message);
-  return connection().context.decodeAudioData(await response.arrayBuffer());
-}
 
 /** An exact excerpt, played as it is. */
 export function playClip(url: string, start: number, events: SoundEvents): Sound {
@@ -90,8 +72,8 @@ export async function* dropParts(tracks: Track[]): AsyncGenerator<LoadedPart> {
   }
 }
 
-export async function* transition(from: Track, to: Track): AsyncGenerator<LoadedPart> {
-  for (const part of transitionParts(from, to)) yield loadPart(part);
+export async function* transition(parts: Part[]): AsyncGenerator<LoadedPart> {
+  for (const part of parts) yield loadPart(part);
 }
 
 const curve = (shape: (x: number) => number) => Float32Array.from({ length: 65 }, (_, i) => shape((i / 64) * (Math.PI / 2)));
@@ -100,7 +82,6 @@ const RISE = curve(Math.sin);
 const FALL = curve(Math.cos);
 const NO_BASS = -30;
 
-const channelsOf = (buffer: AudioBuffer) => Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
 const wait = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000));
 /** The file plays this long before its excerpt takes over. Then there is enough sound to find the same place, in seconds. */
 const SETTLED = 0.12;
@@ -135,7 +116,7 @@ export function playMix(first: Part, parts: AsyncGenerator<LoadedPart>, events: 
   function takeOver({ part, buffer }: LoadedPart, soon: number) {
     const file = part.track === first.track ? opening?.now() : null;
     const now = file && file.end < part.to - part.fadeOut - 1 ? file : null;
-    const clock = context.currentTime;
+    const clock = now?.clock ?? context.currentTime;
     const place = now ? endIn(channelsOf(buffer), now.piece, now.end - part.from, buffer.sampleRate) : clock - soon;
     origin = clock - place - part.at;
     opening?.stop(now ? soon : undefined);
