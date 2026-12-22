@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Library, Track } from '../../core/types';
 
 const COUNT = 10_000;
+const PICTURE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQSJkPAAGmAS07mhVFAAAAAElFTkSuQmCC', 'base64');
 /** The full version of Chromium uses the graphics card, also without a window. */
 test.use({ channel: 'chromium' });
 test.skip(({ browserName, isMobile }) => browserName !== 'chromium' || isMobile, 'One desktop browser is enough for this measurement.');
@@ -15,7 +16,7 @@ function largeLibrary(): Library {
     const cloud = clouds[i % clouds.length];
     const near = (middle: number) => Math.min(1, Math.max(0, middle + (random() + random() + random() - 1.5) * 0.2));
     return {
-      id: `track-${i}`, file: `${i}.mp3`, folder: 'large', artist: `Artist ${i % 700}`, title: `Track ${i}`, key: `${1 + (i % 12)}A`, energy: 4 + (i % 5), duration: 300,
+      id: `track-${i}`, file: `${i}.mp3`, folder: 'large', artist: `Artist ${i % 700}`, title: `Track ${i}`, cover: `cover-${i % 900}`, key: `${1 + (i % 12)}A`, energy: 4 + (i % 5), duration: 300,
       grid: { bpm: 120 + (i % 12), period: 0.5, firstDownbeat: 0, confidence: 99 }, bars: 100, sections: [{ label: 'drop', start: 32, end: 100, energy: 10, confidence: 90, nominal: false }],
       loud: '5'.repeat(100), x: near(cloud.x), y: near(cloud.y), group: cloud.id, tags: [], cues: 0, inVirtualDj: false, answers: 0, sources: [], missing: false,
     };
@@ -42,6 +43,11 @@ async function framesDuring(page: Page, work: () => Promise<unknown>): Promise<n
 
 test('the sound map stays fast with 10,000 tracks', async ({ page }, testInfo) => {
   await page.route('**/api/library', (route) => route.fulfill({ json: largeLibrary() }));
+  let covers = 0;
+  await page.route('**/cover?*', (route) => {
+    covers++;
+    return route.fulfill({ contentType: 'image/png', body: PICTURE });
+  });
   await page.goto('/#explore');
   await expect(page.getByText('10000 tracks').last()).toBeVisible();
   const renderer = await page.evaluate(() => {
@@ -70,8 +76,19 @@ test('the sound map stays fast with 10,000 tracks', async ({ page }, testInfo) =
       await pinch(0.3);
       await pinch(4);
     },
+    'drag and pinch near, with covers': async () => {
+      await page.mouse.down();
+      for (let i = 0; i < 80; i++) await page.mouse.move(middle.x + 200 * Math.sin(i / 9), middle.y + 120 * Math.cos(i / 7));
+      await page.mouse.up();
+      await pinch(0.6);
+      await pinch(1.8);
+    },
   };
   for (const [name, work] of Object.entries(gestures)) {
+    if (name.includes('covers')) {
+      await pinch(3);
+      await expect.poll(() => covers, { message: 'covers in view' }).toBeGreaterThan(50);
+    }
     const frames = await framesDuring(page, work);
     const at = (share: number) => frames[Math.floor(share * (frames.length - 1))];
     const report = `${name}: ${frames.length} frames, median ${at(0.5).toFixed(1)} ms, 95% below ${at(0.95).toFixed(1)} ms, longest ${at(1).toFixed(1)} ms, ${renderer}`;

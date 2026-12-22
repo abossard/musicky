@@ -90,7 +90,8 @@ export function useSearch() {
   const unplaced = wanted.unplaced && unplacedCount > 0;
   const tags = useMemo(() => wanted.tags.filter((tag) => [...allTags, ...genres].some((known) => known.tag === tag)), [wanted.tags, allTags, genres]);
   const after = byId.get(wanted.after ?? '') ?? null;
-  const artist = useArtists().find(wanted.artist ?? '') ?? null;
+  const artists = useArtists();
+  const artist = (wanted.artist && artists.find(wanted.artist)) || null;
 
   const setTracks = useMemo(() => set.flatMap((item) => byId.get(item.id) ?? []), [set, byId]);
   const sorted = useMemo(() => sortTracks(inFolders, sort, after, setTracks), [inFolders, sort, after, setTracks]);

@@ -18,8 +18,21 @@ export const plain = (text: string) => text.toLowerCase().normalize('NFD').repla
 const SHOP_MARK = /\s*\((?:\p{L}{2,3}|official)\)$/iu;
 const SIGNS: Record<string, string> = { $: 's', '¥': 'y', '€': 'e' };
 
+/** A library asks for the same few thousand names again and again. */
+const keys = new Map<string, string>();
+const MANY = 50_000;
+
 /** Two spellings of the same artist have the same key: "RÜFÜS DU SOL" and "Rufus Du Sol", "Topic (DE)" and "Topic". */
 export function artistKey(name: string): string {
+  let key = keys.get(name);
+  if (key === undefined) {
+    if (keys.size > MANY) keys.clear();
+    keys.set(name, (key = makeKey(name)));
+  }
+  return key;
+}
+
+function makeKey(name: string): string {
   const words = plain(name.replace(SHOP_MARK, '').trim())
     .replace(/(^|\s)[&+](?=\s|\p{L})/gu, '$1and ')
     .replace(/^the\s+/, '')
