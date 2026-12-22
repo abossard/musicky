@@ -25,15 +25,15 @@ function largeLibrary(): Library {
 }
 
 /** Records the time between frames while `work` runs. */
-async function framesDuring(page: Page, work: () => Promise<void>): Promise<number[]> {
+async function framesDuring(page: Page, work: () => Promise<unknown>): Promise<number[]> {
   await page.evaluate(() => {
     const times: number[] = [];
     const tick = (now: number) => {
       times.push(now);
-      if (times.length < 2000) requestAnimationFrame(tick);
+      if ((window as unknown as { frameTimes: number[] }).frameTimes === times) requestAnimationFrame(tick);
     };
-    requestAnimationFrame(tick);
     Object.assign(window, { frameTimes: times });
+    requestAnimationFrame(tick);
   });
   await work();
   const times = await page.evaluate(() => (window as unknown as { frameTimes: number[] }).frameTimes);
@@ -56,16 +56,28 @@ test('the sound map stays fast with 10,000 tracks', async ({ page }, testInfo) =
   const box = (await page.getByRole('img', { name: /Sound map/ }).boundingBox())!;
   const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   await page.mouse.move(middle.x, middle.y);
-  const frames = await framesDuring(page, async () => {
-    for (let i = 0; i < 40; i++) await page.mouse.wheel(0, i < 30 ? -40 : 40);
-    await page.mouse.down();
-    for (let i = 0; i < 80; i++) await page.mouse.move(middle.x + 200 * Math.sin(i / 9), middle.y + 120 * Math.cos(i / 7));
-    await page.mouse.up();
-  });
-  const at = (share: number) => frames[Math.floor(share * (frames.length - 1))];
-  const report = `${frames.length} frames, median ${at(0.5).toFixed(1)} ms, 95% below ${at(0.95).toFixed(1)} ms, longest ${at(1).toFixed(1)} ms, ${renderer}`;
-  console.log(report);
-  testInfo.annotations.push({ type: 'speed', description: report });
-  expect(at(0.5)).toBeLessThan(18);
-  expect(at(0.95)).toBeLessThan(34);
+  const cdp = await page.context().newCDPSession(page);
+  const pinch = (scaleFactor: number) => cdp.send('Input.synthesizePinchGesture', { ...middle, scaleFactor, relativeSpeed: 600, gestureSourceType: 'mouse' });
+  const gestures: Record<string, () => Promise<unknown>> = {
+    'two fingers and drag': async () => {
+      for (let i = 0; i < 40; i++) await page.mouse.wheel(0, i < 30 ? -40 : 40);
+      await page.mouse.down();
+      for (let i = 0; i < 80; i++) await page.mouse.move(middle.x + 200 * Math.sin(i / 9), middle.y + 120 * Math.cos(i / 7));
+      await page.mouse.up();
+    },
+    pinch: async () => {
+      await pinch(6);
+      await pinch(0.3);
+      await pinch(4);
+    },
+  };
+  for (const [name, work] of Object.entries(gestures)) {
+    const frames = await framesDuring(page, work);
+    const at = (share: number) => frames[Math.floor(share * (frames.length - 1))];
+    const report = `${name}: ${frames.length} frames, median ${at(0.5).toFixed(1)} ms, 95% below ${at(0.95).toFixed(1)} ms, longest ${at(1).toFixed(1)} ms, ${renderer}`;
+    console.log(report);
+    testInfo.annotations.push({ type: 'speed', description: report });
+    expect(at(0.5)).toBeLessThan(18);
+    expect(at(0.95)).toBeLessThan(34);
+  }
 });
