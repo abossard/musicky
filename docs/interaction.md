@@ -23,6 +23,10 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 - The deck shows the track that sounds. While a track sounds, the arrow keys go on to the sound of the next one.
 - In the set, the line between two tracks plays the change. The key Enter does the same.
 - In the river, a drag of a song or of the route moves this thing, not the view. A finger holds the song first: after a short rest, the song follows the finger.
+  - A song on a song makes a link. The song below pulls the pointer in, and the match shows before the release. The songs that match well stay bright.
+  - A song on a free place moves in time: to a different phase, or to a different place on the route. Its height stays, because the height is its energy.
+  - The route on a song goes through this song. Shift and a drag on a free place choose many songs.
+  - A tap on a song puts it in focus. A tap on a song that can come next plays the change, and one more tap goes on into it. A tap on the water shows all songs again.
 - `app/web/gestures.ts` reads all gestures. No view reads `wheel` or touch events itself.
 - The browser must never zoom the page, go back in history, or bounce because of a gesture inside the app.
 - A gesture never waits for React. It changes a canvas or a transform directly. React hears about the result after the gesture.

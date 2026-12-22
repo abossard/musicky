@@ -264,6 +264,17 @@ export function energyAt(bands: Band[], height: number): number {
 }
 
 /**
+ * The time in the river at a part of the route, from 0 to 1. Each song of the route is an equal part, as in the wish.
+ * `times` are the places of these songs. Without a route, the parts go along the full river.
+ */
+export function timeOnRoute(times: number[], length: number, part: number): number {
+  if (times.length < 2) return part * length;
+  const at = part * times.length - 0.5;
+  const i = clamp(Math.floor(at), 0, times.length - 2);
+  return clamp(times[i] + (at - i) * (times[i + 1] - times[i]), 0, length);
+}
+
+/**
  * Free places for new songs after the song at `after`, at the height of their energy. They do not cover each other or a song in `keep`.
  * The new songs are not in the river yet, so nothing moves.
  */

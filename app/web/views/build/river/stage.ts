@@ -70,12 +70,16 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
   let full = { ...size, window: '' };
   let layout: Layout = { places: new Map(), areas: [], bands: [], length: 1, height: 1 };
   let places = new Map<TrackId, Place>();
+  /** The times of the songs on the route, for the energy line. They stay while the hand pulls the line. */
+  let wishTimes: number[] = [];
   let move: { from: Map<TrackId, Place>; to: Map<TrackId, Place>; start: number } | null = null;
 
   let camera: Camera = { x: 0, y: 0, zoom: 1, upright: false };
   let goal: Camera | null = null;
   /** The person did not move the view, so it always shows the full river. */
   let isFull = true;
+  /** The view moved only to show the focus. When the focus goes away, it shows the full river again. */
+  let comesBack = false;
 
   let hand: Hand = FREE;
   let match: Map<TrackId, number> | null = null;
@@ -105,7 +109,7 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
       if (Math.hypot(camera.x - goal.x, camera.y - goal.y) < 0.4 && Math.abs(camera.zoom / goal.zoom - 1) < 0.001) [camera, goal] = [goal, null];
     }
     const pushed = pushAtEdge(passed);
-    if (size.width && size.height && data) paint(canvas, size, camera, { content, layout, places, focus: data.focus, ways, chosen: data.chosen, hand, match, wish: data.wish, isShaping: data.isShaping }, water, pictures);
+    if (size.width && size.height && data) paint(canvas, size, camera, { content, layout, places, focus: data.focus, ways, chosen: data.chosen, hand, match, wish: data.wish, wishTimes, isShaping: data.isShaping }, water, pictures);
     if (move || goal || pushed) refresh();
   }
 
@@ -117,7 +121,7 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
     if (!dx && !dy) return false;
     const next = moveBy(camera, layout, size, { dx, dy, zoom: 1, at: pointer.at });
     if (next.x === camera.x && next.y === camera.y) return false;
-    [camera, isFull] = [next, false];
+    [camera, isFull, comesBack] = [next, false, false];
     moveHand(pointer.at);
     return true;
   }
@@ -130,11 +134,18 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
     refresh();
   }
 
+  function showAll() {
+    isFull = true;
+    comesBack = false;
+    look(fullView(layout, size, camera.upright));
+  }
+
   /** New places for all songs. The songs start where they are on the screen, and the song in the middle of the work stays where it is. */
   function arrange(isFirst = false) {
     if (!data) return;
     const upright = full.width < NARROW;
     layout = layoutRiver(content.map, roomIn(full, upright));
+    wishTimes = content.songs.filter((s) => s.onRoute).map((s) => layout.places.get(s.id)!.t);
     const old = goal ?? camera;
     const onScreen = isFirst || old.upright !== upright ? null : new Map([...places].map(([id, p]) => [id, toScreen(camera, p)]));
     if (isFull || !onScreen) camera = fullView(layout, size, upright);
@@ -197,6 +208,7 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
     }
     if (hand.is === 'free') hoverOff();
     if (last && present && JSON.stringify(last.focus) !== JSON.stringify(next.focus)) visit(next.focus);
+    if (!present && comesBack) showAll();
     refresh();
   }
 
@@ -214,6 +226,7 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
     }
     const now = goal ?? camera;
     if (Math.hypot(next.x - now.x, next.y - now.y) < 1) return;
+    comesBack ||= isFull;
     isFull = false;
     look(next);
   }
@@ -258,7 +271,7 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
     if (!data?.isShaping) return -1;
     const { wish } = data;
     return wish.findIndex((_, i) => {
-      const p = toScreen(camera, wishPlace(content, layout, wish, i / (wish.length - 1)));
+      const p = toScreen(camera, wishPlace({ content, layout, wishTimes }, wish, i / (wish.length - 1)));
       return Math.hypot(p.x - at.x, p.y - at.y) < reach;
     });
   }
@@ -394,7 +407,7 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
   const stopGestures = watchGestures(canvas, {
     onChange(change) {
       goal = null;
-      isFull = false;
+      isFull = comesBack = false;
       camera = moveBy(camera, layout, size, change);
       if (hand.is === 'free') hoverOff();
       else if (pointer) moveHand(pointer.at);
@@ -437,7 +450,7 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
       on.onFocus({ type: 'all' });
     },
     onDoubleTap(at) {
-      isFull = false;
+      isFull = comesBack = false;
       look(moveBy(goal ?? camera, layout, size, { dx: 0, dy: 0, zoom: DOUBLE_TAP_ZOOM, at }));
     },
   });
@@ -478,10 +491,7 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
 
   return {
     show,
-    showAll() {
-      isFull = true;
-      look(fullView(layout, size, camera.upright));
-    },
+    showAll,
     pointed: () => over,
     cancel() {
       const last = letGo();

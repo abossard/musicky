@@ -7,7 +7,7 @@ import { coverSize, curveBetween, FOOT, footHeight, pointOn, TITLE, toRiver, toS
 import { wishToEnergy, type Content, type RiverLine, type RiverSong, type Way } from './content';
 import type { Focus } from './focus';
 import type { Hand } from './hand';
-import { heightOf, type Layout, type Place } from './layout';
+import { heightOf, timeOnRoute, type Layout, type Place } from './layout';
 import { drawNames, halo, NAME } from './names';
 import type { Pictures } from './pictures';
 import type { Water } from './water';
@@ -23,8 +23,9 @@ export interface Scene {
   hand: Hand;
   /** While a song is in the hand: how well each song can come after it, 0 to 1. */
   match: ReadonlyMap<TrackId, number> | null;
-  /** The energy line of the wish, and if the person can change it now. */
+  /** The energy line of the wish, the times of the songs that it belongs to, and if the person can change it now. */
   wish: number[];
+  wishTimes: number[];
   isShaping: boolean;
 }
 
@@ -39,10 +40,11 @@ const trace = (g: CanvasRenderingContext2D, c: Curve) => {
   g.bezierCurveTo(c[2], c[3], c[4], c[5], c[6], c[7]);
 };
 
-/** The place of a point of the energy line. The points have equal distances on the route, so each phase gets a part of the line as long as the phase is. */
-export const wishPlace = (content: Content, { bands, length }: Layout, wish: number[], part: number): Place => {
-  return { t: part * length, e: heightOf(bands, wishToEnergy(content, goalAt(wish, part))) };
-};
+/** The place of the energy line at a part of the route, from 0 to 1. */
+export const wishPlace = ({ content, layout: { bands, length }, wishTimes }: Pick<Scene, 'content' | 'layout' | 'wishTimes'>, wish: number[], part: number): Place => ({
+  t: timeOnRoute(wishTimes, length, part),
+  e: heightOf(bands, wishToEnergy(content, goalAt(wish, part))),
+});
 
 /** Draws one frame. It keeps nothing between two frames. From back to front: water, steps of energy, links, route, songs, words, the hand, names of the phases. */
 export function paint(canvas: HTMLCanvasElement, size: Size, camera: Camera, scene: Scene, water: Water, pictures: Pictures) {
@@ -78,8 +80,8 @@ export function paint(canvas: HTMLCanvasElement, size: Size, camera: Camera, sce
   water.paint(g, camera);
   g.globalAlpha = 1;
   drawSteps(g, size, camera, layout);
-  if (content.songs.length < FEW_SONGS && !lit) drawPromise(g, camera, content, layout, scene.wish, half, content.songs.map((s) => screen(s.id)));
-  else if (!scene.isShaping) drawWish(g, camera, content, layout, scene.wish, false);
+  if (content.songs.length < FEW_SONGS && !lit) drawPromise(g, camera, scene, half, content.songs.map((s) => screen(s.id)));
+  else if (!scene.isShaping) drawWish(g, camera, scene, scene.wish, false);
   drawLinks('quiet');
   drawRoute();
   drawSongs(inView.filter((s) => !isBright(s.id)));
@@ -88,7 +90,7 @@ export function paint(canvas: HTMLCanvasElement, size: Size, camera: Camera, sce
   drawDotted();
   drawSongs([...inView.filter((s) => isBright(s.id)), ...fresh]);
   drawWords();
-  if (scene.isShaping || hand.is === 'wish') drawWish(g, camera, content, layout, hand.is === 'wish' ? hand.line : scene.wish, true);
+  if (scene.isShaping || hand.is === 'wish') drawWish(g, camera, scene, hand.is === 'wish' ? hand.line : scene.wish, true);
   drawHand();
   drawNames(g, size, camera, layout, content.waysInto, hand.is === 'song' ? hand.landing?.phase : undefined);
 
@@ -450,11 +452,11 @@ function drawSteps(g: CanvasRenderingContext2D, size: Size, camera: Camera, { ar
   g.setLineDash([]);
 }
 
-function drawWish(g: CanvasRenderingContext2D, camera: Camera, content: Content, layout: Layout, wish: number[], isShaping: boolean) {
+function drawWish(g: CanvasRenderingContext2D, camera: Camera, scene: Scene, wish: number[], isShaping: boolean) {
   const line = () => {
     g.beginPath();
     for (let i = 0; i <= 80; i++) {
-      const p = toScreen(camera, wishPlace(content, layout, wish, i / 80));
+      const p = toScreen(camera, wishPlace(scene, wish, i / 80));
       if (i) g.lineTo(p.x, p.y);
       else g.moveTo(p.x, p.y);
     }
@@ -470,7 +472,7 @@ function drawWish(g: CanvasRenderingContext2D, camera: Camera, content: Content,
   g.setLineDash([]);
   if (!isShaping) return;
   wish.forEach((_, i) => {
-    const p = toScreen(camera, wishPlace(content, layout, wish, i / (wish.length - 1)));
+    const p = toScreen(camera, wishPlace(scene, wish, i / (wish.length - 1)));
     g.beginPath();
     g.arc(p.x, p.y, 10, 0, 7);
     g.fillStyle = GROUND;
@@ -481,9 +483,10 @@ function drawWish(g: CanvasRenderingContext2D, camera: Camera, content: Content,
 }
 
 /** An empty set shows the river that can be: water along the energy line, with a few free places. A place that is `taken` by a song does not show. */
-function drawPromise(g: CanvasRenderingContext2D, camera: Camera, content: Content, layout: Layout, wish: number[], half: number, taken: Point[]) {
+function drawPromise(g: CanvasRenderingContext2D, camera: Camera, scene: Scene, half: number, taken: Point[]) {
+  const { layout } = scene;
   const inside = ({ t, e }: Place): Place => ({ t, e: Math.max(layout.height * 0.1, Math.min(layout.height * 0.9, e)) });
-  const places = Array.from({ length: 7 }, (_, i) => toScreen(camera, inside(wishPlace(content, layout, wish, (i + 0.5) / 7))));
+  const places = Array.from({ length: 7 }, (_, i) => toScreen(camera, inside(wishPlace(scene, scene.wish, (i + 0.5) / 7))));
   const path = new Path2D();
   places.slice(1).forEach((to, i) => {
     const from = places[i];

@@ -6,7 +6,10 @@
 **Set**: the songs of the evening, in phases. It contains the route and the songs that are aside.
 **Route**: the songs of the set that play, in this order. A set can have many ways, and the route is one of them.
 **Aside**: in the set, but not on the route. The song keeps its phase and its place, and it can come back.
-**River**: the picture of the set in Build. The phases go from left to right, and the energy goes up. The links are curves, and the route is one strong line.
+**River**: the picture of the set in Build. The phases go from left to right, and the energy goes up. The links are curves, and the route is one strong line. On a phone, time goes down.
+**Way**: a song and a song that can come after it, with a link or without one. The number between two phases counts the links that go across.
+**Dead end**: a song in the set without a link to a different song of the set. It has a red wall. The songs of the last phase need no link.
+**Reason**: one of the five parts of a match: key, tempo, sound, energy, voices. It is good, possible, or weak.
 **Link**: "this song goes well into that song". The person makes it, for all sessions. It has a rating, and it can say where the first song goes out and where the second one starts.
 **Change**: the moment when one song goes into the next one. Both songs play for some bars.
 **Wish**: what the person wants from the route: its length and its energy line.

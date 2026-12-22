@@ -62,6 +62,9 @@ const GESTURES = [
   ['One finger on the full track in the deck', 'Move the playhead'],
   ['Drag a track of the set at its dots', 'Move it to a different place'],
   ['Tap a line between two tracks of the set', 'Hear the change'],
+  ['Hold a song in the river, then move it to a song', 'Link the two songs'],
+  ['Hold a song in the river, then move it to a free place', 'Move it to a different time'],
+  ['Hold the route, then move it to a song', 'The route goes through this song'],
 ];
 
 const hints = new Map<View, KeyHint[]>();

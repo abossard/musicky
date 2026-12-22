@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { TrackId } from '../../../../core/types';
-import { CELL, energyAt, heightOf, inTime, layoutRiver, type Layout, type PlacedSong, type RiverMap, type Room } from './layout';
+import { CELL, energyAt, heightOf, inTime, layoutRiver, timeOnRoute, type Layout, type PlacedSong, type RiverMap, type Room } from './layout';
 
 const PHASES = ['starter', 'buildup', 'peak', 'release', 'feature'];
 const ENERGY = [[5, 6, 6, 7], [6, 6, 7, 7], [7, 7, 8, 9], [6, 7, 7, 8], [5, 6, 7, 7]];
@@ -100,6 +100,15 @@ test.each([['no songs', 0], ['one song', 1]])('%s: each phase has a place', (_, 
     expect([areas.at(-1)!.to, places.size]).toEqual([expect.closeTo(length), count]);
   }
 });
+
+test.each([
+  ['the first song', [100, 200, 600], 1 / 6, 100],
+  ['between two songs', [100, 200, 600], 1 / 3, 150],
+  ['the last song', [100, 200, 600], 5 / 6, 600],
+  ['the start is before the first song', [100, 200, 600], 0, 50],
+  ['the end is in the river', [100, 200, 600], 1, 700],
+  ['one song: along the full river', [100], 0.5, 350],
+])('a part of the route: %s', (_, times, part, wanted) => expect(timeOnRoute(times, 700, part)).toBeCloseTo(wanted));
 
 test('an energy and its height are the same thing', () => {
   const { bands } = layoutRiver(evening(40), ROOMS.laptop);
