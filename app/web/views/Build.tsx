@@ -4,6 +4,7 @@ import { graphOf } from '../../core/graph';
 import { lengthOf, timesOf } from '../../core/route';
 import { count, routeOf } from '../../core/session';
 import type { TrackId } from '../../core/types';
+import { useMedia } from '../deck/useMedia';
 import { Dialog } from '../Dialog';
 import { registerKeys } from '../Help';
 import { attempt, notify } from '../notice';
@@ -57,6 +58,8 @@ function SetWork() {
   const songGraph = useMemo(() => graphOf(graph.links, inSet), [graph, inSet]);
   const stops = useMemo(() => timesOf(tracksOf(route, byId), graph), [route, byId, graph]);
   const ends = useMemo(() => deadEndsOf({ phases: state.phases, set: state.set, tracks: byId, graph }), [state.phases, state.set, byId, graph]);
+  /** One part shows at a time, so the energy line of the list is not in view. */
+  const isNarrow = useMedia('(max-width: 900px)');
   const planning = usePlanning(shaping, state, byId, songGraph);
 
   useEffect(() => keepFor(id), [id]);
@@ -111,7 +114,7 @@ function SetWork() {
         {mode === 'river' ? <RiverView state={state} planning={planning} ways={present ? ways.map((w) => w.track.id) : NONE} song={present} /> : <ListView stops={stops} planning={planning} naming={naming} setNaming={setNaming} />}
         {planning ? (
           <RoutePanel planning={planning} byId={byId} graph={graph} route={route}>
-            {mode === 'river' && <Evening state={state} byId={byId} graph={graph} focus={present} planning={planning} onSong={(id) => setFocus({ is: 'song', song: id })} onPhase={() => undefined} />}
+            {(mode === 'river' || isNarrow) && <Evening state={state} byId={byId} graph={graph} focus={present} planning={planning} onSong={(id) => setFocus({ is: 'song', song: id })} onPhase={() => undefined} />}
           </RoutePanel>
         ) : (
           hasWays && after && <WaysPanel after={after} ways={ways} places={places} onClose={mode === 'river' ? () => setFocus({ is: 'all' }) : undefined} />
