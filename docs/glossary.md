@@ -17,7 +17,8 @@
 **Sound group**: tracks that sound similar. The analysis makes the groups. The person can rename, merge, and split them.
 **Sound map**: a picture where similar tracks are near each other.
 **Highlight**: the bar where a preview gets interesting. This is the first drop.
-**Hidden tag**: the analysis inside the MP3 file, in a frame that players do not show.
+**Hidden tag**: the analysis, the edits and the links inside the MP3 file, in a frame that players do not show. A different library can read them.
+**Second list**: the list in VirtualDJ with the songs that are aside. Its name is the name of the session and the word "more".
 **Deck**: the part at the bottom of the screen that shows and plays one track.
 
 The words below come from the analysis.

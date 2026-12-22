@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { changeGrid } from '../../core/edits';
 import type { Library, Probe, Round, Track } from '../../core/types';
-import { step } from './work';
+import { newSession, step } from './work';
 
 /** The questions of the Python service, without the service. The answers are in the returned list. */
 async function fakeRound(page: Page, tracks: Track[]): Promise<string[]> {
@@ -58,4 +59,24 @@ test('answer the questions with the keys, hear each one, and go back to change a
   await expect(page.getByRole('button', { name: 'No, breakdown' })).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('4');
   await expect(step(page, 'Build')).toHaveAttribute('aria-current', 'true');
+});
+
+test('a question is about the analysis, also when the person changed the beat grid', async ({ page, request }) => {
+  const { tracks } = (await (await request.get('/api/library')).json()) as Library;
+  const answers = await fakeRound(page, tracks);
+  const track = tracks.find((t) => t.sections.some((s) => s.label === 'drop'))!;
+  const { id, step: known } = await newSession(request, 'Check');
+  const edits = { [track.id]: { grid: changeGrid(track.grid, { bpm: track.grid.bpm / 2 }), sections: [{ label: 'intro' as const, at: 0 }] } };
+  await request.post(`/api/sessions/${id}/actions`, { data: { action: { type: 'edit', edits }, step: known } });
+
+  await page.goto('/#check');
+  const bars = page.getByRole('slider', { name: /^Bar where it starts/ });
+  const { start: drop } = track.sections.find((s) => s.label === 'drop')!;
+  await expect(bars).toHaveAttribute('aria-valuenow', String(drop + 1));
+  await bars.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => answers).toEqual([`p0 bar:${drop + 1}`]);
+  await request.post(`/api/sessions/${id}/undo`, { data: { step: known + 1 } });
 });

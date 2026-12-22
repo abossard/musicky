@@ -33,8 +33,17 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 - Each write makes a backup first. Undo restores the bytes. The last write goes back first. For a file that did not go back, the undo can run again.
 - Musicky keeps the last 30 backups and all backups of the last 30 days. The next start removes what a crash left beside the files.
 - MP3 files: Musicky changes only its own frame and the hashtags in the comment. It compares the audio bytes before it replaces the file.
-- VirtualDJ must be closed. Musicky adds cues and lists. It does not change the cues of the person. A list that the person changed in VirtualDJ stays, and the next write makes a second list.
-- When VirtualDJ saved its files after an export, undo takes only the cues and the list of Musicky out of them.
+- An export has explicit states: planned, writing, done, undone, failed. `app/core/exportRun.ts` has the steps between them.
+- VirtualDJ must be closed. Musicky adds cues and lists. It does not change the cues of the person. A list that the person changed in VirtualDJ stays, and the next write makes a list with a number after its name.
+- The route is the list with the name of the session. The songs that are aside are in a second list, "<session>, more".
+- Beat grids go to VirtualDJ only when the person selects it, and only the ones that the person changed or took from VirtualDJ. A beat grid that came from VirtualDJ goes back without a change.
+- When VirtualDJ saved its files after an export, undo takes only the cues, the beat grids and the lists of Musicky out of them.
+
+## The hidden tag
+
+- `app/server/hiddenTag.ts` knows its form. It is a compressed JSON file in the ID3 tag, with the type `HiddenTag`. The version is 2. Musicky also reads version 1.
+- It holds the beat grid, the sections, the levels, the phase, the sound group and the tags. `from` says who decided the beat grid and the sections. `links` holds the songs that this one goes well into.
+- A new library reads the edits and the links out of the tags. So the work of the person travels with the files to a different computer. What the person has in the database always wins, and Musicky takes each tag only one time.
 
 ## Routes
 
