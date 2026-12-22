@@ -42,11 +42,16 @@ const attribute = (element: string, name: string) => {
   return raw == null ? null : decode(raw);
 };
 
+/** A song without its end is not a song: VirtualDJ still writes the file. */
 export function findSongs(database: string): SongPlace[] {
   const start = new RegExp(`<Song${ATTRIBUTES}(/?)>`, 'g');
   const songs: SongPlace[] = [];
   for (let m = start.exec(database); m; m = start.exec(database)) {
-    if (!m[2]) start.lastIndex = database.indexOf('</Song>', start.lastIndex) + '</Song>'.length;
+    if (!m[2]) {
+      const end = database.indexOf('</Song>', start.lastIndex);
+      if (end < 0) break;
+      start.lastIndex = end + '</Song>'.length;
+    }
     songs.push({ path: attribute(m[1], 'FilePath') ?? '', from: m.index, to: start.lastIndex });
   }
   return songs;

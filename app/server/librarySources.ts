@@ -61,11 +61,17 @@ export function createLibrarySources(config: Config, readers = { readMp3Info, re
   const rawFile = (id: TrackId) => inAnalysis(`${id}.json`);
   const finalFile = (id: TrackId) => inAnalysis('final', `${id}.json`);
 
-  /** Reading the collection takes time, so it stays in memory until the file changes. */
+  /** Reading the collection takes time, so it stays in memory until the file changes. While VirtualDJ writes the file, the last good songs stay. */
   let collection = { stamp: null as string | null, songs: new Map<string, VirtualDjSong>() };
   async function songsByPath() {
     const stamp = await stampOf(collectionFile);
-    if (stamp !== collection.stamp) collection = { stamp, songs: readers.readCollection(config.virtualDjDir) };
+    if (stamp !== collection.stamp) {
+      try {
+        collection = { stamp, songs: readers.readCollection(config.virtualDjDir) };
+      } catch (error) {
+        console.warn((error as Error).message);
+      }
+    }
     return collection.songs;
   }
 

@@ -75,6 +75,11 @@ const changes: [string, Change, object | null][] = [
   ['the person answers one more question', ({ analysisDir }, id) => writeFile(join(analysisDir, 'rounds/answers.json'), JSON.stringify({ a: { track: id }, b: { track: id } })), { answers: 2 }],
   ['the map is gone', ({ analysisDir }) => rm(join(analysisDir, 'map.json')), { x: null, y: null, group: null }],
   ['VirtualDJ is gone', ({ virtualDjDir }) => rm(virtualDjDir, { recursive: true }), { inVirtualDj: false, cues: 0 }],
+  ['VirtualDJ is in the middle of a save, and its last songs stay', async ({ virtualDjDir }) => {
+    const file = join(virtualDjDir, 'database.xml');
+    const text = await readFile(file, 'utf8');
+    await writeFile(file, text.slice(0, text.lastIndexOf('</Song>')));
+  }, { inVirtualDj: true, cues: 3 }],
   ['the analysis file is damaged, and the last good state stays', ({ analysisDir }, id) => writeFile(join(analysisDir, 'final', `${id}.json`), '{"grid":'), { bars: 48, title: 'Hold The Line (Extended Mix)' }],
   ['the analysis has a value that is not a number', async ({ analysisDir }, id) => {
     const file = join(analysisDir, `${id}.json`);

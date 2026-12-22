@@ -13,9 +13,9 @@ export interface VirtualDjSong {
   cues: SongCue[];
 }
 
-/** The songs of database.xml, by real path (links resolved). An empty map when VirtualDJ is not on this computer. */
+/** The songs of database.xml, by real path (links resolved). An empty map when VirtualDJ is not on this computer. Fails when the file is not complete. */
 export function readCollection(dir: string): Map<string, VirtualDjSong> {
-  const database = readText(join(dir, DATABASE)) ?? '';
+  const database = readDatabase(dir) ?? '';
   const songs = new Map<string, VirtualDjSong>();
   for (const { path, real, from, to } of placesByFile(database)) {
     const text = database.slice(from, to);
@@ -62,11 +62,8 @@ export interface VirtualDjChange {
 
 /** Null when VirtualDJ is not on this computer. */
 export function readVirtualDj(dir: string, listName: string): VirtualDjFiles | null {
-  const bytes = readBytes(join(dir, DATABASE));
-  if (!bytes) return null;
-  const database = bytes.toString();
-  const complete = database.includes('</VirtualDJ_Database>') && Buffer.from(database).equals(bytes);
-  if (!complete) throw new Error('The collection file of VirtualDJ is damaged. Musicky did not change it.');
+  const database = readDatabase(dir);
+  if (database == null) return null;
   return { dir, database, places: placesByFile(database), listName, list: readText(listFile(dir, listName)), order: readText(join(dir, LISTS, ORDER)) };
 }
 
@@ -132,6 +129,16 @@ function readBytes(path: string): Buffer | null {
 }
 
 const readText = (path: string) => readBytes(path)?.toString() ?? null;
+
+/** VirtualDJ can be in the middle of a save. Then the file has no end. */
+function readDatabase(dir: string): string | null {
+  const bytes = readBytes(join(dir, DATABASE));
+  if (!bytes) return null;
+  const database = bytes.toString();
+  const complete = database.includes('</VirtualDJ_Database>') && Buffer.from(database).equals(bytes);
+  if (!complete) throw new Error('The collection file of VirtualDJ is not complete. Musicky did not change it.');
+  return database;
+}
 
 interface FilePlace extends SongPlace {
   /** The path of the file on the disk: links resolved, letters as the disk writes them. */
