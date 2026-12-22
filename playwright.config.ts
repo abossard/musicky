@@ -1,53 +1,24 @@
 import { defineConfig, devices } from '@playwright/test';
 
+/** Each project has its own server and its own copy of the test library. So the tests of one project cannot disturb a different one. */
+const PROJECTS = [
+  { name: 'chromium', port: 3961, device: devices['Desktop Chrome'] },
+  { name: 'webkit', port: 3962, device: devices['Desktop Safari'] },
+  { name: 'mobile', port: 3963, device: devices['Pixel 5'] },
+];
+const address = (port: number) => `http://localhost:${port}`;
+
 export default defineConfig({
-  testDir: './tests/specs',
-  globalSetup: './tests/fixtures/global-setup.ts',
-  fullyParallel: true,
+  testDir: 'app/test/e2e',
+  outputDir: '.work/e2e/results',
+  reporter: [['list'], ['html', { outputFolder: '.work/e2e/report', open: 'never' }]],
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
-  reporter: 'html',
-  timeout: 60000,
-  expect: { timeout: 10000 },
-  use: {
-    baseURL: 'http://localhost:3000',
-    trace: 'on-first-retry',
-    screenshot: 'only-on-failure',
-    video: 'retain-on-failure',
-  },
-
-  projects: [
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-    },
-
-    {
-      name: 'firefox',
-      use: { ...devices['Desktop Firefox'] },
-    },
-
-    {
-      name: 'webkit',
-      use: { ...devices['Desktop Safari'] },
-    },
-
-    // Mobile tests
-    {
-      name: 'Mobile Chrome',
-      use: { ...devices['Pixel 5'] },
-    },
-
-    {
-      name: 'Mobile Safari',
-      use: { ...devices['iPhone 12'] },
-    },
-  ],
-
+  use: { trace: 'retain-on-failure', screenshot: 'only-on-failure' },
+  projects: PROJECTS.map(({ name, port, device }) => ({ name, workers: 1, use: { ...device, baseURL: address(port) } })),
   webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:3000',
-    reuseExistingServer: !process.env.CI,
+    command: `npx tsx app/test/fixtures/serve.ts ${PROJECTS.map(({ name, port }) => `${name}:${port}`).join(' ')}`,
+    wait: { stdout: new RegExp(`(Musicky is ready[^]*){${PROJECTS.length}}`) },
+    timeout: 120_000,
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
   },
 });
