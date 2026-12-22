@@ -30,8 +30,9 @@ export function Coverage() {
   return (
     <>
       <dl className="meter knows">{parts.map((part) => <Row key={part.name} part={part} all={coverage.tracks} busy={busy} />)}</dl>
-      {coverage.withWave < coverage.tracks && <p className="dim">A full waveform shows the voice, the melody and the drums at each moment. It can take some hours for all tracks. You can stop it and continue later. A track that you open comes first.</p>}
-      {dropdetector < coverage.tracks && <p className="dim">A second look makes the drops more exact. It can take hours. You can stop it and continue later.</p>}
+      {parts.some(({ job, tracks: known }) => job && known < coverage.tracks) && (
+        <p className="dim">Add can take hours for many tracks. You can stop it and continue later. A track that you open gets its waveform first.</p>
+      )}
       <p className="dim">Key and energy come from the tags of Mixed In Key.</p>
     </>
   );
