@@ -5,11 +5,11 @@ import { player } from '../player';
 import { getState, goTo, load, scopeTracks, VIEWS } from '../store';
 import { positionOf } from './position';
 
-const NAMES: Record<string, string> = { ' ': 'Space', ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down', Escape: 'Esc' };
+const NAMES: Record<string, string> = { ' ': 'Space', ArrowLeft: 'Left', ArrowRight: 'Right' };
 
 const nameOf = (event: KeyboardEvent) => {
-  const name = NAMES[event.key] ?? event.key;
-  return event.shiftKey && name.length > 1 ? `Shift ${name}` : name.toUpperCase();
+  const name = (NAMES[event.key] ?? event.key).toUpperCase();
+  return event.shiftKey && name.length > 1 ? `SHIFT ${name}` : name;
 };
 
 const current = () => {
@@ -61,7 +61,7 @@ export function useDeckKeys() {
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-      const key = nameOf(event).toUpperCase();
+      const key = nameOf(event);
       const action = ACTIONS[key];
       if (!action || belongsToFocus(key, document.activeElement) || viewOwns(getState().view, key)) return;
       event.preventDefault();
