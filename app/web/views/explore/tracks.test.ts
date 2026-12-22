@@ -15,14 +15,14 @@ describe('search', () => {
   const tracks = [
     track('Cola', { artist: 'CamelPhat & Elderbrook', bpm: 122, key: '5B' }),
     track('Déjà Vu 1999', { artist: 'Beyoncé', bpm: 125.6, key: '8A', tags: ['Warm up'] }),
-    track('Bad 8A', { artist: 'Tiësto', bpm: 126, key: '1B' }),
+    track('Bad 8A', { artist: 'Tiësto & KØLSCH', bpm: 126, key: '1B' }),
   ];
   test.each([
     ['', 3],
     ['cola', 1],
     ['PHAT col', 1],
     ['deja beyonce', 1],
-    ['tiesto', 1],
+    ['tiesto kolsch', 1],
     ['8a', 1],
     ['5b', 1],
     ['124-126', 2],

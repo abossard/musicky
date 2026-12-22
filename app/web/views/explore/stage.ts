@@ -57,6 +57,8 @@ const MAX_TITLES = 45;
 const TITLE_SPACE = { first: 52, all: 72 };
 /** The buttons are here. No text goes behind them. */
 const TOOLS_HEIGHT = 58;
+/** From the middle of the track in the deck to its title. The ring is between them. */
+const RING_SPACE = 20;
 const FOLLOW_ZOOM = 2;
 const stillness = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -119,7 +121,7 @@ export function createStage(canvas: HTMLCanvasElement, paper: HTMLCanvasElement,
     paintSet();
     if (scene.pointed) ring(scene.pointed, 9, 2);
     if (scene.loaded) ring(scene.loaded, 11 + (scene.beat && !stillness.matches ? 5 * (1 - scene.beat()) ** 3 : 0), 3);
-    const playing = scene.loaded && scene.beat && titleBox(scene.loaded, 20);
+    const playing = scene.loaded && scene.beat && titleBox(scene.loaded, RING_SPACE);
     const boxes = placeNames(
       scene.names.map((name) => ({ at: screen(name), width: widthOf(name.text, nameFont()) + 14 })),
       NAME_HEIGHT,
@@ -195,7 +197,7 @@ export function createStage(canvas: HTMLCanvasElement, paper: HTMLCanvasElement,
     const most = taken.length + Math.round(share * MAX_TITLES);
     for (const dot of brightest) {
       if (taken.length === most) break;
-      const box = titleBox(dot, dotRadius(dot.tone, dotSize()) + 6);
+      const box = titleBox(dot, dot.id === scene.loaded?.id ? RING_SPACE : dotRadius(dot.tone, dotSize()) + 6);
       if (!box || (playing && dot.id === scene.loaded!.id) || taken.some((other) => overlaps(box, other))) continue;
       taken.push(box);
       write(dot, box);

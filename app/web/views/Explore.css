@@ -18,6 +18,7 @@
 .hover-card { position: absolute; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); box-shadow: 0 6px 24px #0009; pointer-events: none; line-height: 1.3; }
 .hover-strip { width: 100%; height: calc(100% - 16px); min-height: 0; margin-block: 8px; }
 .hover-facts { display: flex; gap: 12px; font-size: 15px; white-space: nowrap; }
+/* The blue of the set, bright enough for text. */
 .is-in-set { color: #7db4f2; }
 
 /* The panel beside the map: one scroll area, the search stays at the top */

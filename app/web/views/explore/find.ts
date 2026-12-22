@@ -1,7 +1,10 @@
 import { energyOf, suggest, type Fit } from '../../../core/fit';
 import type { Track, TrackId } from '../../../core/types';
 
-const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** Letters that are not a plain letter with an accent. */
+const LETTERS: Record<string, string> = { ß: 'ss', ø: 'o', æ: 'ae', ł: 'l' };
+/** The same text with only the letters of a simple keyboard: "Kølsch" becomes "kolsch". */
+const plain = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[ßøæł]/g, (letter) => LETTERS[letter]);
 
 /** The searchable words of each track. A changed track is a new object, so an old entry is never wrong. */
 const words = new WeakMap<Track, string>();
