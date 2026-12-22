@@ -15,7 +15,7 @@ export function Overview({ track, lanes, stems }: { track: Track; lanes: Record<
   const left = stems ? GUTTER : 0;
 
   const draw = useCallback(
-    (canvas: HTMLCanvasElement) => drawLanes(canvas, { lanes, sections, loud, range: [0, bars], stems }),
+    (canvas: HTMLCanvasElement) => drawLanes(canvas, { lanes, sections, loud, bars, stems }),
     [lanes, sections, loud, bars, stems],
   );
 
