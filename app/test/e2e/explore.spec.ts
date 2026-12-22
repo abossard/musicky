@@ -19,9 +19,9 @@ test('find a track, hear it, put it into the set, and undo', async ({ page }) =>
   await tracks(page).first().click();
   await expect(page.locator('.deck')).toContainText('Ålesund');
   await page.keyboard.press('Enter');
-  await inSet(page, '1 track');
+  await inSet(page, '1 in set');
   await page.getByRole('button', { name: 'Remove Ålesund from the set' }).click();
-  await inSet(page, '0 tracks');
+  await inSet(page, '0 in set');
   await page.reload();
   await expect(found(page)).toHaveText('1 track');
 });
@@ -35,7 +35,7 @@ test('a line around the map chooses all tracks for the set', async ({ page }) =>
   for (const [x, y] of corners) await page.mouse.move(map.x + x, map.y + y, { steps: 4 });
   await page.mouse.up();
   await page.getByRole('button', { name: 'Add 14 to the set' }).click();
-  await inSet(page, '14 tracks');
+  await inSet(page, '14 in set');
 });
 
 test('rename, split and merge a sound group, each with one undo', async ({ page }) => {
@@ -45,6 +45,7 @@ test('rename, split and merge a sound group, each with one undo', async ({ page 
     await page.getByRole('button', { name: `Change the group ${name}` }).click();
     await page.locator('[popover]:popover-open').getByRole('button', { name: action, exact: true }).click();
   };
+  await page.getByRole('button', { name: 'All sound groups' }).click();
   const groups = page.getByRole('list', { name: 'Sound groups' }).getByRole('listitem');
   await expect(groups).toHaveCount(3);
 
