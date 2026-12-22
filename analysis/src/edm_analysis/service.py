@@ -15,6 +15,7 @@ from . import rounds
 from .jobs import JobRefused, Jobs, run_now
 from .pipeline import read_index
 from .report import LibraryReport
+from .waves import make_wave
 
 HERE = ("127.0.0.1", "localhost")
 MAX_BODY = 1024 * 1024
@@ -60,9 +61,12 @@ def make_handler(out_dir, jobs, report):
 
     def wave(body):
         track_id = _field(body, "id", str)
-        if track_id not in read_index(out_dir):
+        track = read_index(out_dir).get(track_id)
+        if not track:
             raise Refused(404, "Musicky has no analysis of this track.")
-        failed, message = run_now("wave", out_dir, [track_id])
+        if make_wave(out_dir, track_id, track["path"], separate=False):
+            return
+        failed, message = run_now("wave", out_dir, [track_id])   # in its own process, because the model needs much memory
         if failed:
             raise Refused(422, message)
 

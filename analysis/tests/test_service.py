@@ -28,6 +28,7 @@ def service(tmp_path_factory):
     out = tmp_path_factory.mktemp("out")
     doc = _doc(TID)
     (out / f"{TID}.json").write_text(json.dumps(doc))
+    (out / "index.json").write_text(json.dumps({TID: {"path": doc["track"]["path"], "title": "song"}}))
     rounds.save_round(out, ROUND)
     process = subprocess.Popen([sys.executable, "-m", "edm_analysis.cli", "serve", "--out", str(out)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     base = f"http://127.0.0.1:{json.loads(process.stdout.readline())['port']}"
@@ -68,6 +69,8 @@ def test_a_question_is_asked_answered_and_counted(service):
     ("/round", None, {"Host": "example.com"}, 403),
     ("/job", {"job": "analyze", "folders": ["/no/such/folder"]}, {}, 400),
     ("/job", {"job": "rm"}, {}, 409),
+    ("/wave", {"id": "0000000000000000"}, {}, 404),
+    ("/wave", {"id": TID}, {}, 422),
     ("/nothing", None, {}, 404),
 ])
 def test_a_wrong_request_changes_nothing_and_says_why(service, path, body, headers, status):

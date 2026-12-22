@@ -88,13 +88,14 @@ def separate_demucs(track, sr):
     from demucs.apply import apply_model
     from scipy.signal import butter, resample_poly, sosfiltfilt
 
+    rate = 44100
+    x = decode(track, rate, mono=False)   # first, so a damaged file does not wait for the model
     demucs = demucs_model()
     device = "mps" if torch.backends.mps.is_available() else "cpu"
-    x = decode(track, demucs.samplerate, mono=False)
     with torch.no_grad():
         out = apply_model(demucs.to(device), torch.from_numpy(x.copy())[None].to(device), device=device,
                           split=True, overlap=0.25, progress=False)[0].mean(dim=1).cpu().numpy()
-    stems = {name: resample_poly(out[i], sr, demucs.samplerate).astype(np.float32) for i, name in enumerate(demucs.sources)}
+    stems = {name: resample_poly(out[i], sr, rate).astype(np.float32) for i, name in enumerate(demucs.sources)}
     drums = stems.pop("drums")
     stems["kick"] = sosfiltfilt(butter(4, 150, "low", fs=sr, output="sos"), drums).astype(np.float32)
     stems["hihat"] = sosfiltfilt(butter(4, 6000, "high", fs=sr, output="sos"), drums).astype(np.float32)
