@@ -1,0 +1,36 @@
+# How Musicky feels
+
+The person works fast, often on a MacBook touchpad or a touch screen, often in the dark. These rules apply to all steps.
+
+## Touchpad, touch and mouse
+
+| Gesture | Map and waveform | Lists |
+|---|---|---|
+| Two fingers on a touchpad | move | scroll, with the momentum of the system |
+| Pinch on a touchpad or a screen | zoom around the fingers | nothing |
+| One finger on a screen | move, a flick goes on softly | scroll |
+| Mouse drag, mouse wheel | move, zoom | scroll |
+| Tap or click | load the track and play its drop | the same |
+| Double tap or double click | zoom in on this place | nothing |
+| Long press on a screen | choose this track | choose this row |
+
+- `app/web/gestures.ts` reads all gestures. No view reads `wheel` or touch events itself.
+- The browser must never zoom the page, go back in history, or bounce because of a gesture inside the app.
+- A gesture never waits for React. It changes a canvas or a transform directly. React hears about the result after the gesture.
+- One change for each frame. No layout reads during a gesture.
+- Touch targets are at least 44 px on a touch screen. What appears on hover is also visible on a touch screen or opens with a long press.
+
+## Speed goals
+
+- 60 frames per second in each gesture: 95 of 100 frames take less than 16.7 ms on the computer of the person, with 10,000 tracks.
+- An action shows its result in less than 100 ms. The server answer can come later.
+- A sound starts in less than 150 ms.
+- Typing in the search never waits.
+
+## Few steps
+
+- One main action for each step. All other actions are quieter.
+- From the start to the first sound: one click. From a sound to the set: one click or one key.
+- The app asks only before it writes to files or deletes. All other actions have undo.
+- The app remembers the step, the session, the open parts, and the search.
+- Each view explains itself with its labels. Help text appears only where a person can go wrong.
