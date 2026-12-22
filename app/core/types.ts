@@ -226,7 +226,8 @@ export interface Probe {
   options: { value: string; label: string }[];
   /** The person can name a bar: the answer is "bar:<n>". */
   tap: boolean;
-  plays: { id: string; start: number; end: number; mark: number | null }[];
+  /** `clickShift`: only for questions about the beat grid. The strong click is this number of beats after bar 1. */
+  plays: { id: string; start: number; end: number; mark: number | null; clickShift?: number }[];
   answer: string | null;
 }
 
