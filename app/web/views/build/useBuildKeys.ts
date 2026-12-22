@@ -8,8 +8,8 @@ import type { Mode } from './BuildHead';
 import { closeChange, goOn, hear, hearOrStop, nextInTour, route, shape, useWork } from './work';
 
 export const BUILD_KEYS: KeyHint[] = [
-  { keys: '1, 2, 3, 4, 5, 6, 7, 8, 9', text: 'Hear the change into a song that can come next' },
-  { keys: 'Shift 1, Shift 9', text: 'Link this song and go on into it' },
+  { keys: '1, 2, 3, 4, 5, 6, 7, 8, 9', text: 'With a song in focus: hear the change into a song that can come next', sometimes: true },
+  { keys: 'Shift 1, Shift 9', text: 'Link this song and go on into it', sometimes: true },
   { keys: 'Space', text: 'Hear the change in focus, or stop it', sometimes: true },
   { keys: 'Enter', text: 'Link the change in focus and go on', sometimes: true },
   { keys: 'R', text: 'The route goes there' },
@@ -20,9 +20,9 @@ export const BUILD_KEYS: KeyHint[] = [
 
 interface BuildKeys {
   mode: Mode;
-  /** The song that goes on, and the songs that can come next. */
+  /** The song that goes on, and the songs that can come next. Null: they are not on the screen, so the numbers go to a step, as everywhere. */
   after: Track | undefined;
-  ways: Way[];
+  ways: Way[] | null;
   nextEnd: () => void;
 }
 
@@ -36,7 +36,7 @@ export function useBuildKeys({ mode, after, ways, nextEnd }: BuildKeys) {
     const pair = getState().change;
     // The key with the number, on each keyboard: with Shift, `key` is a different sign.
     const number = /^(?:Digit|Numpad)([1-9])$/.exec(code)?.[1];
-    if (number) {
+    if (number && ways) {
       const way = ways[Number(number) - 1];
       if (!way || !after) return () => undefined;
       const next = { from: after.id, to: way.track.id };

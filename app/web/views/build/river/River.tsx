@@ -119,9 +119,7 @@ export function River(props: RiverProps) {
       )}
       <div className="river-tag" ref={tag} hidden />
       {content.songs.length > 0 && (
-        <div className="river-tools">
-          <button className="icon" aria-label="Show the full river" title="Show the full river (F)" onClick={() => stage.current!.showAll()}><IconFocusCentered size={18} stroke={1.75} /></button>
-        </div>
+        <button className="quiet river-full" aria-label="Show the full river" title="Show the full river (F)" onClick={() => stage.current!.showAll()}><IconFocusCentered size={18} stroke={1.75} /></button>
       )}
       <span className="river-said" role="status">{said(content, focus, ways)}</span>
     </div>

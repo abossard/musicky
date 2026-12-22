@@ -172,7 +172,7 @@ export function paint(canvas: HTMLCanvasElement, size: Size, camera: Camera, sce
   /** Titles, the numbers of the route, the keys of the ways out, and the reasons of weak matches are above all covers. */
   function drawWords() {
     const bright = [...inView.filter((s) => isBright(s.id)), ...fresh];
-    for (const { song, width } of titleSpaces(bright, screen, half, below)) pictures.title(g, song, screen(song.id).x, screen(song.id).y + half + below + 1, width);
+    for (const { song, width } of titleSpaces(bright, screen, half, below, size.width)) pictures.title(g, song, screen(song.id).x, screen(song.id).y + half + below + 1, width);
     const keys = new Map(ways.slice(0, 9).map((w, i) => [w.song.id, i + 1]));
     for (const { id, order } of inView) {
       if (order == null || keys.has(id)) continue;
@@ -374,10 +374,11 @@ function brightSongs(lines: RiverLine[], present: TrackId | null, ways: Way[]): 
 }
 
 /** The width that each title can have. Two neighbours share the space between them, and a title without space does not show. */
-function titleSpaces(songs: RiverSong[], screen: (id: TrackId) => Point, half: number, below: number): { song: RiverSong; width: number }[] {
+function titleSpaces(songs: RiverSong[], screen: (id: TrackId) => Point, half: number, below: number, end: number): { song: RiverSong; width: number }[] {
   const all = songs.map((song) => ({ song, ...screen(song.id) }));
   return all.flatMap((a) => {
-    let free = 110;
+    // A title is not cut at the edge of the view.
+    let free = Math.min(110, a.x - 2, end - a.x - 2);
     const top = a.y + half + below;
     for (const b of all) {
       if (b === a) continue;

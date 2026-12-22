@@ -9,6 +9,8 @@ const BODY = '"Sofia Sans Variable", sans-serif';
 export const NAME = '"Sofia Sans Extra Condensed Variable", "Arial Narrow", sans-serif';
 /** The space that a chip with words and its gaps take from the name of a phase, in pixels. */
 const CHIP = 90;
+/** The corner of the names and the numbers has the button for the full river. */
+const CORNER = 36;
 /** Fewer ways than this into a phase is a thin place. */
 const FEW_WAYS = 3;
 
@@ -46,8 +48,9 @@ export function drawNames(g: CanvasRenderingContext2D, size: Size, camera: Camer
       halo(g, capital(area.phase), 12, y, landing && landing !== area.phase ? DIM : INK);
       const width = g.measureText(capital(area.phase)).width;
       g.font = `400 14px ${BODY}`;
-      halo(g, area.songs ? count(area.songs, 'song') : 'empty', 20 + width, y + 1, DIM);
-      if (from > 0 && hasChip(i)) waysChip(g, waysInto[i], isLinked, size.width - 12, from, 'right');
+      const songs = area.songs ? count(area.songs, 'song') : 'empty';
+      halo(g, songs, 20 + width, y + 1, DIM);
+      if (from > 0 && hasChip(i)) waysChip(g, waysInto[i], isLinked, 32 + width + g.measureText(songs).width, y, 'left');
     });
     g.fillStyle = GROUND;
     g.fillRect(0, size.height - 24, size.width, 24);
@@ -78,7 +81,7 @@ export function drawNames(g: CanvasRenderingContext2D, size: Size, camera: Camer
   layout.areas.forEach((area, i) => {
     const [from, to] = span(i);
     if (to < 0 || from > size.width) return;
-    const start = chips[i]?.right ?? Math.max(from, 0);
+    const start = Math.max(chips[i]?.right ?? from, CORNER);
     const end = Math.min(chips[i + 1]?.left ?? to, size.width);
     const name = capital(area.phase);
     const songs = area.songs ? count(area.songs, 'song') : 'empty';
@@ -121,11 +124,11 @@ export function drawNames(g: CanvasRenderingContext2D, size: Size, camera: Camer
 }
 
 /** The number of ways into a phase. With `warns`, a thin place has the warning colour. In a tight space, only the number shows. */
-function waysChip(g: CanvasRenderingContext2D, ways: number, warns: boolean, x: number, y: number, align: 'center' | 'right', isTight = false): { left: number; right: number } {
+function waysChip(g: CanvasRenderingContext2D, ways: number, warns: boolean, x: number, y: number, align: 'center' | 'left', isTight = false): { left: number; right: number } {
   g.font = `700 14px ${BODY}`;
   const text = isTight ? String(ways) : count(ways, 'way');
   const width = g.measureText(text).width + 14;
-  const left = align === 'right' ? x - width : x - width / 2;
+  const left = align === 'left' ? x : x - width / 2;
   g.beginPath();
   g.roundRect(left, y - 10, width, 20, 10);
   const isThin = warns && ways < FEW_WAYS;

@@ -19,11 +19,11 @@
 .plan svg { vertical-align: -3px; }
 .plan [data-state='current'] td:last-child { color: var(--dim); }
 .plan [data-state='blocked'] svg { color: var(--bad); }
-.plan-track { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 4px; justify-content: stretch; width: 100%; padding: 4px 8px 4px 0; text-align: left; }
+.plan-track { display: grid; grid-template-columns: 28px 32px minmax(0, 1fr); gap: 4px 8px; align-items: center; justify-content: stretch; width: 100%; padding: 4px 8px 4px 0; text-align: left; }
 .plan-track[aria-pressed='true'] { background: var(--raised); border-color: transparent; }
 .plan-track strong { font-weight: 600; }
 .plan-track small { margin-left: 6px; }
-.plan-place { color: var(--dim); text-align: right; padding-right: 6px; }
+.plan-place { color: var(--dim); text-align: right; }
 
 .targets { display: grid; gap: 12px; margin: 0; padding: 0; border: 0; }
 .targets legend { padding: 0 0 6px; font: 800 24px/40px var(--title); }
@@ -84,7 +84,7 @@
   .plan tr { display: flex; flex-wrap: wrap; gap: 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
   .plan td { height: auto; padding: 0; border: 0; }
   .plan td:first-child { flex: 0 0 100%; }
-  .plan td:nth-child(2) { padding-left: 32px; }
+  .plan td:nth-child(2) { padding-left: 76px; }
   .plan .plan-aside { border: 0; }
   .plan-words { white-space: normal; }
 }

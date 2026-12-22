@@ -1,6 +1,7 @@
 import { IconAlertTriangle, IconCheck } from '@tabler/icons-react';
 import type { KeyboardEvent } from 'react';
 import type { ExportPlan, TrackChange, TrackId } from '../../../core/types';
+import { Cover } from '../../Cover';
 import { playOrStop } from '../../playOrStop';
 import { useStore } from '../../store';
 import { inReadingOrder } from './changes';
@@ -34,6 +35,7 @@ export function PlanTable({ plan: { changes, more } }: { plan: ExportPlan }) {
         <td>
           <button className="quiet plan-track" aria-pressed={current === change.id} tabIndex={change.id === active.change.id ? 0 : -1} onClick={() => play(change.id)} title={change.file}>
             <span className="plan-place">{place}</span>
+            <Cover id={change.id} size={32} />
             <span className="cut">
               <strong>{track?.title ?? change.file}</strong> <small>{track?.artist}</small>
             </span>

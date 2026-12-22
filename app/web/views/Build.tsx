@@ -80,7 +80,8 @@ function SetWork() {
     setPage(nextPage);
   };
   const nextEnd = () => setFocus({ is: 'song', song: ends[(ends.indexOf(present ?? '') + 1) % ends.length] });
-  useBuildKeys({ mode, after, ways, nextEnd });
+  const hasWays = !planning && (mode === 'list' || present != null || page === 'after');
+  useBuildKeys({ mode, after, ways: hasWays ? ways : null, nextEnd });
   useEffect(() => registerKeys('build', [...BUILD_KEYS, ...(mode === 'river' ? RIVER_KEYS : LIST_KEYS)]), [mode]);
 
   // The deck follows the sound from one song into the next one.
@@ -94,7 +95,6 @@ function SetWork() {
   /** The songs are only collected: nobody put them into phases yet. */
   const [first] = state.set;
   const isPile = route.length >= state.phases.length && state.phases.length > 1 && state.set.every((s) => s.phase === first.phase);
-  const hasWays = mode === 'list' || present != null || page === 'after';
   return (
     <div className="view build" data-mode={mode} data-page={page}>
       <BuildHead
@@ -123,7 +123,7 @@ function SetWork() {
       ) : (
         <LiveBar byId={byId} graph={graph} route={route} />
       )}
-      <div className="build-body" data-side={shaping || hasWays || undefined}>
+      <div className="build-body" data-side={!!planning || hasWays || undefined}>
         {mode === 'river' ? <RiverView state={state} planning={planning} ways={present ? ways.map((w) => w.track.id) : NONE} song={present} /> : <ListView stops={stops} planning={planning} naming={naming} setNaming={setNaming} />}
         {planning ? (
           <RoutePanel planning={planning} byId={byId} graph={graph} route={route}>
