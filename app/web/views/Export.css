@@ -61,6 +61,10 @@
 .hidden-tag li small { display: block; }
 .hidden-tag td i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
 
+/* Without a pointer there is no tip, so the full text shows. */
+@media (hover: none) {
+  .plan-words { white-space: normal; }
+}
 @media (max-width: 900px) {
   /* One column: first the choice and the button, then the long table */
   .view.two.export { display: flex; flex-direction: column; gap: 22px; height: 100%; overflow: auto; padding-block: 16px 24px; }
@@ -83,5 +87,4 @@
   .plan td:nth-child(2) { padding-left: 32px; }
   .plan .plan-aside { border: 0; }
   .plan-words { white-space: normal; }
-  .plan td:nth-child(3) .plan-words { padding-left: 0; }
 }
