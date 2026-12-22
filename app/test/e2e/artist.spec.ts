@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { Library } from '../../core/types';
+import { toScreen, WHOLE } from '../../web/views/explore/camera';
 import { inSet, newSession, openStep } from './work';
 
 /* The server asks a service of the tests, never the internet. `fixtures/services.ts` has the answers. */
@@ -6,7 +8,7 @@ import { inSet, newSession, openStep } from './work';
 const page_ = (page: Page, name: string) => page.getByRole('dialog', { name });
 const track = (page: Page, title: string) => page.locator('.result', { hasText: title });
 
-test('from a name to all tracks of the artist, to the set, and to the map', async ({ page, request }) => {
+test('from a name to all tracks of the artist, to the set, and to the map', async ({ page, request, isMobile }) => {
   await openStep(page, (await newSession(request, 'Artist test')).id, 'explore');
   await track(page, 'Signal Loss').getByRole('button', { name: 'Kassette 9', exact: true }).click();
   const artist = page_(page, 'Kassette 9');
@@ -36,6 +38,17 @@ test('from a name to all tracks of the artist, to the set, and to the map', asyn
   await expect(page_(page, 'Juno Hale')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page_(page, 'Juno Hale')).toHaveCount(0);
+
+  if (isMobile) return; // A finger has no pointer that can rest on a dot.
+  const { tracks } = (await (await request.get('/api/library')).json()) as Library;
+  const { x, y } = tracks.find((t) => t.title === 'Rooftop Runner')!;
+  const map = page.getByRole('img', { name: /Sound map/ });
+  const box = (await map.boundingBox())!;
+  const at = toScreen(WHOLE, box, { x: x!, y: y! });
+  await map.hover({ position: { x: at.x - 40, y: at.y } });
+  await map.hover({ position: at });
+  await page.locator('.hover-card').getByRole('button', { name: 'Copper Finch' }).click();
+  await expect(page_(page, 'Copper Finch')).toBeVisible();
 });
 
 test('pictures and texts come after a yes, and the picture of the file can come back', async ({ page, request }) => {

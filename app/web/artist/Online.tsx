@@ -16,7 +16,7 @@ export function Online() {
       allow(yes);
     };
     return (
-      <section className="artist-online question" aria-label="Pictures and texts from the internet">
+      <section className="artist-online asks" aria-label="Pictures and texts from the internet">
         <p>
           <strong>Do you want pictures and texts?</strong> Musicky asks Deezer and Wikipedia for pictures and texts. It sends only the names of artists and songs, and the public number of a recording.
         </p>

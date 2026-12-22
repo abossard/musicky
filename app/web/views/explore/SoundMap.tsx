@@ -51,6 +51,7 @@ export function SoundMap(props: Props) {
   const [hovered, setHovered] = useState<Hovered | null>(null);
   const loaded = current ? byId.get(current) : undefined;
   const leaving = useRef(0);
+  const isOnCard = useRef(false);
 
   const placed = useMemo(() => tracks.filter(isPlaced), [tracks]);
   const scale = useMemo(() => toneScale(tracks, measure), [tracks, measure]);
@@ -71,6 +72,8 @@ export function SoundMap(props: Props) {
     stage.current = made;
     const stop = watchMap(made, paper.current!, {
       onHover(id, isOnItsWay) {
+        // The card can hear about the pointer before the map does.
+        if (isOnCard.current && isOnItsWay) return;
         clearTimeout(leaving.current);
         const track = id ? latest.current.byId.get(id) : undefined;
         if (!track && isOnItsWay) leaving.current = window.setTimeout(() => setHovered(null), TO_THE_CARD);
@@ -126,6 +129,12 @@ export function SoundMap(props: Props) {
     return () => removeEventListener('keydown', cancel);
   }, [lassoOn]);
 
+  const pointAtCard = (isOn: boolean) => {
+    isOnCard.current = isOn;
+    clearTimeout(leaving.current);
+    if (!isOn) setHovered(null);
+  };
+
   const zoom = (factor: number) => {
     const { camera, size, look } = stage.current!;
     look(zoomAt(camera(), size(), { x: size().width / 2, y: size().height / 2 }, factor), true);
@@ -155,7 +164,7 @@ export function SoundMap(props: Props) {
           </button>
         </div>
       </div>
-      {hovered && <HoverCard {...hovered} onEnter={() => clearTimeout(leaving.current)} onLeave={() => setHovered(null)} />}
+      {hovered && <HoverCard {...hovered} onEnter={() => pointAtCard(true)} onLeave={() => pointAtCard(false)} />}
     </div>
   );
 }
