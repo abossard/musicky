@@ -9,7 +9,7 @@ export function MapNotice({ unplaced, total, only, onOnly }: { unplaced: number;
   const empty = unplaced === total;
   const mapping = job?.running && job.job === 'map';
   const text = mapping
-    ? `Musicky makes the map. ${job?.message ?? ''}`
+    ? job.message || 'Musicky makes the map.'
     : job?.job === 'map' && job.failed
       ? `The map is not ready. ${job.message}`
       : empty
