@@ -11,7 +11,7 @@ const track = (id: string, virtualDjGrid?: Grid) => ({ id, grid, duration: 240, 
 
 it.each<[string, GridKind | null, Grid]>([
   ['the same beats', null, changed({ beats: 8 }, { seconds: 0.004 })],
-  ['bar 1 is 1 beat later', 'bar 1', changed({ beats: 1 })],
+  ['bar 1 is 1 beat later', 'bar 1', changed({ beats: 1 }, { seconds: 0.003 })],
   ['bar 1 is 2 beats later, all beats 12 ms earlier', 'bar 1', changed({ beats: 2 }, { seconds: -0.012 })],
   ['bar 1 is 1 beat earlier', 'bar 1', changed({ beats: -1 })],
   ['all beats 28 ms later', 'beats', changed({ seconds: 0.028 })],

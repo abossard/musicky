@@ -26,7 +26,8 @@ export function differenceWords(grid: Grid, other: Beats, duration: number): str
   const ms = Math.round(offset);
   return [
     bar1 === 3 ? 'bar 1 is 1 beat earlier' : bar1 ? `bar 1 is ${bar1} beat${bar1 > 1 ? 's' : ''} later` : '',
-    ms ? `all beats ${Math.abs(ms)} ms ${ms > 0 ? 'later' : 'earlier'}` : '',
+    // Next to a different bar 1, some milliseconds are not worth a word.
+    Math.abs(ms) >= (bar1 ? 5 : 1) ? `all beats ${Math.abs(ms)} ms ${ms > 0 ? 'later' : 'earlier'}` : '',
   ].filter(Boolean).join(', ');
 }
 

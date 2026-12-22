@@ -1,6 +1,6 @@
-.view.grids { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); gap: 10px; padding-bottom: 0; }
+.view.grids { display: flex; flex-direction: column; gap: 10px; padding-bottom: 0; }
 .grids-head { gap: 12px; }
-.grids-rows { margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
+.grids-rows { flex: 1; min-height: 0; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
 .grids-rows:focus { outline: none; }
 .grids-rows > li {
   display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 300px; gap: 16px; align-items: center; min-height: 60px; padding-inline: 8px;
@@ -21,6 +21,12 @@
   .grids-track { min-height: 44px; }
   .grids-words { grid-column: 1 / -1; grid-row: 2; }
   .grids-words small { display: none; }
-  .grids .segments:not(li *) { flex: 1 0 100%; overflow-x: auto; }
-  .grids .segments kbd { display: none; }
+  .grids kbd { display: none; }
+  .grids-kinds { overflow-x: auto; scrollbar-width: none; }
+  .grids-kinds button { flex: none; }
+}
+@media (max-width: 700px) {
+  .grids-how { display: none; }
+  /* The list needs the space. Its rows have the two decisions, so only the clicks stay in the deck. */
+  .app:has(.grids) .deck-row > :is(.deck-group:nth-of-type(-n + 3), .grid-original, .grid-take) { display: none; }
 }

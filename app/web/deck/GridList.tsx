@@ -130,9 +130,9 @@ export function GridList({ onClose }: { onClose: () => void }) {
         <h2>Beat grids in VirtualDJ</h2>
         <span className="dim" role="status">{open.length ? `${open.length} of ${count(all.length, 'track')} to decide` : 'All decided'}</span>
       </div>
-      <p className="dim">Play a track to hear its clicks, first the ones of Musicky, then the ones of VirtualDJ. Keep the grid that is on the beat. The files do not change.</p>
+      <p className="dim grids-how">Play a track to hear its clicks, first the ones of Musicky, then the ones of VirtualDJ. Keep the grid that is on the beat. The files do not change.</p>
       <div className="row">
-        <div className="segments" role="group" aria-label="Kind of difference">
+        <div className="segments grids-kinds" role="group" aria-label="Kind of difference">
           <button aria-pressed={!kind} onClick={() => setKind(null)}>All <small>{all.length}</small></button>
           {KINDS.map((k) => (
             <button key={k.kind} aria-pressed={kind === k.kind} onClick={() => setKind(k.kind)}>
