@@ -1,5 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import type { Track, TrackId } from '../core/types';
+import { playFile, prepareFile } from './player/files';
+import { dropParts, playClip, playMix, transition } from './player/mix';
+import type { Sound, SoundEvents } from './player/output';
+import { startOf, transitionParts } from './player/plan';
+import { notify } from './store';
 
 /** What the person hears now. */
 export interface Playing {
@@ -22,7 +27,10 @@ export interface Player {
   prepare(track: Track): void;
   /** Play from a second. Without it, play from 4 bars before the highlight. */
   play(track: Track, from?: number): void;
+  /** Stop the track, or play it from the place where it stopped. */
   toggle(track: Track): void;
+  /** Go to a second. A silent track stays silent and starts there the next time. */
+  seek(track: Track, to: number): void;
   stop(): void;
   /** Play the drop of each track for some bars, on the beat, with short crossfades. */
   playDrops(tracks: Track[], onTrack: (track: Track) => void): void;
@@ -32,6 +40,128 @@ export interface Player {
   playClip(id: TrackId, url: string, start: number, onEnd?: () => void): void;
 }
 
-const implementation = null as unknown as Player;
-export const player: Player = implementation;
+/** The pointer rests this long on a track before its file loads, in milliseconds. */
+const HOVER = 30;
+
+/** The sound now, and the place where the last sound stopped. */
+let sound: Sound | null = null;
+let rest = 0;
+let state: Playing = { id: null, mode: 'track', playing: false, loading: false };
+
+const listeners = new Set<() => void>();
+function show(change: Partial<Playing>) {
+  state = { ...state, ...change };
+  listeners.forEach((listener) => listener());
+}
+
+const time = () => sound?.time() ?? rest;
+
+/** The sound before goes on until the new one starts, but not longer than this. So a jump in a track has no gap. */
+const PATIENCE = 90;
+
+interface Wishes {
+  onTrack?: (track: Track) => void;
+  onEnd?: () => void;
+}
+
+function begin(first: Pick<Playing, 'id' | 'mode'>, at: number, make: (events: SoundEvents) => Sound, { onTrack, onEnd }: Wishes = {}) {
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) {
+    notify('The browser allows sound after your first click.');
+    return;
+  }
+  let before = sound;
+  const leave = () => {
+    before?.stop();
+    before = null;
+  };
+  const isNow = () => sound === mine;
+  const mine = make({
+    playing() {
+      leave();
+      if (isNow()) show({ loading: false });
+    },
+    follow(track) {
+      if (!isNow()) return;
+      show({ id: track.id });
+      onTrack?.(track);
+    },
+    waiting: () => isNow() && show({ loading: true }),
+    ended() {
+      if (!isNow()) return;
+      finish();
+      onEnd?.();
+    },
+    failed(error) {
+      if (!isNow()) return;
+      finish();
+      console.error(error);
+      notify('Musicky cannot play this sound. Make sure that the file is at its place.', true);
+    },
+  });
+  setTimeout(leave, PATIENCE);
+  sound = mine;
+  rest = at;
+  show({ ...first, playing: true, loading: true });
+}
+
+function finish() {
+  rest = time();
+  sound?.stop();
+  sound = null;
+  show({ playing: false, loading: false });
+}
+
+const isPlayable = (track: Track) => {
+  if (track.missing) notify(`Musicky cannot find the file of "${track.title}".`, true);
+  return !track.missing;
+};
+
+let prepareTimer = 0;
+
+export const player: Player = {
+  state: () => state,
+  subscribe(listener) {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  },
+  time,
+  prepare(track) {
+    clearTimeout(prepareTimer);
+    if (!track.missing) prepareTimer = window.setTimeout(() => prepareFile(track.id, startOf(track)), HOVER);
+  },
+  play(track, from = startOf(track)) {
+    if (!isPlayable(track)) return;
+    clearTimeout(prepareTimer);
+    begin({ id: track.id, mode: 'track' }, from, (events) => playFile(track.id, from, events), { onEnd: () => void (rest = startOf(track)) });
+  },
+  toggle(track) {
+    if (state.id !== track.id) player.play(track);
+    else if (state.playing) player.stop();
+    else player.play(track, rest);
+  },
+  seek(track, to) {
+    if (state.playing) return player.play(track, to);
+    rest = to;
+    if (!track.missing) prepareFile(track.id, to);
+    show({ id: track.id, mode: 'track' });
+  },
+  stop() {
+    if (sound) finish();
+  },
+  playDrops(tracks, onTrack) {
+    const playable = tracks.filter((track) => !track.missing);
+    const [first] = playable;
+    if (!first) return notify('There is no track to play.');
+    begin({ id: first.id, mode: 'drops' }, startOf(first), (events) => playMix(dropParts(playable), events), { onTrack });
+  },
+  playTransition(from, to) {
+    if (!isPlayable(from) || !isPlayable(to)) return;
+    const [start] = transitionParts(from, to);
+    begin({ id: from.id, mode: 'transition' }, start.from, (events) => playMix(transition(from, to), events));
+  },
+  playClip(id, url, start, onEnd) {
+    begin({ id, mode: 'clip' }, start, (events) => playClip(url, start, events), { onEnd });
+  },
+};
+
 export const usePlaying = () => useSyncExternalStore(player.subscribe, player.state);
