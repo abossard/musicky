@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { count } from '../../core/session';
 import type { JobStatus, NewFiles } from '../../core/types';
 import { api } from '../api';
+import { Online } from '../artist';
 import { GridLine, GridList } from '../deck/GridList';
 import { attempt } from '../notice';
 import { useStore } from '../store';
@@ -79,6 +80,10 @@ export function Collect() {
           <Problems />
           <GridLine onOpen={() => setGrids(true)} />
         </section>
+        <div className="stack">
+          <h3>From the internet</h3>
+          <Online />
+        </div>
       </div>
       {browser}
     </div>

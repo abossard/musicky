@@ -2,5 +2,6 @@
 export { ArtistHits } from './ArtistHits';
 export { ArtistNames } from './ArtistNames';
 export { Artists } from './Artists';
+export { Online } from './Online';
 export { openArtist, openCover } from './open';
 export { TrackInfo } from './TrackInfo';
