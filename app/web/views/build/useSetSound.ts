@@ -38,9 +38,13 @@ export function useSetSound(byId: Map<TrackId, Track>) {
 
   /** The cursor is on this track now, so the track goes into the deck. While a track sounds, `next` starts the sound of this one. */
   const follow = (id: TrackId, next?: (id: TrackId) => void) => {
-    const sounds = heard ?? playing.id;
+    const before = player.state();
+    const sounds = heard ?? before.id;
     clearTimeout(rest.current);
     rest.current = window.setTimeout(() => {
+      // The person was faster and plays something different already.
+      const now = player.state();
+      if (now.mode !== before.mode || now.id !== before.id) return;
       if (!player.state().playing || isLive()) load(id);
       else if (id !== sounds) next?.(id);
     }, REST);
