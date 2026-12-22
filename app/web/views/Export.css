@@ -10,7 +10,11 @@
 
 .plan { table-layout: fixed; margin-top: 4px; }
 .plan th { position: sticky; top: -16px; z-index: 1; background: var(--panel); }
-.plan th:nth-child(1) { width: 52%; }
+.plan th:nth-child(1) { width: 40%; }
+.plan th:nth-child(2) { width: 34%; }
+.plan-words { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan .plan-aside th { position: static; padding-top: 22px; color: var(--ink); }
+.plan-aside small { margin-left: 10px; }
 .plan td { height: 40px; padding: 0 14px 0 0; vertical-align: middle; line-height: 1.3; }
 .plan svg { vertical-align: -3px; }
 .plan [data-state='current'] td:last-child { color: var(--dim); }
@@ -52,6 +56,9 @@
 .hidden-tag dt { color: var(--dim); }
 .hidden-tag dd { margin: 0; overflow-wrap: anywhere; }
 .hidden-tag td, .hidden-tag th { padding-block: 5px; }
+.hidden-tag h4 { margin: 14px 0 4px; font: inherit; color: var(--dim); font-size: 14px; }
+.hidden-tag li { padding: 4px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.hidden-tag li small { display: block; }
 .hidden-tag td i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
 
 @media (max-width: 900px) {
@@ -74,4 +81,7 @@
   .plan td { height: auto; padding: 0; border: 0; }
   .plan td:first-child { flex: 0 0 100%; }
   .plan td:nth-child(2) { padding-left: 32px; }
+  .plan .plan-aside { border: 0; }
+  .plan-words { white-space: normal; }
+  .plan td:nth-child(3) .plan-words { padding-left: 0; }
 }

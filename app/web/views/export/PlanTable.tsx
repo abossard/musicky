@@ -66,7 +66,7 @@ export function PlanTable({ plan: { changes, more } }: { plan: ExportPlan }) {
       {aside.length > 0 && (
         <tbody>
           <tr className="plan-aside">
-            <th scope="rowgroup" colSpan={3}>Aside{more && <small>These songs go to the second list, “{more}”.</small>}</th>
+            <th scope="rowgroup" colSpan={3}>Aside{more && <small>second list, “{more}”</small>}</th>
           </tr>
           {aside.map(line)}
         </tbody>
@@ -79,9 +79,11 @@ export function PlanTable({ plan: { changes, more } }: { plan: ExportPlan }) {
 function Words({ words, stays }: { words: TrackChange['mp3']; stays?: string }) {
   const text = words.join(', ');
   return (
-    <td className="cut" title={[text, stays].filter(Boolean).join('. ')}>
-      {text}
-      {stays && <small>{text && ' '}Your beat grid stays in Musicky.</small>}
+    <td>
+      <span className="plan-words" title={[text, stays].filter(Boolean).join('. ')}>
+        {text}
+        {stays && <small>{text && '. '}Your beat grid stays in Musicky.</small>}
+      </span>
     </td>
   );
 }

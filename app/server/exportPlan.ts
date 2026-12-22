@@ -6,7 +6,7 @@ import type { HiddenTag, Section, Track, TrackChange } from '../core/types';
 import { toHashtag, type TagPreview } from './mp3';
 import type { SongNews } from './virtualdj';
 
-/* What an export changes, in plain words. */
+/* What an export changes, in plain words. The words that matter most come first, because a line can be too short for all of them. */
 
 /** The phase first, then the tags of the person. */
 export const hashtagsOf = (phase: string, tags: string[]) => [...new Set([phase, ...tags].map((t) => t.trim()).filter(Boolean))];
@@ -60,18 +60,20 @@ function hiddenWords({ old, fresh, original, changed }: Mp3News): string[] {
   const now = fresh!;
   const isNew = (part: keyof HiddenTag) => !old || !isDeepStrictEqual(old[part], now[part]);
   const words: string[] = [];
-  if (!old) words.push('analysis');
+  const byYou: string[] = [];
   if (isNew('grid')) {
-    if (now.from.grid === 'person') words.push('beat grid changed by you');
+    if (now.from.grid === 'person') byYou.push('beat grid');
     else if (now.from.grid === 'virtualdj') words.push('beat grid of VirtualDJ');
     else if (old && old.from.grid !== 'analysis') words.push('original beat grid');
   }
   if (isNew('sections')) {
     const changes = countChanges(now.sections, original);
-    if (now.from.sections === 'person' && changes) words.push(`${count(changes, 'section')} changed by you`);
+    if (now.from.sections === 'person' && changes) byYou.push(count(changes, 'section'));
     else if (old?.from.sections === 'person') words.push('original sections');
   }
+  if (byYou.length) words.unshift(`${byYou.join(' and ')} changed by you`);
   if (isNew('links') && (old || now.links.length)) words.push(now.links.length ? count(now.links.length, 'link') : 'links removed');
+  if (!old) words.push('analysis');
   if (words.length) return words;
   // New hashtags name the phase and the tags already.
   const isSaid = changed.includes('tags') && (isNew('phase') || isNew('tags'));
@@ -81,10 +83,10 @@ function hiddenWords({ old, fresh, original, changed }: Mp3News): string[] {
 
 function virtualDjWords({ added, cues, place, grid }: SongNews, cueCount: number, duration: number): string[] {
   return [
-    added && 'new in the collection',
-    cues && count(cueCount, 'new cue'),
     grid && `beat grid: ${gridWords(grid, duration)}`,
     place != null && `place ${place}`,
+    cues && count(cueCount, 'new cue'),
+    added && 'new in the collection',
   ].filter((word): word is string => Boolean(word));
 }
 

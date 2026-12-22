@@ -64,9 +64,9 @@ test('an export writes the tags, the cues and the list, and undo gives all files
   const plan = await exporter.plan(id);
   expect(plan).toMatchObject({ list: 'Night one two', virtualDjOpen: false });
   expect(plan.changes.map((c) => [c.mp3, c.virtualDj])).toEqual([
-    [['analysis', '#peak #vocal #deep_house'], [`${tracks[0].sections.length} new cues`, 'place 1']],
-    [['analysis', expect.stringMatching(/^#peak #/)], [expect.stringContaining('new cues'), 'place 2']],
-    [['analysis', '#peak'], ['new in the collection', expect.stringContaining('new cues'), 'place 3']],
+    [['analysis', '#peak #vocal #deep_house'], ['place 1', `${tracks[0].sections.length} new cues`]],
+    [['analysis', expect.stringMatching(/^#peak #/)], ['place 2', expect.stringContaining('new cues')]],
+    [['analysis', '#peak'], ['place 3', expect.stringContaining('new cues'), 'new in the collection']],
   ]);
   expect(look(music, virtualDjDir)).toEqual(before);
 
@@ -113,9 +113,9 @@ test('the decisions of the person go to VirtualDJ and travel in the files to a d
   const plan = await exporter.plan(id);
   expect(plan).toMatchObject({ list: 'Night one two', more: 'Night one two, more' });
   expect(plan.changes.map((c) => [c.id, c.aside, c.mp3, c.virtualDj, c.gridStays])).toEqual([
-    [second.id, undefined, ['analysis', 'beat grid changed by you', '#peak #dark'], ['8 new cues', 'beat grid: bar 1 is 1 beat later', 'place 1'], undefined],
-    [third.id, undefined, ['analysis', '#peak'], ['new in the collection', '5 new cues', 'place 2'], undefined],
-    [first.id, true, ['analysis', 'beat grid of VirtualDJ', '1 section changed by you', '1 link', '#peak #vocal #deep_house'], ['8 new cues', 'place 1'], undefined],
+    [second.id, undefined, ['beat grid changed by you', 'analysis', '#peak #dark'], ['beat grid: bar 1 is 1 beat later', 'place 1', '8 new cues'], undefined],
+    [third.id, undefined, ['analysis', '#peak'], ['place 2', '5 new cues', 'new in the collection'], undefined],
+    [first.id, true, ['1 section changed by you', 'beat grid of VirtualDJ', '1 link', 'analysis', '#peak #vocal #deep_house'], ['place 1', '8 new cues'], undefined],
   ]);
   const old = gridIn(paths[0]);
   const run = await exporter.run(id);
