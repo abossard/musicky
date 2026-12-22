@@ -1,5 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
-import type { Fit } from '../../../core/fit';
+import { withoutCopies, type Fit } from '../../../core/fit';
 import { EMPTY_SESSION, inScope } from '../../../core/session';
 import type { GroupId, Track, TrackId } from '../../../core/types';
 import { useStore } from '../../store';
@@ -17,11 +17,15 @@ export interface Search {
   /** The reference for the sort "Good next track". It stays the same while the person listens to the results. */
   after: TrackId | null;
   measure: Measure;
+  /** The list of sound groups is open. */
+  groupsOpen: boolean;
 }
 
 export interface Result {
-  /** The tracks in the folders of the session. */
+  /** The tracks in the folders of the session, each song file only once. */
   inFolders: Track[];
+  /** The number of copies that are not in the result. */
+  copies: number;
   tags: { tag: string; count: number }[];
   /** The number of tracks without a place on the map. */
   unplaced: number;
@@ -35,7 +39,7 @@ export interface Result {
 }
 
 const ALL = { text: '', tags: [], group: null, unplaced: false };
-const START: Search = { ...ALL, sort: 'name', after: null, measure: 'energy' };
+const START: Search = { ...ALL, sort: 'name', after: null, measure: 'energy', groupsOpen: false };
 const KEY = 'musicky.explore';
 
 /** The search stays the same after a different step and after a restart. Filters for things that are gone have no effect. */
@@ -49,7 +53,8 @@ export function useSearch() {
   const change = useCallback((part: Partial<Search>) => setWanted((old) => ({ ...old, ...part })), []);
   useEffect(() => localStorage.setItem(KEY, JSON.stringify(wanted)), [wanted]);
 
-  const inFolders = useMemo(() => tracks.filter((t) => inScope(t, { ...EMPTY_SESSION, scope })), [tracks, scope]);
+  const inScopeTracks = useMemo(() => tracks.filter((t) => inScope(t, { ...EMPTY_SESSION, scope })), [tracks, scope]);
+  const inFolders = useMemo(() => withoutCopies(inScopeTracks, new Set(set.map((item) => item.id))), [inScopeTracks, set]);
   const allTags = useMemo(() => tagsOf(inFolders), [inFolders]);
   const unplacedCount = useMemo(() => inFolders.filter((t) => t.x == null).length, [inFolders]);
 
@@ -70,6 +75,6 @@ export function useSearch() {
   const found = useMemo(() => sorted.tracks.filter((t) => shown.has(t.id)), [sorted, shown]);
 
   const search: Search = { ...wanted, group, unplaced, tags };
-  const result: Result = { inFolders, tags: allTags, unplaced: unplacedCount, found, shown, fits: sorted.fits, after };
+  const result: Result = { inFolders, copies: inScopeTracks.length - inFolders.length, tags: allTags, unplaced: unplacedCount, found, shown, fits: sorted.fits, after };
   return { search, result, change, showAll: () => change(ALL) };
 }

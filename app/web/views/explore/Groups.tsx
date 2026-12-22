@@ -1,4 +1,4 @@
-import { IconArrowMerge, IconDots, IconPencil, IconScissors } from '@tabler/icons-react';
+import { IconArrowMerge, IconChevronDown, IconDots, IconPencil, IconScissors, IconX } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import type { GroupId, SoundGroup, Track } from '../../../core/types';
 import { act, getState, notify } from '../../store';
@@ -10,6 +10,8 @@ interface Props {
   /** The tracks in the folders of the session. */
   tracks: Track[];
   chosen: GroupId | null;
+  open: boolean;
+  onOpen(open: boolean): void;
   onChoose(group: GroupId): void;
 }
 
@@ -30,7 +32,8 @@ function split(group: SoundGroup) {
   notify(`${part.ids.length} tracks are now in ${part.name}.`);
 }
 
-export function Groups({ groups, tracks, chosen, onChoose }: Props) {
+/** One line that names the chosen group. It opens the list, where the person can choose and change groups. The map shows the names too. */
+export function Groups({ groups, tracks, chosen, open, onOpen, onChoose }: Props) {
   const [renaming, setRenaming] = useState<GroupId | null>(null);
   const counts = useMemo(() => {
     const result = new Map<GroupId, number>();
@@ -39,8 +42,9 @@ export function Groups({ groups, tracks, chosen, onChoose }: Props) {
   }, [tracks]);
   const present = groups.filter((g) => counts.has(g.id));
   if (!present.length) return null;
-  return (
-    <ul className="sound-groups" aria-label="Sound groups">
+  const name = present.find((g) => g.id === chosen)?.name;
+  const list = (
+    <ul className="sound-groups" id="sound-groups" aria-label="Sound groups">
       {present.map((group) =>
         group.id === renaming ? (
           <li key={group.id}><Rename group={group} onDone={() => setRenaming(null)} /></li>
@@ -62,6 +66,20 @@ export function Groups({ groups, tracks, chosen, onChoose }: Props) {
         ),
       )}
     </ul>
+  );
+  return (
+    <div>
+      <div className="group-line">
+        <button className="group-open" aria-expanded={open} aria-controls="sound-groups" onClick={() => onOpen(!open)}>
+          <span className="cut">{name ?? 'All sound groups'}</span>
+          <IconChevronDown size={18} stroke={1.75} />
+        </button>
+        {name && chosen != null && (
+          <button className="quiet icon" aria-label="Show all sound groups" title="Show all sound groups" onClick={() => onChoose(chosen)}><IconX size={18} stroke={1.75} /></button>
+        )}
+      </div>
+      {open && list}
+    </div>
   );
 }
 

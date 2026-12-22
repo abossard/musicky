@@ -134,10 +134,11 @@ export function Explore() {
             ))}
           </div>
         )}
-        <Groups groups={groups} tracks={inFolders} chosen={group} onChoose={toggleGroup} />
+        <Groups groups={groups} tracks={inFolders} chosen={group} onChoose={toggleGroup} open={search.groupsOpen} onOpen={(groupsOpen) => change({ groupsOpen })} />
 
         <div className="row result-head">
           <span role="status">{count(found.length, 'track')}</span>
+          {result.copies > 0 && <small title="Two files with the same name and length show as one track. The step Collect lists them.">without {count(result.copies, 'copy', 'copies')}</small>}
           <label className="push" htmlFor="sort">Sort by</label>
           <select id="sort" value={sort} onChange={(event) => change({ sort: event.target.value as Sort, after: current })}>
             {Object.entries(SORTS).map(([value, name]) => <option key={value} value={value}>{name}</option>)}

@@ -1,4 +1,4 @@
-import { songName } from '../../../core/fit';
+import { fullName } from '../../../core/fit';
 import type { Track } from '../../../core/types';
 
 export interface Folder {
@@ -17,7 +17,7 @@ export function foldersOf(tracks: Track[]): Folder[] {
 export function sameSongs(tracks: Track[]): Track[][] {
   const songs = new Map<string, Track[]>();
   for (const track of tracks) {
-    const name = songName(track);
+    const name = fullName(track);
     songs.set(name, [...(songs.get(name) ?? []), track]);
   }
   songs.delete('');

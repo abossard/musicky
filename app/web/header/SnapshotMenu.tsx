@@ -21,7 +21,6 @@ export function SnapshotMenu() {
         trigger={
           <>
             <IconCamera {...ICON} />
-            <span className="wide-only">Snapshots</span>
             {snapshots.length > 0 && <span className="dim wide-only">{snapshots.length}</span>}
           </>
         }

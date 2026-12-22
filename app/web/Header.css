@@ -45,6 +45,7 @@ button.danger { background: var(--bad); border-color: var(--bad); color: var(--o
   .top .mark { font-size: 26px; margin-right: 2px; }
   .top .wide-only { display: none; }
   .top > button { padding-inline: 10px; }
+  .top > .session-button { flex: 1 1 40px; justify-content: space-between; }
   .top-end { gap: 2px; }
   /* No space here. The step Collect shows that a job runs. */
   .job-sign { display: none; }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { describeFit, draftSet, energyCurve, fit, keyRelation, suggest, tempoChange } from './fit';
+import { describeFit, draftSet, energyCurve, fit, keyRelation, songName, suggest, tempoChange, withoutCopies } from './fit';
 import type { Track } from './types';
 
 const track = (id: string, change: Partial<Track> & { bpm?: number } = {}): Track => ({
@@ -85,4 +85,23 @@ test.each([0, 1, 2, 10])('the energy curve has one goal for each of %d places, f
   const curve = energyCurve(count);
   expect(curve).toHaveLength(count);
   expect(curve.every((e) => e >= 1 && e <= 10)).toBe(true);
+});
+
+describe('songs and copies', () => {
+  test.each([
+    ['No Bad Vibes (Radio Edit)', 'Jazzy & Kilimanjaro', 'No Bad Vibes (Extended Mix)', 'Jazzy & Kilimanjaro ft Gyakie', true],
+    ['Faded [HNTR Remix]', 'ZHU', 'Faded', 'ZHU', true],
+    ['Faded', 'ZHU', 'Faded', 'Alan Walker', false],
+    ['(Intro)', 'Artist', '(Outro)', 'Artist', false],
+  ])('%s of %s and %s of %s: the same song is %s', (title, artist, otherTitle, otherArtist, same) => {
+    expect(songName(track('a', { title, artist })) === songName(track('b', { title: otherTitle, artist: otherArtist }))).toBe(same);
+  });
+
+  test('a file copy shows one time, and a track of the set always shows', () => {
+    const copy = { title: 'Dawn', artist: 'Adapt', duration: 300 };
+    const tracks = [track('gone', { ...copy, missing: true }), track('plain', copy), track('known', { ...copy, inVirtualDj: true }), track('long', { ...copy, duration: 420 })];
+    const ids = (keep: string[]) => withoutCopies(tracks, new Set(keep)).map((t) => t.id);
+    expect(ids([])).toEqual(['known', 'long']);
+    expect(ids(['plain'])).toEqual(['plain', 'long']);
+  });
 });

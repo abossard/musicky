@@ -5,6 +5,7 @@ import { JobSign } from './header/JobSign';
 import { SessionMenu } from './header/SessionMenu';
 import { SnapshotMenu } from './header/SnapshotMenu';
 import { openHelp } from './Help';
+import { Stages } from './Stages';
 import { getState, notify, redo, undo, useStore } from './store';
 
 const ICON = { size: 18, stroke: 1.75 };
@@ -15,6 +16,7 @@ export function Header() {
       <h1 className="mark">Musicky</h1>
       <SessionMenu />
       <SnapshotMenu />
+      <Stages />
       <div className="top-end">
         <JobSign />
         <History />

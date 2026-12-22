@@ -88,15 +88,16 @@ th, td { text-align: left; vertical-align: top; padding: 9px 14px 9px 0; border-
 th { color: var(--dim); font-weight: 600; }
 
 /* The frame: one screen, the views scroll inside it */
-.app { height: 100dvh; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; }
-.top { display: flex; align-items: center; gap: 8px 12px; padding: 8px var(--gutter); background: var(--panel); }
-.top .mark { font: 800 30px/1 var(--title); margin-right: 8px; }
-.stages { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-block: 1px solid var(--line); }
-.stages button { display: grid; gap: 0; justify-content: start; text-align: left; border: 0; border-right: 1px solid var(--line); border-radius: 0; background: none; padding: 8px var(--gutter); line-height: 1.2; }
-.stages button:last-child { border-right: 0; }
+.app { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.app > main { min-height: 0; }
+.top { display: flex; align-items: center; gap: 8px; padding: 0 var(--gutter); background: var(--panel); border-bottom: 1px solid var(--line); min-height: 56px; }
+.top .mark { font: 800 28px/1 var(--title); margin-right: 6px; }
+.stages { display: flex; flex: 1 1 0; justify-content: center; align-self: stretch; }
+.stages button { flex: 0 1 132px; display: grid; gap: 0; align-content: center; justify-content: stretch; text-align: left; border: 0; border-radius: 0; background: none; padding: 6px 16px; line-height: 1.15; }
 .stages button:active { transform: none; }
-.stages strong { font: 800 25px/1.05 var(--title); }
+.stages strong { font: 800 23px/1.05 var(--title); }
 .stages span { font-size: 14px; color: var(--dim); }
+.stages button:hover:not([aria-current='true']) { background: var(--raised); }
 .stages button[aria-current='true'] { background: var(--ink); color: var(--on-ink); }
 .stages button[aria-current='true'] span { color: #4d483d; }
 .view { height: 100%; padding: 16px var(--gutter); overflow: auto; }
@@ -107,10 +108,15 @@ th { color: var(--dim); font-weight: 600; }
 dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); padding: 22px 24px; width: min(620px, 94vw); max-height: 86dvh; }
 dialog::backdrop { background: #0009; }
 
+@media (max-width: 1240px) {
+  .stages button { padding-inline: 10px; }
+}
 @media (max-width: 900px) {
-  .stages { display: flex; overflow-x: auto; }
-  .stages button { flex: 0 0 128px; padding-inline: 14px; }
-  .view.two { grid-template-columns: minmax(0, 1fr); height: auto; }
   :root { --gutter: 14px; }
+  .top { flex-wrap: wrap; row-gap: 0; }
+  .stages { order: 1; flex: 1 0 100%; margin-inline: calc(-1 * var(--gutter)); border-top: 1px solid var(--line); height: 48px; }
+  .stages button { flex: 1 1 0; padding-inline: 4px; justify-content: center; text-align: center; }
+  .stages span { display: none; }
+  .view.two { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
