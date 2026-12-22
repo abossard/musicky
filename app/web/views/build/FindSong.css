@@ -1,0 +1,11 @@
+.find { position: relative; flex: 1 1 200px; max-width: 300px; }
+.find > svg { position: absolute; left: 11px; top: 50%; translate: 0 -50%; color: var(--dim); pointer-events: none; }
+.find input[type='search'] { padding-left: 38px; }
+.find > ul { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; width: min(460px, 92vw); padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); box-shadow: 0 10px 34px #000a; }
+.find li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto 62px; align-items: center; gap: 10px; min-height: 48px; padding: 5px 8px; border-radius: var(--radius); line-height: 1.25; cursor: pointer; }
+.find li:is(:hover, [aria-selected='true']) { background: var(--raised); }
+.find li > :last-child { justify-self: end; }
+.find li.dim { display: block; cursor: default; background: none; }
+.find-name strong { font-weight: 600; }
+.find-numbers { display: grid; justify-items: end; }
+@media (max-width: 640px) { .find li { grid-template-columns: 36px minmax(0, 1fr) auto; } .find-numbers { display: none; } }

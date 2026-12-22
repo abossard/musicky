@@ -1,6 +1,7 @@
-import { IconAlertTriangle, IconDots, IconGripVertical, IconHeadphones, IconPlayerPauseFilled, IconPlayerPlayFilled, IconPlayerStop } from '@tabler/icons-react';
+import { IconAlertTriangle, IconDots, IconGripVertical, IconHeadphones, IconLink, IconPlayerPauseFilled, IconPlayerPlayFilled, IconPlayerStop } from '@tabler/icons-react';
 import { memo, useCallback } from 'react';
 import { describeFit, fit } from '../../../core/fit';
+import type { Link } from '../../../core/graph';
 import type { Track, TrackId } from '../../../core/types';
 import { Canvas } from '../../Canvas';
 import { Cover } from '../../Cover';
@@ -13,6 +14,8 @@ interface SetRowProps {
   track: Track | undefined;
   /** The track before it in the set. */
   before: Track | undefined;
+  /** The link from the track before. */
+  link: Link | undefined;
   place: number;
   phase: string;
   chosen: boolean;
@@ -26,7 +29,7 @@ interface SetRowProps {
 }
 
 /** One track of the set, with a line that says how it follows the track before. The list handles the clicks: see `data-do`. */
-export const SetRow = memo(function SetRow({ id, track, before, place, phase, chosen, active, cursor, dragged, playing, heard }: SetRowProps) {
+export const SetRow = memo(function SetRow({ id, track, before, link, place, phase, chosen, active, cursor, dragged, playing, heard }: SetRowProps) {
   const title = track?.title ?? 'This track is not in the library';
   const tab = active ? 0 : -1;
   return (
@@ -43,7 +46,7 @@ export const SetRow = memo(function SetRow({ id, track, before, place, phase, ch
       data-dragged={dragged || undefined}
       data-playing={playing || undefined}
     >
-      {track && before && <FitLine from={before} to={track} heard={heard} tab={tab} />}
+      {track && before && <FitLine from={before} to={track} link={link} heard={heard} tab={tab} />}
       <span role="gridcell" className="set-place" data-handle="">
         <span>{place + 1}</span>
         <IconGripVertical size={18} stroke={1.75} aria-hidden />
@@ -74,19 +77,17 @@ function Strip({ track }: { track: Track }) {
   return <Canvas draw={draw} aria-hidden />;
 }
 
-/** The change from the track before. A click plays it. */
-function FitLine({ from, to, heard, tab }: { from: Track; to: Track; heard: boolean; tab: number }) {
-  const how = fit(from, to);
+/** The change from the track before. A click plays it and shows it. A full line is a link of the person. A line of points is a change that nobody heard yet. */
+function FitLine({ from, to, link, heard, tab }: { from: Track; to: Track; link: Link | undefined; heard: boolean; tab: number }) {
+  const how = fit(from, to, undefined, link);
+  const isWeak = !how.good && !link;
   return (
     <span role="gridcell" className="fit-cell">
-      <button className={how.good ? 'quiet fit' : 'quiet fit bad'} data-do="hear" tabIndex={tab} onPointerEnter={() => player.prepare(from, to)} onFocus={() => player.prepare(from, to)} aria-label={`${heard ? 'Stop' : 'Hear'} the change from ${from.title} to ${to.title}, ${describeFit(how)}`}>
+      <button className="quiet fit" data-link={link ? '' : undefined} data-weak={isWeak || undefined} data-do="hear" tabIndex={tab} onPointerEnter={() => player.prepare(from, to)} onFocus={() => player.prepare(from, to)} aria-label={`${heard ? 'Stop' : 'Hear'} the change from ${from.title} to ${to.title}, ${link ? 'linked' : 'not linked'}, ${describeFit(how)}`}>
         <span className="cut">
-          {!how.good && (
-            <>
-              <IconAlertTriangle size={16} stroke={2} aria-hidden /> <span className="fit-word">Check this change: </span>
-            </>
-          )}
-          {describeFit(how)}
+          {isWeak && <><IconAlertTriangle size={16} stroke={2} aria-hidden /> <span className="fit-word">Check this change: </span></>}
+          {link && <><IconLink size={16} stroke={1.75} aria-hidden /> {link.note || describeFit(how)}</>}
+          {!link && describeFit(how)}
         </span>
         <span className="fit-hear">
           {heard ? <IconPlayerStop size={16} stroke={1.75} /> : <IconHeadphones size={16} stroke={1.75} />} <span className="fit-word">{heard ? 'Stop' : 'Hear the change'}</span>

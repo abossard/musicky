@@ -1,6 +1,7 @@
 import { bpmText } from '../../../core/bars';
+import type { Stop } from '../../../core/route';
 import { apply, routeOf } from '../../../core/session';
-import type { Action, SessionState, Track, TrackId } from '../../../core/types';
+import type { Action, SessionState, SetItem, Track, TrackId } from '../../../core/types';
 
 export interface Row {
   id: TrackId;
@@ -14,21 +15,27 @@ export interface Row {
 export interface Part {
   phase: string;
   rows: Row[];
+  /** The time that these tracks add to the route. */
   seconds: number;
+  /** The songs of this phase that are not on the route. */
+  aside: Omit<Row, 'place'>[];
 }
 
-/** The list shows the route. The songs that are aside are not in it. */
+/** The rows of the list are the route. The songs that are aside are not in it. */
 export const onRoute = (state: SessionState): SessionState => (state.set.some((s) => s.aside) ? { ...state, set: routeOf(state.set) } : state);
 
-export function parts({ phases, set }: SessionState, byId: Map<TrackId, Track>): Part[] {
-  const rows = set.map((item, place) => ({ id: item.id, track: byId.get(item.id), place }));
+/** `state` has all songs of the set. */
+export function parts({ phases, set }: SessionState, byId: ReadonlyMap<TrackId, Track>, stops: Stop[]): Part[] {
+  const adds = new Map(stops.map((stop, i) => [stop.track.id, stop.end - (stops[i - 1]?.end ?? 0)]));
+  const row = (item: SetItem) => ({ id: item.id, track: byId.get(item.id), phase: item.phase });
+  const rows = routeOf(set).map((item, place) => ({ ...row(item), place }));
+  const aside = set.filter((item) => item.aside).map(row);
   return phases.map((phase, i) => {
-    const own = rows.filter(({ place }) => set[place].phase === phase || (i === 0 && !phases.includes(set[place].phase)));
-    return { phase, rows: own, seconds: totalSeconds(own) };
+    const isHere = (item: { phase: string }) => item.phase === phase || (i === 0 && !phases.includes(item.phase));
+    const own = rows.filter(isHere);
+    return { phase, rows: own, seconds: own.reduce((sum, r) => sum + (adds.get(r.id) ?? 0), 0), aside: aside.filter(isHere) };
   });
 }
-
-const totalSeconds = (rows: Row[]) => rows.reduce((sum, r) => sum + (r.track?.duration ?? 0), 0);
 
 export function minutes(seconds: number): string {
   const all = Math.round(seconds / 60);

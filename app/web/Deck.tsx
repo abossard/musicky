@@ -18,11 +18,15 @@ import { Wave } from './deck/Wave';
 import { Help } from './Help';
 import { player, usePlaying } from './player';
 import { act, changedOf, useStore } from './store';
+import { Change } from './views/build/change/Change';
 
 /** The bottom of each screen: it shows and plays one track, and the person edits its sections and its beat grid there. */
 export function Deck() {
   const track = useStore((s) => (s.current ? s.byId.get(s.current) : undefined));
   const view = useStore((s) => s.view);
+  /** Two songs are in focus in Build, so the deck shows how one goes into the other. */
+  const from = useStore((s) => s.byId.get(s.change?.from ?? ''));
+  const into = useStore((s) => s.byId.get(s.change?.to ?? ''));
   useDeckKeys();
   // Check has its own picture and its own sound.
   const isHidden = view === 'check';
@@ -32,7 +36,7 @@ export function Deck() {
   if (isHidden) return <Help />;
   return (
     <section className="deck" aria-label="Deck">
-      {track ? <Loaded track={track} /> : <p className="dim">The deck is empty. Choose a track in a list, and it plays here.</p>}
+      {view === 'build' && from && into ? <Change from={from} to={into} /> : track ? <Loaded track={track} /> : <p className="dim">The deck is empty. Choose a track in a list, and it plays here.</p>}
       <Help />
     </section>
   );

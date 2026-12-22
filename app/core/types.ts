@@ -153,6 +153,8 @@ export interface Coverage {
   withEnergy: number;
   inVirtualDj: number;
   withAnswers: number;
+  /** Tracks with fine curves of the stems. */
+  withWave: number;
 }
 
 export interface Library {
@@ -255,8 +257,10 @@ export interface PersonLayer {
   person: Person;
 }
 
-/** Each action is one step with undo, also when it changes the layer of the person. */
-export type Action =
+/** Each action is one step with undo, also when it changes the layer of the person. `name` says what all the parts do together, for undo. */
+export type Action = OneAction | { type: 'together'; name: string; actions: OneAction[] };
+
+export type OneAction =
   | { type: 'scope'; folders: string[] }
   /** `at` is a place on the route. With `aside`, the songs come into the set but not on the route. */
   | { type: 'add'; ids: TrackId[]; at?: number; phase?: string; aside?: boolean }
@@ -404,7 +408,7 @@ export interface Accuracy {
   rounds: { round: number; answered: number; total: number; exact: Record<string, number | null> }[];
 }
 
-export type JobName = 'analyze' | 'map' | 'dropdetector' | 'allin1' | 'tune' | 'round';
+export type JobName = 'analyze' | 'waves' | 'map' | 'dropdetector' | 'allin1' | 'tune' | 'round';
 
 export interface JobStatus {
   /** Null when no job ran since the start. */
@@ -437,4 +441,6 @@ export type ServerEvent =
   | { type: 'job'; job: JobStatus }
   | { type: 'session'; id: number; step: number }
   | ({ type: 'person' } & PersonNews)
-  | ({ type: 'online' } & OnlineState);
+  | ({ type: 'online' } & OnlineState)
+  /** The fine curves of this track are ready. */
+  | { type: 'wave'; id: TrackId };

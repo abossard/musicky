@@ -21,7 +21,7 @@ const LIMIT_TEMPO = 6;
 /** For each bar with two voices. A full change of 16 bars costs less than a key clash: a different place for the change can help. */
 const VOICE_COST = 0.12;
 /** For each step of energy away from the wish. */
-export const ENERGY_COST = 1.3;
+const ENERGY_COST = 1.3;
 
 const camelot = (key: string | null) => /^(\d+)([AB])$/.exec(key ?? '');
 
@@ -49,22 +49,38 @@ function soundDistance(a: Track, b: Track): number | null {
 /** Energy from the MP3 tag, or a middle value when the tag is missing. */
 export const energyOf = (track: Track) => track.energy ?? 6;
 
-/** With a link of the person, the change is at the place that they chose. */
-export function fit(from: Track, to: Track, wantedEnergy = energyOf(to), link?: Link): Fit {
+/** The part of the fit that is quick to find. The voices need the place of the change. */
+export function fitWithoutVoices(from: Track, to: Track, wantedEnergy = energyOf(to)): Omit<Fit, 'voices'> {
   const key = keyRelation(from.key, to.key);
   const tempo = tempoChange(from.grid.bpm, to.grid.bpm);
   const distance = soundDistance(from, to);
   const sound = distance == null ? 'sound unknown' : distance < 0.12 ? 'similar sound' : distance < 0.3 ? 'related sound' : 'different sound';
-  const voices = voicesTogether(from, to, link);
   const cost =
     KEY_COST[key] +
-    (voices ?? 0) * VOICE_COST +
     Math.abs(tempo) * 0.6 +
     (Math.abs(tempo) > LIMIT_TEMPO ? 20 : 0) +
     (distance ?? 0.3) * 4 +
     Math.abs(energyOf(to) - wantedEnergy) * ENERGY_COST +
     (to.energy == null ? 1 : 0);
-  return { key, tempo, sound, voices, good: key !== 'key clash' && Math.abs(tempo) <= MAX_TEMPO, cost };
+  return { key, tempo, sound, good: key !== 'key clash' && Math.abs(tempo) <= MAX_TEMPO, cost };
+}
+
+/** With a link of the person, the change is at the place that they chose. */
+export function fit(from: Track, to: Track, wantedEnergy = energyOf(to), link?: Link): Fit {
+  const quick = fitWithoutVoices(from, to, wantedEnergy);
+  const voices = voicesTogether(from, to, link);
+  return { ...quick, voices, cost: quick.cost + (voices ?? 0) * VOICE_COST };
+}
+
+/** The voices can only make a fit worse. So only this number of the best tracks gets the slow look at them. */
+const LOOKS = 100;
+
+/** The tracks in the order of their fit after `from`, the best one first. Behind the first hundred, the voices are not known. */
+export function byFit(from: Track, pool: Track[], wantedEnergy?: number): { track: Track; fit: Fit }[] {
+  const byCost = (a: { fit: { cost: number } }, b: { fit: { cost: number } }) => a.fit.cost - b.fit.cost;
+  const quick = pool.map((track) => ({ track, fit: { ...fitWithoutVoices(from, track, wantedEnergy), voices: null } })).sort(byCost);
+  const looked = quick.slice(0, LOOKS).map(({ track }) => ({ track, fit: fit(from, track, wantedEnergy) }));
+  return [...looked.sort(byCost), ...quick.slice(LOOKS)];
 }
 
 export function describeFit(f: Fit): string {

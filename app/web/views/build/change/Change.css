@@ -1,0 +1,44 @@
+/* As high as the deck, so the view above it does not jump. */
+.change { display: grid; grid-template-columns: 372px minmax(0, 1fr) 316px; gap: 20px; padding: 7px var(--gutter) 6px; height: 212px; }
+.change-songs { display: grid; align-content: space-around; }
+.change-song { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; line-height: 1.3; }
+.change-song .cover { border-radius: 4px; overflow: hidden; }
+.change-song strong { font: 800 22px/1.1 var(--title); }
+.change-song b { font-weight: 800; }
+.change-picture { width: 100%; height: 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.change-side { display: grid; grid-template-rows: 1fr auto auto; gap: 6px; }
+.change-reasons { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 3px 12px; padding-top: 4px; font-size: 14px; line-height: 1.35; }
+.change-reasons li { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.change-reasons li::before { content: ''; flex: none; width: 7px; height: 14px; border-radius: 1px; background: var(--ink); }
+.change-reasons [data-grade='possible'] { color: var(--dim); }
+.change-reasons [data-grade='possible']::before { height: 8px; background: var(--dim); }
+.change-reasons [data-grade='weak'] { color: var(--bad); }
+.change-reasons [data-grade='weak']::before { height: 4px; background: var(--bad); }
+.change-opinion { display: flex; align-items: center; gap: 6px; }
+.change-opinion .icon { width: 30px; min-height: 34px; padding: 0; }
+.change-stars { display: flex; margin-left: -6px; color: var(--ink); }
+.change-note[type='text'] { min-height: 34px; padding: 3px 2px; border-width: 0 0 1px; border-radius: 0; background: none; font-size: 15px; }
+.change-actions { display: flex; gap: 6px; align-items: center; }
+.change-actions button { min-height: 36px; padding: 3px 11px; }
+.change-actions button.icon { width: 36px; padding: 0; }
+.change-actions .go { flex: 1; }
+.change-on { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: 1; color: var(--dim); white-space: nowrap; }
+
+@media (max-width: 1240px) {
+  .change { grid-template-columns: 240px minmax(0, 1fr) 306px; gap: 16px; }
+  .change-song { grid-template-columns: 48px minmax(0, 1fr); gap: 10px; }
+  .change-song .cover, .change-song .cover > * { width: 48px !important; height: 48px !important; }
+}
+@media (pointer: coarse) {
+  .change-actions button, .change-opinion .icon { min-height: 44px; }
+  .change-actions button.icon { width: 44px; }
+  .change-opinion .icon { width: 44px; }
+}
+@media (max-width: 900px) {
+  .change { grid-template-columns: minmax(0, 1fr); height: auto; gap: 8px; padding-top: 10px; }
+  .change-songs { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .change-song { grid-template-columns: minmax(0, 1fr); }
+  .change-song .cover { display: none; }
+  .change-picture { height: 150px; }
+  .change-reasons { grid-template-columns: repeat(3, auto); justify-content: start; }
+}

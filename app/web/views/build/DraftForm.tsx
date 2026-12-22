@@ -1,65 +1,45 @@
-import { useCallback, useMemo, useState, type FormEvent } from 'react';
-import { count, inScope } from '../../../core/session';
-import { Canvas } from '../../Canvas';
-import { firstInDialog } from '../../focus';
+import { useEffect, useMemo, useState } from 'react';
+import { clock } from '../../../core/bars';
+import { lengthOf, timesOf } from '../../../core/route';
+import { count } from '../../../core/session';
+import type { SessionState, TrackId } from '../../../core/types';
 import { notify } from '../../notice';
-import { act, load, useStore } from '../../store';
-import { draft, estimateCount, LIMITS, type Goal } from './draft';
+import { act, getState, load, useStore } from '../../store';
+import { draftPool, draftSet } from './draft';
 import './DraftForm.css';
-import { drawCurve, plannedPoints } from './drawCurve';
+import { Evening } from './route/Evening';
+import { LengthSlider } from './route/LengthSlider';
+import { createPlanning, usePlan } from './route/planning';
 
-const START: Record<Goal['unit'], Goal> = { minutes: { amount: 60, unit: 'minutes' }, tracks: { amount: 12, unit: 'tracks' } };
-
-/** Asks for the length and makes a first set from the folders of the session. */
+/** Asks for the length and the energy, and shows the first set from the folders of the session while the person changes them. */
 export function DraftForm({ onDone }: { onDone?: () => void }) {
   const tracks = useStore((s) => s.tracks);
-  const scope = useStore((s) => s.session.state.scope);
-  const phases = useStore((s) => s.session.state.phases);
-  const pool = useMemo(() => tracks.filter((t) => inScope(t, { scope }) && !t.missing), [tracks, scope]);
-  const [goal, setGoal] = useState(START.minutes);
-  const { min, max } = LIMITS[goal.unit];
-  const known = goal.amount >= min && goal.amount <= max;
-  const planned = known ? Math.min(pool.length, estimateCount(goal, pool)) : 0;
-  const draw = useCallback((canvas: HTMLCanvasElement) => drawCurve(canvas, plannedPoints(planned, phases), []), [planned, phases]);
+  const byId = useStore((s) => s.byId);
+  const graph = useStore((s) => s.graph);
+  const state = useStore((s) => s.session.state);
+  const pool = useMemo(() => draftPool(tracks, state), [tracks, state]);
+  const [planning] = useState(() => createPlanning(getState().session.state.wish, () => ({ pool: draftPool(getState().tracks, getState().session.state), graph: getState().graph })));
+  useEffect(() => planning.another(), [planning]);
+  const { route, wish } = usePlan(planning);
+  // The picture shows the draft as a set of its own.
+  const drafted = useMemo((): SessionState => ({ ...state, set: draftSet(route ?? [], state.phases) }), [state, route]);
+  const length = lengthOf(timesOf((route ?? []).flatMap((id: TrackId) => byId.get(id) ?? []), graph));
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const set = draft(goal, pool, phases, Math.random());
-    if (!set.length) return notify('Musicky found no tracks for a set. Add folders in Collect.', true);
-    act({ type: 'replaceSet', set });
-    load(set[0].id);
+  const submit = () => {
+    if (!route?.length) return notify('Musicky found no songs for a set. Add folders in Collect.', true);
+    act({ type: 'together', name: `draft a set of ${count(route.length, 'song')}`, actions: [{ type: 'wish', wish }, { type: 'replaceSet', set: draftSet(route, state.phases) }] });
+    load(route[0]);
     onDone?.();
   };
 
   return (
-    <form className="draft" onSubmit={submit}>
-      <div className="row">
-        <label htmlFor="draft-amount">Length</label>
-        <input
-          id="draft-amount"
-          ref={firstInDialog}
-          type="number"
-          required
-          min={min}
-          max={max}
-          value={goal.amount || ''}
-          onChange={(event) => setGoal({ ...goal, amount: event.target.valueAsNumber || 0 })}
-        />
-        <div className="segments" role="group" aria-label="Unit of the length">
-          {(['minutes', 'tracks'] as const).map((unit) => (
-            <button key={unit} type="button" aria-pressed={goal.unit === unit} onClick={() => goal.unit !== unit && setGoal(START[unit])}>
-              {unit}
-            </button>
-          ))}
-        </div>
-      </div>
-      <small>
-        {known
-          ? `About ${count(planned, 'track')}, from ${count(pool.length, 'track')} in ${scope.length ? count(scope.length, 'folder') : 'all folders'}.`
-          : `Use a number from ${min} to ${max}.`}
+    <div className="draft">
+      <LengthSlider planning={planning} />
+      <Evening state={drafted} byId={byId} graph={graph} focus={null} planning={planning} onSong={() => undefined} onPhase={() => undefined} />
+      <small aria-live="polite">
+        {route ? `${count(route.length, 'song')}, ${clock(length)}, from ${count(pool.length, 'song')} in ${state.scope.length ? count(state.scope.length, 'folder') : 'all folders'}. Drag the yellow line to change the energy.` : 'Musicky looks for songs.'}
       </small>
-      <Canvas draw={draw} role="img" aria-label="Energy goal: a slow rise, a peak, and a soft landing" />
-      <button className="go" disabled={!pool.length}>Draft a set for me</button>
-    </form>
+      <button className="go" disabled={!pool.length} onClick={submit}>Draft a set for me</button>
+    </div>
   );
 }

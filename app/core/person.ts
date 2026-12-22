@@ -1,7 +1,7 @@
 import { tidy } from './edits';
 import { linkId } from './graph';
 import { count, sameData } from './session';
-import type { Action, GroupId, Groups, Person, PersonPatch } from './types';
+import type { Action, GroupId, Groups, OneAction, Person, PersonPatch } from './types';
 
 /* The layer of the person: what they know about the songs, for all sessions. `layers.ts` puts it on top of the library. */
 
@@ -16,9 +16,10 @@ export interface PersonChange {
 }
 
 /** The layer after an action. It is the same object when the action does not change this layer. */
-export const applyToPerson = (person: Person, action: Action) => withPatch(person, patchOf(person, action));
+export const applyToPerson = (person: Person, action: Action): Person =>
+  action.type === 'together' ? action.actions.reduce(applyToPerson, person) : withPatch(person, patchOf(person, action));
 
-function patchOf(person: Person, action: Action): PersonPatch {
+function patchOf(person: Person, action: OneAction): PersonPatch {
   const { tags, groups } = person;
   switch (action.type) {
     case 'edit':

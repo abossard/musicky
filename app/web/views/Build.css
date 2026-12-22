@@ -1,20 +1,38 @@
-.view.build { overflow: hidden; padding-bottom: 0; }
-.build-set { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; }
-.build-head { display: flex; align-items: center; gap: 4px 14px; min-height: 40px; }
-.build-head > .dim, .build-head button { flex: none; }
-.build-list { margin-top: 8px; padding-bottom: 24px; }
-.build-list, .next-list { margin-right: calc(-1 * var(--gutter) / 2); padding-right: calc(var(--gutter) / 2); }
-.build-sides { display: none; }
+.view.build { display: grid; grid-template-rows: auto minmax(0, 1fr); padding: 0; overflow: hidden; }
+.build-head { display: flex; align-items: center; gap: 8px 12px; min-height: 56px; padding: 8px var(--gutter); border-bottom: 1px solid var(--line); }
+.build-head h2 { font-size: 26px; flex: 0 1 auto; padding-block: 2px; }
+.build-head > * { flex: none; }
+.build-head > h2 { flex: 0 1 auto; }
+.build-count { white-space: nowrap; }
+.build-ends { border-color: var(--bad); color: var(--bad); background: none; }
+.build-ends:hover:not(:disabled) { border-color: var(--bad); }
+.build-head > .build-modes { margin-left: auto; }
+.build-head > .find { flex: 0 1 300px; margin-right: auto; }
+.build-after { display: none; }
 
-/* One column: one part at a time, and the whole view scrolls */
+.build-body { display: grid; min-height: 0; grid-template-columns: minmax(0, 1fr); }
+.build-body[data-side] { grid-template-columns: minmax(0, 1fr) 420px; }
+.build-body > * { min-height: 0; }
+.build-body > .ways, .build-body > .route-panel { padding: 14px var(--gutter) 0; border-left: 1px solid var(--line); background: var(--panel); }
+.build-body > .route-panel { padding-bottom: 14px; }
+.build-list { display: grid; grid-template-rows: auto minmax(0, 1fr); padding: 10px calc(var(--gutter) / 2) 0 var(--gutter); }
+.build-rows { margin-top: 6px; padding: 0 calc(var(--gutter) / 2) 24px 0; }
+
+@media (max-width: 1240px) {
+  .build-body[data-side] { grid-template-columns: minmax(0, 1fr) 372px; }
+  .build-route .word { display: none; }
+}
+@media (max-width: 1000px) { .build-count { display: none; } }
+
+/* One part at a time */
 @media (max-width: 900px) {
-  .view.two.build { display: block; height: 100%; overflow: auto; padding-top: 0; }
-  .build-sides { position: sticky; top: 0; z-index: 3; display: flex; margin-inline: calc(-1 * var(--gutter)); padding: 8px var(--gutter); background: var(--panel); }
-  .build-sides button { flex: 1; }
-  .build[data-side='set'] > .next, .build[data-side='next'] > .build-set { display: none; }
-  .build-head h2, .build-order svg { display: none; }
-  .build-set { display: block; }
-  .build .phase-head:not([data-block]) { top: 56px; }
-  .build .set-row { scroll-margin-top: 112px; }
-  .build-list, .build .next-list { overflow: visible; margin-right: 0; padding-right: 0; }
+  .build-head { flex-wrap: wrap; }
+  .build-head h2 { display: none; }
+  .build-head > .build-modes { order: -1; margin: 0; flex: 1; }
+  .build-modes button { flex: 1; }
+  .build-after { display: inline-flex; }
+  .build-head > .find { flex: 1 1 160px; max-width: none; margin: 0; }
+  .build-body[data-side] { grid-template-columns: minmax(0, 1fr); }
+  .build[data-page='set'] .build-body > :is(.ways, .route-panel), .build[data-page='after'] .build-body > :is(.river, .build-list) { display: none; }
+  .build-body > .ways, .build-body > .route-panel { border-left: 0; }
 }

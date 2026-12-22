@@ -1,0 +1,4 @@
+.reason-bars { display: inline-flex; align-items: flex-end; gap: 3px; height: 16px; }
+.reason-bars > i { width: 7px; height: 16px; border-radius: 1px; background: var(--ink); }
+.reason-bars > i[data-grade='possible'] { height: 9px; background: var(--dim); }
+.reason-bars > i[data-grade='weak'] { height: 5px; background: var(--bad); }

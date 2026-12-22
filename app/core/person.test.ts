@@ -23,6 +23,7 @@ test.each<[string, Action[], Partial<Person>]>([
   ['a new link', [{ type: 'link', link: newLink('b', 'a') }], { links: { 'a>b': link(), 'b>a': newLink('b', 'a') } }],
   ['a link replaces the link between the same songs', [{ type: 'link', link: link({ rating: 3, out: 200 }) }], { links: { 'a>b': link({ rating: 3, out: 200 }) } }],
   ['no link', [{ type: 'unlink', from: 'a', to: 'b' }], { links: {} }],
+  ['two actions that are one step', [{ type: 'together', name: 'both', actions: [{ type: 'unlink', from: 'a', to: 'b' }, { type: 'link', link: newLink('b', 'c') }] }], { links: { 'b>c': newLink('b', 'c') } }],
 ])('%s', (_, actions, expected) => expect(after(...actions)).toMatchObject(expected));
 
 test.each<[string, Action]>([

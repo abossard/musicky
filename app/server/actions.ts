@@ -1,3 +1,4 @@
+import { MOST_BARS } from '../core/change';
 import { LABELS, type Action, type SessionState } from '../core/types';
 
 type Check = (value: unknown) => boolean;
@@ -28,7 +29,7 @@ const edit = shape({
   grid: optional(shape({ source: oneOf('virtualdj', 'person'), bpm: between(20, 400), period: between(0.1, 5), firstDownbeat: seconds })),
   sections: optional(list(shape({ label: oneOf(...LABELS), at: seconds }), 1)),
 });
-const link = shape({ from: text, to: text, out: orNull(seconds), in: orNull(seconds), rating: oneOf(1, 2, 3), note: (v) => typeof v === 'string' && v.length <= 1000 });
+const link = shape({ from: text, to: text, out: orNull(seconds), in: orNull(seconds), bars: optional(between(1, MOST_BARS)), rating: oneOf(1, 2, 3), note: (v) => typeof v === 'string' && v.length <= 1000 });
 
 const ACTIONS: Record<Action['type'], Check> = {
   scope: shape({ folders: names }),
@@ -55,6 +56,7 @@ const ACTIONS: Record<Action['type'], Check> = {
   splitGroup: shape({ into: whole, ids, name: text }),
   targets: shape({ targets }),
   restore: shape({ state, name: text }),
+  together: shape({ name: text, actions: list((v) => isAction(v) && v.type !== 'together', 1) }),
 };
 
 /** Does this data from the browser have the form of an action? */

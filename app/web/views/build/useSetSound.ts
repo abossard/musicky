@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { Track, TrackId } from '../../../core/types';
 import { player, usePlaying } from '../../player';
 import { playOrStop } from '../../playOrStop';
-import { load } from '../../store';
+import { load, useStore } from '../../store';
+import { hear as hearPair } from './work';
 
 /** The cursor rests this long on a track before the deck and the sound follow, in milliseconds. */
 const REST = 110;
@@ -10,7 +11,7 @@ const REST = 110;
 /** The sound while the person works on the set. The deck always shows the track that sounds. */
 export function useSetSound(byId: Map<TrackId, Track>) {
   const playing = usePlaying();
-  const [changeInto, setChangeInto] = useState<TrackId | null>(null);
+  const changeInto = useStore((s) => s.change?.to ?? null);
   const rest = useRef(0);
   useEffect(() => () => clearTimeout(rest.current), []);
 
@@ -34,13 +35,9 @@ export function useSetSound(byId: Map<TrackId, Track>) {
 
   /** Hear how `from` goes into the track, or stop it. Without `from`, hear the track. */
   const hear = (id: TrackId, from: TrackId | undefined) => {
-    const [before, track] = [byId.get(from ?? ''), byId.get(id)];
     if (heard === id) player.stop();
-    else if (!before) toggle(id);
-    else if (track) {
-      setChangeInto(id);
-      player.playTransition(before, track);
-    }
+    else if (!from) toggle(id);
+    else hearPair({ from, to: id }, id);
   };
 
   /** The cursor is on this track now, so the track goes into the deck. While a track sounds, `next` starts the sound of this one. */

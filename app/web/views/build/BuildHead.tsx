@@ -1,0 +1,66 @@
+import { IconArrowsSort, IconClipboardText, IconDots, IconPlus, IconRoute, IconTrash, IconWand } from '@tabler/icons-react';
+import type { ReactNode } from 'react';
+import { clock } from '../../../core/bars';
+import { count } from '../../../core/session';
+import type { TrackId } from '../../../core/types';
+import { FindSong } from './FindSong';
+import { useMenu } from './Menu';
+import { shape, useWork } from './work';
+
+export type Mode = 'river' | 'list';
+
+interface BuildHeadProps {
+  name: string;
+  songs: number;
+  /** Seconds of the route. */
+  length: number;
+  deadEnds: number;
+  mode: Mode;
+  /** On a small screen, the ways out have their own page. */
+  page: 'set' | 'after';
+  inSet: ReadonlySet<TrackId>;
+  onShow: (mode: Mode, page: 'set' | 'after') => void;
+  onDeadEnd: () => void;
+  onSong: (id: TrackId, isNew: boolean) => void;
+  menu: { order: () => void; draft: () => void; copy: () => void; phase: () => void; clear: () => void };
+  /** The button for the live mode. */
+  children: ReactNode;
+}
+
+export function BuildHead({ name, songs, length, deadEnds, mode, page, inSet, onShow, onDeadEnd, onSong, menu, children }: BuildHeadProps) {
+  const [open, openMenu] = useMenu();
+  const shaping = useWork((w) => w.shaping);
+  return (
+    <div className="build-head">
+      <h2 className="cut" title={name}>{name}</h2>
+      <span className="dim build-count" role="status">{count(songs, 'song')}, {clock(length)}</span>
+      {deadEnds > 0 && <button className="build-ends" onClick={onDeadEnd} title="Go to the next song without a way out (D)">{count(deadEnds, 'dead end')}</button>}
+      <div className="segments build-modes" role="group" aria-label="How the set shows">
+        <button aria-pressed={mode === 'river' && page === 'set'} onClick={() => onShow('river', 'set')}>River</button>
+        <button aria-pressed={mode === 'list' && page === 'set'} onClick={() => onShow('list', 'set')}>List</button>
+        <button className="build-after" aria-pressed={page === 'after'} onClick={() => onShow(mode, 'after')}>After</button>
+      </div>
+      <FindSong inSet={inSet} onSong={onSong} />
+      <button className="build-route" aria-pressed={shaping} onClick={() => { shape(!shaping); onShow(mode, shaping ? 'set' : 'after'); }} title="Length and energy (G)"><IconRoute size={18} stroke={1.75} /><span className="word">Find a route</span></button>
+      {children}
+      <button
+        className="quiet icon"
+        aria-haspopup="menu"
+        aria-label="More for this set"
+        title="More for this set"
+        onClick={(event) =>
+          openMenu(event.currentTarget, [
+            { label: 'Put in a good order', icon: IconArrowsSort, disabled: songs < 3, run: menu.order },
+            { label: 'Draft a new set', icon: IconWand, run: menu.draft },
+            { label: 'Copy the track list', icon: IconClipboardText, run: menu.copy },
+            { label: 'Add a phase', icon: IconPlus, run: menu.phase },
+            { label: 'Remove all tracks', icon: IconTrash, run: menu.clear },
+          ])
+        }
+      >
+        <IconDots size={18} stroke={1.75} />
+      </button>
+      {open}
+    </div>
+  );
+}

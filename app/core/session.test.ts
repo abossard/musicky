@@ -68,6 +68,7 @@ suite('the route', () => {
     ['a move puts a song on the route', some, { type: 'move', ids: ['d'], to: 0, phase: 'starter' }, 'd:starter a b* c:peak e:release'],
     ['a move of a song that stays aside', some, { type: 'move', ids: ['d'], to: 0, phase: 'starter', aside: true }, 'd:starter* a b* c:peak e:release'],
     ['a move to the same place', some, { type: 'move', ids: ['c'], to: 1 }, some],
+    ['two actions that are one step', some, { type: 'together', name: 'both', actions: [{ type: 'add', ids: ['x'], at: 3 }, { type: 'aside', ids: ['e'], aside: true }] }, 'a:starter b* c:peak d* e*:release x'],
     ['a phase keeps a song aside', some, { type: 'phase', ids: ['b'], phase: 'peak' }, 'a:starter b*:peak c d* e:release'],
   ])('%s', (_, before, action, expected) => expect(apply({ ...start, set: setOf(before) }, action).set).toEqual(setOf(expected)));
 

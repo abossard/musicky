@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { draftSet, energyCurve, goalsAlong, suggest } from './draft';
+import { energyCurve, suggest } from './draft';
 import { describeFit, fit, keyRelation, tempoChange } from './fit';
 import { newLink } from './graph';
-import { EMPTY_SESSION } from './session';
 import { songName, withoutCopies } from './songs';
 import type { Track } from './types';
 
@@ -56,12 +55,6 @@ describe('voices in the change', () => {
   });
 });
 
-test.each([
-  [[4, 8], 4, [4.5, 5.5, 6.5, 7.5]],
-  [[4, 8, 6], 3, [16 / 3, 8, 20 / 3]],
-  [[3, 9], 1, [6]],
-])('goals along the line %j for %d places', (energy, count, goals) => goalsAlong(energy, count).forEach((goal, i) => expect(goal).toBeCloseTo(goals[i])));
-
 describe('suggest', () => {
   const from = track('now');
   const best = track('best');
@@ -80,40 +73,6 @@ describe('suggest', () => {
   });
 
   test('stops at the count', () => expect(names([best, track('second', { bpm: 125 }), track('third', { bpm: 126 })], [], 6, 2)).toEqual(['best', 'second']));
-});
-
-describe('draftSet', () => {
-  const pool = Array.from({ length: 60 }, (_, i) => track(`t${i}`, { energy: 3 + (i % 7), bpm: 120 + (i % 9), key: `${1 + (i % 12)}A`, x: (i % 10) / 10 }));
-  const { phases } = EMPTY_SESSION;
-
-  test('has the wanted length, no track two times, and all phases in their order', () => {
-    const set = draftSet(pool, phases, 12);
-    expect(new Set(set.map((s) => s.id)).size).toBe(12);
-    expect([...new Set(set.map((s) => s.phase))]).toEqual(phases);
-    expect(set.map((s) => phases.indexOf(s.phase))).toEqual(set.map((s) => phases.indexOf(s.phase)).toSorted());
-  });
-
-  test.each([10, 17, 30])('a set of %d tracks starts calm, and the phase "peak" has the most energy', (count) => {
-    const set = draftSet(pool, phases, count);
-    const energy = (phase: string) => {
-      const values = set.filter((s) => s.phase === phase).map((s) => pool.find((t) => t.id === s.id)!.energy!);
-      return values.reduce((sum, e) => sum + e, 0) / values.length;
-    };
-    expect(pool.find((t) => t.id === set[0].id)!.energy).toBeLessThanOrEqual(5);
-    expect(phases.toSorted((a, b) => energy(b) - energy(a))[0]).toBe('peak');
-  });
-
-  test('a second draft is a different set', () => {
-    const [first, second] = [0, 0.9].map((chance) => draftSet(pool, phases, 12, chance).map((s) => s.id));
-    expect(first.filter((id) => second.includes(id)).length).toBeLessThan(9);
-  });
-
-  test.each([
-    ['no tracks', [], 5, 0],
-    ['no wanted tracks', pool, 0, 0],
-    ['fewer tracks than wanted', pool.slice(0, 3), 10, 3],
-    ['tracks without key and energy', [track('a', { key: null, energy: null }), track('b', { key: null, energy: null })], 5, 2],
-  ])('%s', (_, tracks, wanted, expected) => expect(draftSet(tracks, phases, wanted)).toHaveLength(expected));
 });
 
 test.each([

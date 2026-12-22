@@ -1,23 +1,26 @@
-import { IconArrowDown, IconArrowUp, IconX } from '@tabler/icons-react';
+import { IconArrowBarRight, IconArrowDown, IconArrowUp, IconX } from '@tabler/icons-react';
 import { useEffect, useEffectEvent, useRef, type MouseEvent } from 'react';
 import { count } from '../../../core/session';
 import type { TrackId } from '../../../core/types';
 import { notify } from '../../notice';
 import { act, getState, useStore } from '../../store';
 import { watchLongPress } from '../explore/longPress';
+import { AsideLine } from './AsideLine';
 import { useMenu, type MenuItem } from './Menu';
-import { moveOne, moveToEnd } from './order';
+import { moveOne, moveToEnd, type Part } from './order';
 import { PhaseField, PhaseHead, phaseMenu } from './PhaseHead';
 import './SetList.css';
 import { SetRow } from './SetRow';
 import { useRowDrag } from './useRowDrag';
 import type { SetEditor } from './useSetEditor';
+import { setFocus, useWork } from './work';
 
 /** The phase that gets a name now: a new one at a place, or an old one. */
 export type Naming = { at: number; from?: string } | null;
 
 interface SetListProps {
   editor: SetEditor;
+  parts: Part[];
   naming: Naming;
   setNaming: (naming: Naming) => void;
 }
@@ -25,9 +28,11 @@ interface SetListProps {
 const button = (phase: string) => `[data-head="${CSS.escape(phase)}"] button`;
 
 /** The set in play order. The phases are its parts. */
-export function SetList({ editor, naming, setNaming }: SetListProps) {
-  const { list, parts, state, choice, active, sound } = editor;
+export function SetList({ editor, parts, naming, setNaming }: SetListProps) {
+  const { list, state, choice, active, sound } = editor;
+  const graph = useStore((s) => s.graph);
   const byId = useStore((s) => s.byId);
+  const song = useWork((w) => w.song);
   const [menu, openMenu] = useMenu();
   const line = useRef<HTMLDivElement>(null);
   const label = useRef<HTMLDivElement>(null);
@@ -76,6 +81,7 @@ export function SetList({ editor, naming, setNaming }: SetListProps) {
       { label: 'Move up', icon: IconArrowUp, disabled: !moveOne(state, ids, -1), run: () => editor.run((s, moved) => moveOne(s, moved, -1), ids) },
       { label: 'Move down', icon: IconArrowDown, disabled: !moveOne(state, ids, 1), run: () => editor.run((s, moved) => moveOne(s, moved, 1), ids) },
       ...state.phases.map(toPhase),
+      { label: what ? `Take ${what} off the route` : 'Take off the route', icon: IconArrowBarRight, run: () => editor.takeOff(new Set(ids)) },
       { label: what ? `Remove ${what}` : 'Remove from the set', icon: IconX, run: () => editor.remove(new Set(ids)) },
     ]);
   };
@@ -116,7 +122,7 @@ export function SetList({ editor, naming, setNaming }: SetListProps) {
     <div className="set-list" data-dragging={dragged.length > 0 || undefined}>
       <div ref={list} role="grid" aria-label="Set" aria-multiselectable onClick={onClick} onDoubleClick={onDoubleClick} onMouseDown={onMouseDown} onPointerDown={onPointerDown}>
         {/* One flat list: a row keeps its element, and its focus, when it goes to a different phase. */}
-        {parts.flatMap(({ phase, rows, seconds }, i) => [
+        {parts.flatMap(({ phase, rows, seconds, aside }, i) => [
           naming?.at === i && newPhase,
           naming?.from === phase ? (
             <PhaseField key={`${phase} field`} name={phase} onSave={saveName} onCancel={closeField} />
@@ -129,6 +135,7 @@ export function SetList({ editor, naming, setNaming }: SetListProps) {
               id={id}
               track={track}
               before={byId.get(state.set[place - 1]?.id)}
+              link={graph.link(state.set[place - 1]?.id, id)}
               place={place}
               phase={phase}
               chosen={choice.chosen.has(id)}
@@ -139,6 +146,7 @@ export function SetList({ editor, naming, setNaming }: SetListProps) {
               heard={sound.heard === id}
             />
           )),
+          aside.length > 0 && <AsideLine key={`${phase} aside`} phase={phase} songs={aside} focus={song} onSong={(id) => setFocus({ is: 'song', song: id })} />,
         ])}
         {naming?.at === parts.length && newPhase}
       </div>

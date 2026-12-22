@@ -1,23 +1,25 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import type { Action, SessionState, TrackId } from '../../../core/types';
-import { registerKeys } from '../../Help';
+import type { KeyHint } from '../../Help';
 import { player } from '../../player';
 import { act, getState, useStore } from '../../store';
 import { afterRemoval, extend, keepPresent, only, step, toggle, type Choice } from './choice';
-import { moveOne, moveTo, moveToPhase, onRoute, parts, type Place } from './order';
+import { moveOne, moveTo, moveToPhase, onRoute, type Place } from './order';
 import { useReach } from './useReach';
 import { useSetSound } from './useSetSound';
+import { focusOn, useWork } from './work';
 
-registerKeys('build', [
+export const LIST_KEYS: KeyHint[] = [
   { keys: 'Up, Down', text: 'Go to the track before or after. It plays if a track plays now.' },
   { keys: 'Shift Up, Shift Down', text: 'Choose more tracks' },
   { keys: 'Cmd A', text: 'Choose all tracks' },
   { keys: 'Cmd Up, Cmd Down', text: 'Move the chosen tracks' },
   { keys: 'Cmd Left, Cmd Right', text: 'Move the chosen tracks to the phase before or after' },
-  { keys: 'Enter', text: 'Hear the change into the track, or stop it' },
+  { keys: 'Enter', text: 'Hear the change into the track', sometimes: true },
+  { keys: 'A', text: 'Take the chosen tracks off the route' },
   { keys: 'Delete', text: 'Remove the chosen tracks from the set' },
   { keys: 'Esc', text: 'Choose only one track' },
-]);
+];
 
 export type Pick = 'one' | 'range' | 'toggle';
 
@@ -29,14 +31,11 @@ export function useSetEditor() {
   const present = useStore((s) => s.session.state);
   const state = useMemo(() => onRoute(present), [present]);
   const byId = useStore((s) => s.byId);
-  const setParts = useMemo(() => parts(state, byId), [state, byId]);
   const ids = useMemo(() => state.set.map((s) => s.id), [state.set]);
-  const [wanted, setWanted] = useState<Choice>(() => {
-    // Musicky starts with the first track in the deck. The person did not choose it, and the work goes on at the end of the set.
-    const { current, session } = getState();
-    return only(session.state.set.slice(1).some((s) => s.id === current) ? current : null);
-  });
-  const choice = useMemo(() => keepPresent(wanted, ids), [wanted, ids]);
+  const song = useWork((w) => w.song);
+  const [wanted, setWanted] = useState<Choice>(() => only(song));
+  // The river, the ways and the search move the focus too. Then only this song is chosen.
+  const choice = useMemo(() => keepPresent(wanted.cursor === song ? wanted : only(song), ids), [wanted, song, ids]);
   const reach = useReach(list, choice.cursor ? rowOf(choice.cursor) : '[data-id]');
   const sound = useSetSound(byId);
   const hear = (id: TrackId) => sound.hear(id, ids[ids.indexOf(id) - 1]);
@@ -44,6 +43,7 @@ export function useSetEditor() {
   /** `next` starts the sound of the new track when a different track sounds now. */
   const choose = (choice: Choice, next?: (id: TrackId) => void) => {
     setWanted(choice);
+    focusOn(choice.cursor);
     if (!choice.cursor) return;
     sound.follow(choice.cursor, next);
     reach(rowOf(choice.cursor));
@@ -54,12 +54,14 @@ export function useSetEditor() {
     const cursor = choice.cursor && moved.includes(choice.cursor) ? choice.cursor : moved[0];
     if (cursor) choose({ cursor, anchor: cursor, chosen: new Set(moved) });
   };
-  const remove = (removed: ReadonlySet<TrackId>) => {
-    if (!removed.size) return;
-    const next = afterRemoval(ids, removed);
-    act({ type: 'remove', ids: [...removed] });
-    choose(only(next), removed.has(player.state().id ?? '') ? sound.play : undefined);
+  const leave = (gone: ReadonlySet<TrackId>, action: Action) => {
+    if (!gone.size) return;
+    const next = afterRemoval(ids, gone);
+    act(action);
+    choose(only(next), gone.has(player.state().id ?? '') ? sound.play : undefined);
   };
+  const remove = (gone: ReadonlySet<TrackId>) => leave(gone, { type: 'remove', ids: [...gone] });
+  const takeOff = (gone: ReadonlySet<TrackId>) => leave(gone, { type: 'aside', ids: [...gone], aside: true });
 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
@@ -79,6 +81,7 @@ export function useSetEditor() {
     if (leftRight && withCommand) return () => run((s, moved) => moveToPhase(s, moved, leftRight), [...from.chosen]);
     if (withCommand) return key === 'a' ? () => choose({ cursor: from.cursor ?? ids[0], anchor: ids[0], chosen: new Set(ids) }) : undefined;
     if (key === 'Enter' && !onButton && from.cursor) return () => hear(from.cursor!);
+    if (key === 'a' && from.chosen.size) return () => takeOff(from.chosen);
     if (key === 'Delete' || key === 'Backspace') return () => remove(from.chosen);
     if (key === 'Escape' && from.chosen.size > 1) return () => choose(only(from.cursor));
   };
@@ -91,14 +94,12 @@ export function useSetEditor() {
   return {
     list,
     state,
-    parts: setParts,
     ids,
     choice,
     /** The row that the Tab key reaches. */
     active: choice.cursor ?? ids[0],
     /** The tracks that move together with this one. */
     together: (id: TrackId) => (choice.chosen.has(id) ? ids.filter((x) => choice.chosen.has(x)) : [id]),
-    chooseNone: () => setWanted(only(null)),
     /** One track plays its drop, or stops. */
     pick: (id: TrackId, how: Pick) => {
       if (how !== 'one') return choose(how === 'range' ? extend(choice, ids, id) : toggle(choice, id));
@@ -107,13 +108,14 @@ export function useSetEditor() {
     },
     /** Choose a track from outside of the list, and bring it to the middle. The focus stays where it is. */
     show: (id: TrackId) => {
-      setWanted(only(id));
+      choose(only(id));
       sound.follow(id);
       reach(rowOf(id), false, 'center');
     },
     drop: (moved: TrackId[], place: Place) => run((s, chosen) => moveTo(s, chosen, place), moved),
     run,
     remove,
+    takeOff,
     sound,
     hear,
     /** Bring an element of the list into view after the next render. */

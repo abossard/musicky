@@ -60,13 +60,24 @@
 }
 .fit:active:not(:disabled) { transform: none; }
 .fit::before { content: ''; position: absolute; left: calc(var(--cover) / 2 - 1px); top: 2px; bottom: 2px; border-left: 2px solid var(--line); }
-.fit.bad { color: var(--ink); }
-.fit.bad::before { border-left: 2px dashed var(--bad); }
+.fit::before { border-left-style: dotted; }
+.fit[data-link]::before { border-left: 3px solid var(--ink); }
+.fit[data-weak] { color: var(--ink); }
 .fit svg { vertical-align: -3px; }
-.fit.bad .cut svg { color: var(--bad); }
+.fit[data-weak] .cut svg { color: var(--bad); }
 .fit-hear { flex: none; opacity: 0; }
 .fit:hover, .fit:focus-visible { color: var(--ink); }
-.set-row:hover .fit-hear, .set-row[data-cursor] .fit-hear, .fit.bad .fit-hear { opacity: 1; }
+.set-row:hover .fit-hear, .set-row[data-cursor] .fit-hear, .fit[data-weak] .fit-hear { opacity: 1; }
+
+/* The songs that are not on the route */
+.aside { border-top: 1px solid var(--raised); }
+.aside-line { justify-content: flex-start; width: 100%; min-height: 34px; padding: 0 8px; color: var(--dim); }
+.aside ul { padding: 0 0 8px 34px; }
+.aside li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; border-radius: var(--radius); }
+.aside li:hover, .aside li[data-focus] { background: var(--raised); }
+.aside-song { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 12px; justify-content: stretch; padding: 4px 8px; border: 0; text-align: left; line-height: 1.25; }
+.aside-song .cover { opacity: 0.75; border-radius: 3px; overflow: hidden; }
+.aside-numbers { display: grid; justify-items: end; }
 
 .drop-line { position: absolute; z-index: 3; inset: -2px 0 auto; height: 4px; border-radius: 2px; background: var(--ink); pointer-events: none; }
 .drop-line::before { content: ''; position: absolute; left: 0; top: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); }

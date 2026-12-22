@@ -35,8 +35,16 @@ const barOf = (track: Track, seconds: number) => clamp(Math.round(barAt(track.gr
 /** The best changes that Musicky found. They depend only on the two songs, and the search looks at some hundred places. */
 const found = new WeakMap<Track, WeakMap<Track, Change>>();
 
-/** How `from` goes into `to`. The choice of the person in the link goes first. Musicky chooses the rest. */
-export function changeBetween(from: Track, to: Track, link?: Wanted | null): Change {
+/**
+ * How `from` goes into `to`. The choice of the person in the link goes first. Musicky chooses the rest.
+ * `from` cannot go out before the bar `earliest`, for example because it plays now and this bar comes next. Then a later place is the best one.
+ */
+export function changeBetween(from: Track, to: Track, link?: Wanted | null, earliest = 0): Change {
+  const change = usualChange(from, to, link);
+  return change.out >= earliest ? change : bestChange(from, to, { out: null, in: change.in, bars: null }, earliest);
+}
+
+function usualChange(from: Track, to: Track, link?: Wanted | null): Change {
   if (link && (link.out != null || link.in != null || link.bars != null)) {
     return bestChange(from, to, {
       out: link.out == null ? null : barOf(from, link.out),
@@ -116,11 +124,18 @@ const COST = {
   short: 1,
 };
 
+/** The bars that are chosen already. Null: Musicky chooses. */
+interface Choice {
+  out: number | null;
+  in: number | null;
+  bars: number | null;
+}
+
 /** The places where a change can start: section borders, and one or two phrases before them. */
-function outPlaces(from: Track): number[] {
+function outPlaces(from: Track, earliest: number): number[] {
   const last = from.bars - PHRASES[1];
   const borders = [...from.sections.map((s) => s.start), from.bars];
-  const places = borders.flatMap((bar) => [bar, bar - 8, bar - 16]).filter((bar) => bar >= from.bars * PLAYS && bar <= last);
+  const places = borders.flatMap((bar) => [bar, bar - 8, bar - 16]).filter((bar) => bar >= Math.max(earliest, from.bars * PLAYS) && bar <= last);
   return [...new Set(places)];
 }
 
@@ -132,9 +147,9 @@ function inPlaces(to: Track): number[] {
 }
 
 /** The best place at the borders of sections: no two voices, the kicks together, no hole, and little music lost. */
-function bestChange(from: Track, to: Track, wanted: { out: number | null; in: number | null; bars: number | null }): Change {
+function bestChange(from: Track, to: Track, wanted: Choice, earliest = 0): Change {
   const fold = foldOf(from, to);
-  const outs = wanted.out == null ? outPlaces(from) : [wanted.out];
+  const outs = wanted.out == null ? outPlaces(from, earliest) : [wanted.out];
   const ins = wanted.in == null ? inPlaces(to) : [wanted.in];
   const cost = costOf(from, to, fold);
   let best: Change | null = null;
@@ -150,13 +165,13 @@ function bestChange(from: Track, to: Track, wanted: { out: number | null; in: nu
       }
     }
   }
-  return best ?? shortChange(from, to, wanted, fold);
+  return best ?? shortChange(from, to, wanted, fold, earliest);
 }
 
 /** A song is too short for whole phrases. The change is as long as it can be, up to half of a song. */
-function shortChange(from: Track, to: Track, wanted: { out: number | null; in: number | null; bars: number | null }, fold: number): Change {
+function shortChange(from: Track, to: Track, wanted: Choice, fold: number, earliest: number): Change {
   const start = wanted.in ?? 0;
-  const most = longest(from, to, wanted.out ?? Math.floor(from.bars / 2), start, fold);
+  const most = longest(from, to, wanted.out ?? Math.max(earliest, Math.floor(from.bars / 2)), start, fold);
   const bars = wanted.bars ?? [16, 8, 4, 2].find((n) => n <= Math.min(most, (to.bars - start) / fold / 2)) ?? 1;
   return fitInside(from, to, { out: wanted.out ?? from.bars - bars, in: start, bars, fold });
 }

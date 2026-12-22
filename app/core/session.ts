@@ -97,6 +97,8 @@ function change(state: SessionState, action: Action): SessionState {
       return { ...state, targets: action.targets };
     case 'restore':
       return action.state;
+    case 'together':
+      return action.actions.reduce(apply, state);
     default:
       return state;
   }
@@ -169,6 +171,7 @@ export function describe(action: Action): string {
     case 'splitGroup': return 'split group';
     case 'targets': return 'change where to write';
     case 'restore': return `return to ${action.name}`;
+    case 'together': return action.name;
   }
 }
 

@@ -1,0 +1,12 @@
+.evening { position: relative; }
+.evening canvas { width: 100%; height: 132px; cursor: pointer; outline-offset: -3px; }
+.evening[data-shaping] canvas { cursor: ns-resize; height: 172px; }
+.evening-tip { position: absolute; top: 0; max-width: 46%; padding: 2px 8px; border-radius: 4px; background: var(--raised); font-size: 14px; pointer-events: none; }
+.evening > small { position: absolute; left: 0; pointer-events: none; line-height: 1; text-shadow: 0 0 4px var(--panel), 0 0 4px var(--panel); }
+.evening-high { top: 0; }
+.evening-low { bottom: 27px; }
+/* The same line for the Tab key and for a screen reader */
+.evening-keys { position: absolute; right: 0; top: 0; display: flex; opacity: 0; pointer-events: none; }
+.evening-keys:focus-within { opacity: 1; padding: 4px 8px; background: var(--raised); border-radius: var(--radius); }
+.evening-keys input { width: 56px; }
+@media (max-height: 850px) { .evening canvas { height: 112px; } .evening[data-shaping] canvas { height: 150px; } }
