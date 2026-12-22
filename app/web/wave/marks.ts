@@ -92,9 +92,9 @@ function notesOf(block: Block, grid: Grid, change: Difference['sections'][number
 }
 
 /** The names of the sections. `strong` has the colour as the ground, and its cuts lean when a start is not sure. A thin line below shows the source where the person changed it. */
-export function drawNames(g: Context, scale: Scale, track: Track, difference: Difference | null, { height, strong, chosen, up = false }: { height: number; strong: boolean; chosen: number | null; up?: boolean }) {
+export function drawNames(g: Context, scale: Scale, track: Track, difference: Difference | null, { height, strong, chosen, below = false }: { height: number; strong: boolean; chosen: number | null; below?: boolean }) {
   const { x, width } = scale.box;
-  const top = up ? scale.box.y + scale.box.height : scale.box.y - height;
+  const top = below ? scale.box.y + scale.box.height : scale.box.y - height;
   const right = x + width;
   const blocks = blocksOf(track);
   clipped(g, { x, y: top, width, height }, () => {
@@ -121,7 +121,7 @@ export function drawNames(g: Context, scale: Scale, track: Track, difference: Di
         g.fillStyle = mix(GROUND, SECTION[section.label], 0.26);
         g.fillRect(a, top, b - a, height);
         g.fillStyle = SECTION[section.label];
-        g.fillRect(a, up ? top + height - 4 : top, Math.max(1, b - a - 1), 4);
+        g.fillRect(a, below ? top + height - 4 : top, Math.max(1, b - a - 1), 4);
       }
     });
     const end = xOf(scale, blocks.at(-1)?.to ?? 0);
@@ -134,7 +134,7 @@ export function drawNames(g: Context, scale: Scale, track: Track, difference: Di
       const { section, from, to } = block;
       const [a, b] = [Math.max(x, xOf(scale, from)), Math.min(right, xOf(scale, to))];
       if (b - a < 12) return;
-      const middle = top + height / 2 + (strong ? 0.5 : up ? -1.5 : 1.5);
+      const middle = top + height / 2 + (strong ? 0.5 : below ? -1.5 : 1.5);
       clipped(g, { x: a, y: top, width: b - a - 3, height }, () => {
         g.fillStyle = strong ? GROUND : INK;
         g.font = STRONG;
@@ -211,12 +211,12 @@ export function drawBorders(g: Context, scale: Scale, { sections, grid }: Track,
 const fade = (space: number, from: number, to: number) => Math.max(0, Math.min(1, (space - from) / (to - from)));
 
 /** Bars and beats. Finer lines come when they have space. */
-export function drawGrid(g: Context, scale: Scale, grid: Grid, strong: boolean) {
+export function drawGrid(g: Context, scale: Scale, grid: Grid, strong: boolean, numbers = true) {
   const { x, y, width, height } = scale.box;
   const bar = barLength(grid) * scale.pps;
   const group = [1, 2, 4, 8, 16, 32, 64].find((n) => n * bar >= 58) ?? 128;
   const [bars, beats] = [fade(bar, 7, 22), fade(bar / 4, 7, 14)];
-  clipped(g, { x, y, width, height: height + RULER }, () => {
+  clipped(g, { x, y, width, height: numbers ? height + RULER : height }, () => {
     g.fillStyle = INK;
     g.font = FONT;
     g.textBaseline = 'middle';
@@ -268,11 +268,12 @@ export function drawOtherGrid(g: Context, scale: Scale, { firstDownbeat, period 
 }
 
 /** Under each part where a voice sings: a line, a flag at its start, and its number of bars. */
-export function drawPhrases(g: Context, scale: Scale, phrases: Phrase[], grid: Grid) {
+export function drawPhrases(g: Context, scale: Scale, phrases: Phrase[], grid: Grid, turned = false) {
   const { box } = scale;
   const bar = barLength(grid) * scale.pps;
   if (bar < 5) return;
   const axis = Math.round(box.y + box.height / 2);
+  const [far, away] = turned ? [box.y + box.height, -1] : [box.y, 1];
   clipped(g, box, () => {
     g.font = FONT;
     g.textBaseline = 'middle';
@@ -280,14 +281,14 @@ export function drawPhrases(g: Context, scale: Scale, phrases: Phrase[], grid: G
       const [a, b] = [xOf(scale, start), xOf(scale, end)];
       if (b < box.x || a > box.x + box.width) continue;
       g.fillStyle = GROUND;
-      g.fillRect(a, axis + 1, b - a, 1);
+      g.fillRect(a, turned ? axis - 2 : axis + 1, b - a, 1);
       g.fillStyle = STEM.vocal;
       g.fillRect(a, axis - 1, b - a, 2);
-      g.fillRect(a - 0.75, box.y, 1.5, box.height / 2);
+      g.fillRect(a - 0.75, Math.min(far, axis), 1.5, box.height / 2);
       g.beginPath();
-      g.moveTo(a, box.y);
-      g.lineTo(a + 9, box.y + 4.5);
-      g.lineTo(a, box.y + 9);
+      g.moveTo(a, far);
+      g.lineTo(a + 9, far + 4.5 * away);
+      g.lineTo(a, far + 9 * away);
       g.fill();
       const space = Math.min(b, box.x + box.width) - Math.max(a, box.x);
       const long = plural(Math.max(1, Math.round((end - start) / barLength(grid))), 'bar');
@@ -318,10 +319,10 @@ export function drawPlayhead(g: Context, x: number, top: number, bottom: number,
 }
 
 /** A light label beside a place. It stays in the box. */
-export function drawNote(g: Context, x: number, y: number, text: string, box: Box) {
+export function drawNote(g: Context, x: number, y: number, text: string, box: Box, before = false) {
   g.font = STRONG;
   const wide = g.measureText(text).width + 14;
-  const left = Math.max(box.x, Math.min(box.x + box.width - wide, x + 10));
+  const left = Math.max(box.x, Math.min(box.x + box.width - wide, before ? x - 10 - wide : x + 10));
   g.fillStyle = INK;
   g.beginPath();
   g.roundRect(left, y, wide, 22, 4);

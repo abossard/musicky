@@ -82,7 +82,7 @@ function curveOf(bytes: ArrayBuffer): Curve | null {
   return read.get(bytes)!;
 }
 
-/** The parts of a picture that need more than one frame to calculate. */
+/** What follows from the data of a picture. It stays the same while only the view changes. */
 export interface Ready {
   track: Track;
   curve: CurvePicture | null;
@@ -101,7 +101,7 @@ export function prepare({ track, source, curve: bytes }: Pick<Picture, 'track' |
 }
 
 /** The stems of one track: the curve, and steps where there is no curve. */
-export function drawStems(g: CanvasRenderingContext2D, { track, curve }: Ready, { box, from, pps }: Scale, ratio: number, look: { turned?: boolean; warns?: boolean } = {}) {
+export function drawStems(g: CanvasRenderingContext2D, { track, curve }: Ready, { box, from, pps }: Scale, ratio: number, look: { turned?: boolean; warns?: boolean; small?: boolean } = {}) {
   const place = {
     box: { x: Math.round(box.x * ratio), y: Math.round(box.y * ratio), width: Math.round(box.width * ratio), height: Math.round(box.height * ratio) },
     column: Math.round(from * pps * ratio),
