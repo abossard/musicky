@@ -58,7 +58,7 @@ function SessionPanel({ close }: { close: () => void }) {
     <div className="stack">
       <div>
         <h3 className="session-name">{session.name}</h3>
-        <small>{count(session.state.set.length, 'track')} in the set, {count(session.snapshots.length, 'snapshot')}</small>
+        <small>{count(session.state.set.length, 'track')} in the set, {session.snapshots.length ? count(session.snapshots.length, 'snapshot') : 'no snapshots'}</small>
       </div>
       <div className="row">
         <button onClick={() => setTask('rename')}><IconPencil {...ICON} />Rename</button>
