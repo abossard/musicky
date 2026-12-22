@@ -8,7 +8,7 @@ interface OldState extends Entries {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const NO_GROUPS = { names: {}, moves: {}, added: [] };
-const WISH = { minutes: 60, energy: [4, 5.5, 7, 8.5, 6] };
+const WISH = { minutes: 60, energy: [4, 6, 8.5, 7, 6] };
 
 /** The change of tags and groups from one old state to the next one, as the steps keep it now. */
 function changeBetween(before: OldState, after: OldState): string | null {

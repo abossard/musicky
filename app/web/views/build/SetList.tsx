@@ -71,7 +71,7 @@ export function SetList({ editor, parts, naming, setNaming }: SetListProps) {
 
   const openRowMenu = (at: HTMLElement, id: TrackId) => {
     const ids = editor.together(id);
-    const what = ids.length > 1 ? count(ids.length, 'track') : '';
+    const what = ids.length > 1 ? count(ids.length, 'song') : '';
     const toPhase = (phase: string): MenuItem => ({
       label: ['Move', what, 'to', phase].filter(Boolean).join(' '),
       disabled: ids.every((id) => state.set[editor.ids.indexOf(id)].phase === phase),
@@ -152,7 +152,7 @@ export function SetList({ editor, parts, naming, setNaming }: SetListProps) {
       </div>
       <div ref={line} className="drop-line" hidden={!dragged.length} />
       <div ref={label} className="drag-label" hidden={!dragged.length}>
-        {dragged.length > 1 ? count(dragged.length, 'track') : byId.get(dragged[0])?.title}
+        {dragged.length > 1 ? count(dragged.length, 'song') : byId.get(dragged[0])?.title}
       </div>
       {menu}
     </div>

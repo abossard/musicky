@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { energyCurve, suggest } from './draft';
+import { suggest } from './draft';
 import { describeFit, fit, keyRelation, tempoChange } from './fit';
 import { newLink } from './graph';
 import { songName, withoutCopies } from './songs';
@@ -74,13 +74,6 @@ describe('suggest', () => {
 
   test('stops at the count', () => expect(names([best, track('second', { bpm: 125 }), track('third', { bpm: 126 })], [], 6, 2)).toEqual(['best', 'second']));
 });
-
-test.each([
-  [0, ['starter', 'peak'], []],
-  [1, ['starter'], [7]],
-  [9, ['starter', 'buildup', 'peak', 'release', 'feature'], [5, 6, 7, 8, 9, 8, 7, 7, 6]],
-  [8, ['warm', 'late'], [4, 5, 6, 7, 7, 8, 8, 7]],
-])('the energy goals of %d tracks in %j', (count, phases, goals) => expect(energyCurve(count, phases)).toEqual(goals));
 
 describe('songs and copies', () => {
   test.each([

@@ -3,11 +3,11 @@ import { reasonsFor } from '../../../../core/reasons';
 import type { TrackId } from '../../../../core/types';
 import { watchGestures, type Point } from '../../../gestures';
 import { bringIn, coverSize, curveBetween, distanceTo, footHeight, fullView, moveBy, roomIn, TITLE, toRiver, toScreen, towards, type Camera, type Size } from './camera';
-import { contentOf, energyToWish, waysFrom, type Content, type RiverSong, type SetData, type Way } from './content';
+import { contentOf, waysFrom, type Content, type RiverSong, type SetData, type Way } from './content';
 import { ALL, songIn, type Focus, type FocusEvent } from './focus';
 import { FREE, landingAt, nextHand, type Hand, type Landing, type Thing } from './hand';
-import { energyAt, layoutRiver, placeNew, type Layout, type Place } from './layout';
-import { paint, wishPlace } from './painter';
+import { layoutRiver, placeNew, type Layout, type Place } from './layout';
+import { paint } from './painter';
 import { createPictures } from './pictures';
 import { createTag, type TagText } from './tag';
 import { createWater } from './water';
@@ -19,7 +19,6 @@ export interface RiverData extends SetData {
   chosen: ReadonlySet<TrackId>;
   /** The energy line of the wish. */
   wish: number[];
-  isShaping: boolean;
 }
 
 export interface StageEvents {
@@ -29,7 +28,6 @@ export interface StageEvents {
   /** The songs go to this phase, to this place on the route. `aside`: they stay aside. */
   onMove(songs: TrackId[], landing: Landing, aside: boolean): void;
   onChoose(songs: TrackId[]): void;
-  onWish(energy: number[], isDone: boolean): void;
 }
 
 export interface Stage {
@@ -63,14 +61,14 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
   const tag = createTag(tagElement);
 
   let data: RiverData | null = null;
-  let content: Content = { phases: [], songs: [], byId: new Map(), lines: [], waysInto: [], energies: [], map: { phases: [], songs: [], links: [] } };
+  let content: Content = { phases: [], songs: [], byId: new Map(), lines: [], waysInto: [], isLinked: false, energies: [], map: { phases: [], songs: [], links: [] } };
   let ways: Way[] = [];
   let size: Size = { width: canvas.clientWidth, height: canvas.clientHeight };
   /** The layout belongs to the largest view in this window. A panel beside the river does not move the songs. */
   let full = { ...size, window: '' };
   let layout: Layout = { places: new Map(), areas: [], bands: [], length: 1, height: 1 };
   let places = new Map<TrackId, Place>();
-  /** The times of the songs on the route, for the energy line. They stay while the hand pulls the line. */
+  /** The times of the songs on the route, for the energy line. */
   let wishTimes: number[] = [];
   let move: { from: Map<TrackId, Place>; to: Map<TrackId, Place>; start: number } | null = null;
 
@@ -109,13 +107,13 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
       if (Math.hypot(camera.x - goal.x, camera.y - goal.y) < 0.4 && Math.abs(camera.zoom / goal.zoom - 1) < 0.001) [camera, goal] = [goal, null];
     }
     const pushed = pushAtEdge(passed);
-    if (size.width && size.height && data) paint(canvas, size, camera, { content, layout, places, focus: data.focus, ways, chosen: data.chosen, hand, match, wish: data.wish, wishTimes, isShaping: data.isShaping }, water, pictures);
+    if (size.width && size.height && data) paint(canvas, size, camera, { content, layout, places, focus: data.focus, ways, chosen: data.chosen, hand, match, wish: data.wish, wishTimes }, water, pictures);
     if (move || goal || pushed) refresh();
   }
 
   /** With something in the hand near the edge, the view goes on in this direction. */
   function pushAtEdge(passed: number): boolean {
-    if (!pointer || hand.is === 'free' || hand.is === 'wish' || (hand.is === 'song' && !hand.far)) return false;
+    if (!pointer || hand.is === 'free' || (hand.is === 'song' && !hand.far)) return false;
     const push = (value: number, room: number) => (value < EDGE.size ? 1 : value > room - EDGE.size ? -1 : 0) * EDGE.speed * passed;
     const [dx, dy] = [push(pointer.at.x, size.width), push(pointer.at.y - (camera.upright ? 0 : EDGE.size / 2), size.height)];
     if (!dx && !dy) return false;
@@ -196,10 +194,7 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
     if (isNewContent) content = contentOf(next);
     const present = songIn(next.focus);
     ways = waysFrom(present, next.ways, content, next);
-    // The songs wait until the hand is free again. Only the lines change at once, so the route follows the energy line.
-    const canStay = hand.is !== 'free' && content.songs.every((s) => places.has(s.id));
-    if (isNewContent && !canStay) arrange(!last || !last.set.length);
-    else if (isNewContent) water.draw(content, layout, places, camera.upright);
+    if (isNewContent) arrange(!last || !last.set.length);
     else if (last.focus !== next.focus || last.ways !== next.ways) {
       const fresh = newPlaces();
       places = new Map([...(move?.to ?? places)].filter(([id]) => layout.places.has(id)));
@@ -207,13 +202,15 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
       fresh.forEach((p, id) => places.set(id, p));
     }
     if (hand.is === 'free') hoverOff();
-    if (last && present && JSON.stringify(last.focus) !== JSON.stringify(next.focus)) visit(next.focus);
+    if (last && JSON.stringify(last.focus) !== JSON.stringify(next.focus)) visit(next.focus);
     if (!present && comesBack) showAll();
     refresh();
   }
 
   function visit(focus: Focus) {
-    const present = songIn(focus)!;
+    const present = songIn(focus);
+    // The full river shows all songs. On a phone, it is longer than the view.
+    if (!present || (isFull && !camera.upright)) return;
     const placeOf = (id: TrackId) => move?.to.get(id) ?? places.get(id);
     const start = placeOf(present);
     if (!start) return;
@@ -267,20 +264,9 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
     return best;
   }
 
-  function wishPointAt(at: Point, reach: number): number {
-    if (!data?.isShaping) return -1;
-    const { wish } = data;
-    return wish.findIndex((_, i) => {
-      const p = toScreen(camera, wishPlace({ content, layout, wishTimes }, wish, i / (wish.length - 1)));
-      return Math.hypot(p.x - at.x, p.y - at.y) < reach;
-    });
-  }
-
   /* The hand */
 
   function thingAt(at: Point, event: PointerEvent): Thing | null {
-    const point = wishPointAt(at, event.pointerType === 'touch' ? 28 : 18);
-    if (point >= 0) return { is: 'wish', point, line: data!.wish };
     const song = songAt(at);
     if (song) return content.byId.has(song) ? { is: 'song', song } : null;
     if (event.shiftKey) return { is: 'frame' };
@@ -296,10 +282,8 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
     const ends = content.lines.filter((l) => step != null && l.step === step).flatMap((l) => [l.from, l.to]);
     const near = hand.is === 'song' || hand.is === 'route' ? nearSongs(at, new Set(ends)).filter((n) => content.byId.has(n.song)) : [];
     const landing = hand.is === 'song' ? landingAt(content, layout, place.t, moving(hand.song)) : null;
-    const wish = Math.round(energyToWish(content, energyAt(layout.bands, place.e)) * 10) / 10;
-    hand = nextHand(hand, { type: 'move', at, near, landing, wish });
+    hand = nextHand(hand, { type: 'move', at, near, landing });
     if (hand.is === 'song' && hand.far) match ??= matchesOf(hand.song);
-    if (hand.is === 'wish') on.onWish(hand.line, false);
     showTag();
     refresh();
   }
@@ -340,10 +324,6 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
         if (last.on && step) on.onMove([last.on], throughSong(step.from, last.on, step.to, last.step), false);
         return;
       }
-      case 'wish':
-        on.onWish(last.line, true);
-        // The songs waited for the end of the drag.
-        return arrange();
       case 'frame': {
         const [x0, x1] = [last.start.x, last.at.x].sort((a, b) => a - b);
         const [y0, y1] = [last.start.y, last.at.y].sort((a, b) => a - b);
@@ -433,7 +413,7 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
           // After Escape, the hand is empty already.
           if (hand.is === 'free') return;
           if (to) drop();
-          else if (letGo().is === 'wish') arrange();
+          else letGo();
         },
       };
     },
@@ -464,7 +444,7 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
     const at = { x: event.offsetX, y: event.offsetY };
     pointer = { at, isFinger: false, adds: false };
     over = songAt(at);
-    canvas.style.cursor = over || wishPointAt(at, 18) >= 0 ? 'grab' : lineAt(at, 'route') ? 'grab' : lineAt(at, 'all') ? 'pointer' : 'default';
+    canvas.style.cursor = over || lineAt(at, 'route') ? 'grab' : lineAt(at, 'all') ? 'pointer' : 'default';
     showTag();
   };
   const onLeave = () => {
@@ -482,7 +462,8 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
     if (full.window !== window || isLarger) {
       full = { width: full.window === window ? Math.max(full.width, size.width) : size.width, height: full.window === window ? Math.max(full.height, size.height) : size.height, window };
       arrange(isFirst);
-    } else if (isFull && data?.focus.is === 'all') look(fullView(layout, size, camera.upright));
+    } else if (isFull) look(fullView(layout, size, camera.upright));
+    else if (data?.focus) visit(data.focus);
     // The canvas is empty after a change of its size, so it is drawn at once.
     cancelAnimationFrame(frame);
     draw(performance.now());
@@ -494,9 +475,7 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
     showAll,
     pointed: () => over,
     cancel() {
-      const last = letGo();
-      if (last.is === 'wish') arrange();
-      return last.is !== 'free';
+      return letGo().is !== 'free';
     },
     dispose() {
       cancelAnimationFrame(frame);

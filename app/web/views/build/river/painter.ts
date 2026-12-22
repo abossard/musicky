@@ -23,13 +23,12 @@ export interface Scene {
   hand: Hand;
   /** While a song is in the hand: how well each song can come after it, 0 to 1. */
   match: ReadonlyMap<TrackId, number> | null;
-  /** The energy line of the wish, the times of the songs that it belongs to, and if the person can change it now. */
+  /** The energy line of the wish, and the times of the songs that it belongs to. */
   wish: number[];
   wishTimes: number[];
-  isShaping: boolean;
 }
 
-const COLOUR = { bank: '#1b2226', water: '#222e35', quiet: '#8f9a9d', bad: '#ff8a75', wish: '#f2c14e' };
+const COLOUR = { bank: '#1b2226', water: '#222e35', quiet: '#8f9a9d', bad: '#ff8a75' };
 const BODY = '"Sofia Sans Variable", sans-serif';
 const LEAST_TITLE = 58;
 /** With fewer songs than this, the picture shows free places too. */
@@ -41,7 +40,7 @@ const trace = (g: CanvasRenderingContext2D, c: Curve) => {
 };
 
 /** The place of the energy line at a part of the route, from 0 to 1. */
-export const wishPlace = ({ content, layout: { bands, length }, wishTimes }: Pick<Scene, 'content' | 'layout' | 'wishTimes'>, wish: number[], part: number): Place => ({
+const wishPlace = ({ content, layout: { bands, length }, wishTimes }: Pick<Scene, 'content' | 'layout' | 'wishTimes'>, wish: number[], part: number): Place => ({
   t: timeOnRoute(wishTimes, length, part),
   e: heightOf(bands, wishToEnergy(content, goalAt(wish, part))),
 });
@@ -81,7 +80,7 @@ export function paint(canvas: HTMLCanvasElement, size: Size, camera: Camera, sce
   g.globalAlpha = 1;
   drawSteps(g, size, camera, layout);
   if (content.songs.length < FEW_SONGS && !lit) drawPromise(g, camera, scene, half, content.songs.map((s) => screen(s.id)));
-  else if (!scene.isShaping) drawWish(g, camera, scene, scene.wish, false);
+  else drawWish(g, camera, scene);
   drawLinks('quiet');
   drawRoute();
   drawSongs(inView.filter((s) => !isBright(s.id)));
@@ -90,9 +89,8 @@ export function paint(canvas: HTMLCanvasElement, size: Size, camera: Camera, sce
   drawDotted();
   drawSongs([...inView.filter((s) => isBright(s.id)), ...fresh]);
   drawWords();
-  if (scene.isShaping || hand.is === 'wish') drawWish(g, camera, scene, hand.is === 'wish' ? hand.line : scene.wish, true);
   drawHand();
-  drawNames(g, size, camera, layout, content.waysInto, hand.is === 'song' ? hand.landing?.phase : undefined);
+  drawNames(g, size, camera, layout, content, hand.is === 'song' ? hand.landing?.phase : undefined);
 
   /** Lines with the same look are one path, so 300 links are fast. */
   function drawLinks(which: 'quiet' | 'strong') {
@@ -163,7 +161,7 @@ export function paint(canvas: HTMLCanvasElement, size: Size, camera: Camera, sce
       }
       g.globalAlpha = bright;
       drawSong(song, x, y);
-      if (song.isDeadEnd) deadEnd(x, y);
+      if (song.isDeadEnd && content.isLinked) deadEnd(x, y);
       g.globalAlpha = 1;
       if (scene.chosen.has(song.id)) frame(x, y, DIM, 2);
       if (song.id === present) frame(x, y, INK, 3);
@@ -452,34 +450,18 @@ function drawSteps(g: CanvasRenderingContext2D, size: Size, camera: Camera, { ar
   g.setLineDash([]);
 }
 
-function drawWish(g: CanvasRenderingContext2D, camera: Camera, scene: Scene, wish: number[], isShaping: boolean) {
-  const line = () => {
-    g.beginPath();
-    for (let i = 0; i <= 80; i++) {
-      const p = toScreen(camera, wishPlace(scene, wish, i / 80));
-      if (i) g.lineTo(p.x, p.y);
-      else g.moveTo(p.x, p.y);
-    }
-    g.stroke();
-  };
-  if (isShaping) {
-    Object.assign(g, { strokeStyle: GROUND, lineWidth: 7 });
-    line();
+/** A quiet line: how much energy the person wishes at each place of the route. */
+function drawWish(g: CanvasRenderingContext2D, camera: Camera, scene: Scene) {
+  g.beginPath();
+  for (let i = 0; i <= 80; i++) {
+    const p = toScreen(camera, wishPlace(scene, scene.wish, i / 80));
+    if (i) g.lineTo(p.x, p.y);
+    else g.moveTo(p.x, p.y);
   }
-  g.setLineDash(isShaping ? [] : [6, 7]);
-  Object.assign(g, { strokeStyle: isShaping ? COLOUR.wish : '#f2c14e55', lineWidth: isShaping ? 2.5 : 1.5 });
-  line();
+  Object.assign(g, { strokeStyle: '#f2c14e55', lineWidth: 1.5 });
+  g.setLineDash([6, 7]);
+  g.stroke();
   g.setLineDash([]);
-  if (!isShaping) return;
-  wish.forEach((_, i) => {
-    const p = toScreen(camera, wishPlace(scene, wish, i / (wish.length - 1)));
-    g.beginPath();
-    g.arc(p.x, p.y, 10, 0, 7);
-    g.fillStyle = GROUND;
-    g.fill();
-    g.lineWidth = 4;
-    g.stroke();
-  });
 }
 
 /** An empty set shows the river that can be: water along the energy line, with a few free places. A place that is `taken` by a song does not show. */

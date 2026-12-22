@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { graphOf, newLink } from '../../../../core/graph';
 import type { SetItem, Track } from '../../../../core/types';
-import { contentOf, energyToWish, waysFrom, wishToEnergy, type SetData } from './content';
+import { contentOf, waysFrom, wishToEnergy, type SetData } from './content';
 
 const track = (id: string, energy: number, key = '8A'): Track => ({
   id, file: `${id}.mp3`, folder: 'new', artist: 'Artist', title: `${id} (Extended Mix)`, key, energy, duration: 300,
@@ -25,6 +25,8 @@ test('the river knows the route, the links, the dead ends and the thin places', 
   // The route goes from d to e along a link. The other steps have no link yet.
   expect(lines.map((l) => `${l.from}${l.to} ${l.rating ?? 'open'} ${l.step ?? '-'} ${l.weak ?? ''}`.trim())).toEqual(['ab 2 -', 'bc 2 -', 'de 2 2 keys clash', 'ac open 0', 'cd open 1 keys clash']);
   expect(waysInto).toEqual([0, 1, 1]);
+  // The red walls show only when most songs have a way out.
+  expect([contentOf(data(SET, 'ab bc de an')), contentOf(data(SET, ''))].map((c) => c.isLinked)).toEqual([true, false]);
 });
 
 test('a song that left the library is not in the river, and the route goes on without it', () => {
@@ -41,6 +43,4 @@ test('the ways out can have new songs', () => {
 test('the energy line of the wish goes from the calmest song to the strongest one', () => {
   const content = contentOf(data(SET, ''));
   expect([1, 5.5, 10].map((wish) => wishToEnergy(content, wish))).toEqual([5, 7, 9]);
-  for (const wish of [1, 2.3, 5.5, 9.9, 10]) expect(energyToWish(content, wishToEnergy(content, wish))).toBeCloseTo(wish);
-  expect([energyToWish(content, 2), energyToWish(content, 11)]).toEqual([1, 10]);
 });

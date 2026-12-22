@@ -6,7 +6,7 @@ export const EMPTY_SESSION: SessionState = {
   phases: ['starter', 'buildup', 'peak', 'release', 'feature'],
   set: [],
   targets: { hidden: true, visible: true, cues: true, list: true },
-  wish: { minutes: 60, energy: [4, 5.5, 7, 8.5, 6] },
+  wish: { minutes: 60, energy: [4, 6, 8.5, 7, 6] },
 };
 
 /** The songs that play, in order. The other songs of the set are aside. */

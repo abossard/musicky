@@ -257,12 +257,6 @@ export function heightOf(bands: Band[], energy: number): number {
   return clamp(band.from + (energy - band.energy + 0.5) * (band.to - band.from), bands[0].from, bands[bands.length - 1].to);
 }
 
-/** From a height in the river to an energy. */
-export function energyAt(bands: Band[], height: number): number {
-  const band = bands.find((b) => height <= b.to) ?? bands[bands.length - 1];
-  return clamp(band.energy - 0.5 + (height - band.from) / (band.to - band.from), bands[0].energy - 0.5, bands[bands.length - 1].energy + 0.5);
-}
-
 /**
  * The time in the river at a part of the route, from 0 to 1. Each song of the route is an equal part, as in the wish.
  * `times` are the places of these songs. Without a route, the parts go along the full river.

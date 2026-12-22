@@ -1,14 +1,15 @@
 .view.build { display: grid; grid-template-rows: auto auto minmax(0, 1fr); padding: 0; overflow: hidden; }
 .build-head { display: flex; align-items: center; gap: 8px 12px; min-height: 56px; padding: 8px var(--gutter); border-bottom: 1px solid var(--line); }
-.build-head h2 { font-size: 26px; flex: 0 1 auto; padding-block: 2px; }
 .build-head > * { flex: none; }
-.build-head > h2 { flex: 0 1 auto; }
 .build-count { white-space: nowrap; }
 .build-ends { border-color: var(--bad); color: var(--bad); background: none; }
 .build-ends:hover:not(:disabled) { border-color: var(--bad); }
 .build-head > .build-modes { margin-left: auto; }
 .build-head > .find { flex: 0 1 300px; margin-right: auto; }
 .build-after { display: none; }
+
+.build-pile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 8px var(--gutter); background: var(--raised); border-bottom: 1px solid var(--line); }
+.build-pile strong { text-transform: capitalize; }
 
 .build-body { grid-row: 3; display: grid; min-height: 0; grid-template-columns: minmax(0, 1fr); }
 .build-body[data-side] { grid-template-columns: minmax(0, 1fr) 420px; }
@@ -28,7 +29,7 @@
 @media (max-width: 900px) {
   /* The first line: what shows, and what to do. The second line: find a song, and the dead ends. */
   .build-head { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, auto); gap: 8px; }
-  .build-head h2, .build-live .word { display: none; }
+  :is(.build-live, .build-hear) .word { display: none; }
   .build-head > .build-modes { grid-area: 1 / 1; margin: 0; }
   .build-modes button { flex: 1; }
   .build-head > :is(.build-route, .build-live) { width: 44px; padding: 0; }
@@ -37,13 +38,12 @@
   .build-head > .icon { grid-area: 1 / 4; }
   .build-after { display: inline-flex; }
   .build-head > .find { grid-area: 2 / 1 / 3 / -1; max-width: none; margin: 0; }
-  .build-head:has(.build-ends) > .find { grid-area: 2 / 1 / 3 / 2; }
-  .build-head > .build-ends { grid-area: 2 / 2 / 3 / -1; }
-  .build[data-page='after'] .build-head > :is(.find, .build-ends) { display: none; }
+  .build-head:has(.build-hear, .build-ends) > .find { grid-area: 2 / 1 / 3 / 2; }
+  .build-head > :is(.build-hear, .build-ends) { grid-area: 2 / 2 / 3 / -1; }
+  .build-hear ~ .build-ends { display: none; }
+  .build[data-page='after'] .build-head > :is(.find, .build-hear, .build-ends) { display: none; }
   .build-body[data-side] { grid-template-columns: minmax(0, 1fr); }
   .build[data-page='set'] .build-body > :is(.ways, .route-panel), .build[data-page='after'] .build-body > :is(.river, .build-list) { display: none; }
   .build-body > .ways, .build-body > .route-panel { border-left: 0; }
 }
 
-/* The head has this button, for the river and for the list. */
-.build .river-ends { display: none; }

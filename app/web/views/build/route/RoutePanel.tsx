@@ -1,12 +1,11 @@
-import { IconArrowsShuffle, IconHeadphones, IconRoute, IconX } from '@tabler/icons-react';
+import { IconArrowsShuffle, IconRoute, IconX } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { clock } from '../../../../core/bars';
 import type { Graph } from '../../../../core/graph';
 import { lengthOf, timesOf } from '../../../../core/route';
-import { count } from '../../../../core/session';
 import type { Track, TrackId } from '../../../../core/types';
 import { openSteps } from '../steps';
-import { shape, startTour } from '../work';
+import { shape } from '../work';
 import { LengthSlider } from './LengthSlider';
 import { usePlan, type Planning } from './planning';
 import './RoutePanel.css';
@@ -29,7 +28,7 @@ export function RoutePanel({ planning, byId, graph, route, children }: RoutePane
   return (
     <aside className="route-panel" aria-labelledby="route-title">
       <div className="ways-head">
-        <h3 id="route-title">Find a route</h3>
+        <h3 id="route-title">Length and energy</h3>
         <button className="quiet icon" onClick={() => shape(false)} aria-label="Close the route" title="Close (Esc)"><IconX size={18} stroke={1.75} /></button>
       </div>
       <LengthSlider planning={planning} />
@@ -44,7 +43,6 @@ export function RoutePanel({ planning, byId, graph, route, children }: RoutePane
         <button className="go" onClick={() => planning.shape({}, true)}><IconRoute size={18} stroke={1.75} />Find a route</button>
         <button onClick={() => planning.another(planned)}><IconArrowsShuffle size={18} stroke={1.75} />Another one</button>
       </div>
-      {open > 0 && <button className="route-tour" onClick={startTour}><IconHeadphones size={18} stroke={1.75} />{count(open, 'change')} to hear</button>}
     </aside>
   );
 }

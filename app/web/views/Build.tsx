@@ -25,6 +25,7 @@ import { RiverView } from './build/RiverView';
 import { Evening } from './build/route/Evening';
 import { RoutePanel } from './build/route/RoutePanel';
 import { usePlanning } from './build/route/usePlanning';
+import { openSteps } from './build/steps';
 import type { Naming } from './build/SetList';
 import { BUILD_KEYS, useBuildKeys } from './build/useBuildKeys';
 import { LIST_KEYS } from './build/useSetEditor';
@@ -41,15 +42,15 @@ const MODE_KEY = 'musicky.build.mode';
 const modeAtStart = (): Mode => (localStorage.getItem(MODE_KEY) === 'list' ? 'list' : 'river');
 
 function SetWork() {
-  const { id, name, state } = useStore((s) => s.session);
+  const { id, state } = useStore((s) => s.session);
   const byId = useStore((s) => s.byId);
   const graph = useStore((s) => s.graph);
   const pair = useStore((s) => s.change);
   const song = useWork((w) => w.song);
   const shaping = useWork((w) => w.shaping);
-  const plays = useLive((s) => s.live.is === 'on');
+  const live = useLive((s) => s.live.is);
   const [mode, setMode] = useState(modeAtStart);
-  const [page, setPage] = useState<'set' | 'after'>('set');
+  const [wantedPage, setPage] = useState<'set' | 'after'>('set');
   const [naming, setNaming] = useState<Naming>(null);
   const [drafting, setDrafting] = useState(false);
 
@@ -57,9 +58,11 @@ function SetWork() {
   const inSet = useMemo(() => new Set(state.set.map((s) => s.id)), [state.set]);
   const songGraph = useMemo(() => graphOf(graph.links, inSet), [graph, inSet]);
   const stops = useMemo(() => timesOf(tracksOf(route, byId), graph), [route, byId, graph]);
-  const ends = useMemo(() => deadEndsOf({ phases: state.phases, set: state.set, tracks: byId, graph }), [state.phases, state.set, byId, graph]);
+  const { ends, isLinked } = useMemo(() => deadEndsOf({ phases: state.phases, set: state.set, tracks: byId, graph }), [state.phases, state.set, byId, graph]);
+  const toHear = useMemo(() => openSteps(state, graph).length, [state, graph]);
   /** One part shows at a time, so the energy line of the list is not in view. */
   const isNarrow = useMedia('(max-width: 900px)');
+  const page = isNarrow ? wantedPage : 'set';
   const planning = usePlanning(shaping, state, byId, songGraph);
 
   useEffect(() => keepFor(id), [id]);
@@ -88,14 +91,17 @@ function SetWork() {
   }, [follows]);
 
   const places = useMemo(() => new Map(route.map((id, i) => [id, i + 1])), [route]);
+  /** The songs are only collected: nobody put them into phases yet. */
+  const [first] = state.set;
+  const isPile = route.length >= state.phases.length && state.phases.length > 1 && state.set.every((s) => s.phase === first.phase);
   const hasWays = mode === 'list' || present != null || page === 'after';
   return (
     <div className="view build" data-mode={mode} data-page={page}>
       <BuildHead
-        name={name}
         songs={state.set.length}
         length={lengthOf(stops)}
-        deadEnds={ends.length}
+        toHear={toHear}
+        deadEnds={isLinked ? ends.length : 0}
         mode={mode}
         page={page}
         inSet={inSet}
@@ -107,9 +113,16 @@ function SetWork() {
         }}
         menu={{ order: putInGoodOrder, draft: () => setDrafting(true), copy: () => void attempt(copyList), phase: () => { show('list', 'set'); setNaming({ at: state.phases.length }); }, clear: () => act({ type: 'replaceSet', set: [] }) }}
       >
-        <button className="build-live" aria-label="Play live" title="Play the route by itself" disabled={!stops.length || plays} onClick={playLive}><IconPlayerPlayFilled size={18} /><span className="word">Play live</span></button>
+        <button className="build-live" aria-label="Play live" title="Play the route by itself" disabled={!stops.length || live === 'on'} onClick={playLive}><IconPlayerPlayFilled size={18} /><span className="word">Play live</span></button>
       </BuildHead>
-      <LiveBar byId={byId} graph={graph} route={route} />
+      {isPile && live === 'off' ? (
+        <div className="build-pile">
+          <p>All songs are in <strong>{first.phase}</strong>. Musicky can put them into all phases, in an order that fits.</p>
+          <button className="go" onClick={putInGoodOrder}>Put in a good order</button>
+        </div>
+      ) : (
+        <LiveBar byId={byId} graph={graph} route={route} />
+      )}
       <div className="build-body" data-side={shaping || hasWays || undefined}>
         {mode === 'river' ? <RiverView state={state} planning={planning} ways={present ? ways.map((w) => w.track.id) : NONE} song={present} /> : <ListView stops={stops} planning={planning} naming={naming} setNaming={setNaming} />}
         {planning ? (
@@ -152,9 +165,9 @@ async function copyList() {
 }
 
 function putInGoodOrder() {
-  const { session: { state }, byId } = getState();
+  const { session: { state }, byId, graph } = getState();
   const present = onRoute(state);
-  const set = inGoodOrder(present, byId);
+  const set = inGoodOrder(present, byId, graph);
   act({ type: 'replaceSet', set: [...set, ...state.set.filter((s) => s.aside)] });
   notify(`${count(changesToCheck(set, byId), 'change')} to check in the new order. It was ${changesToCheck(present.set, byId)}.`);
 }

@@ -5,8 +5,8 @@ import type { Layout } from './layout';
 
 const take = (thing: Thing): HandEvent => ({ type: 'take', thing, at: { x: 0, y: 0 } });
 /** "b3 c20" are the songs near the pointer with their distances. */
-const move = (x: number, near = '', wish = 5): HandEvent => ({
-  type: 'move', at: { x, y: 0 }, wish, landing: { phase: 'peak', to: 2 },
+const move = (x: number, near = ''): HandEvent => ({
+  type: 'move', at: { x, y: 0 }, landing: { phase: 'peak', to: 2 },
   near: near.split(' ').filter(Boolean).map((n) => ({ song: n[0], distance: Number(n.slice(1)) })),
 });
 const song: Thing = { is: 'song', song: 'a' };
@@ -25,7 +25,6 @@ describe('the hand', () => {
     ['a song never links to itself', [take(song), move(90, 'a0')], { on: null }],
     ['only one thing is in the hand', [take(song), take({ is: 'frame' })], { is: 'song' }],
     ['the route goes to a song', [take({ is: 'route', step: 3 }), move(90, 'b2')], { is: 'route', step: 3, on: 'b' }],
-    ['a point of the energy line', [take({ is: 'wish', point: 1, line: [5, 5, 6] }), move(9, 'b0', 6.2)], { is: 'wish', line: [5, 6.2, 6] }],
     ['a frame', [take({ is: 'frame' }), move(70)], { is: 'frame', start: { x: 0, y: 0 }, at: { x: 70, y: 0 } }],
     ['let go', [take(song), move(90, 'b0'), { type: 'let go' }], { is: 'free' }],
   ])('%s', (_, events, wanted) => {

@@ -31,8 +31,6 @@ export interface RiverProps {
   /** The songs go to this phase and to this place on the route, as in the action `move`. A song that is aside stays aside. */
   onMove(songs: TrackId[], landing: Landing, aside: boolean): void;
   onChoose(songs: TrackId[]): void;
-  /** With this, the person can change the energy line in the river. It runs for each step of the drag, and at the end with `isDone`. */
-  onWish?(energy: number[], isDone: boolean): void;
   /** What the person can do when the set is empty. */
   children?: ReactNode;
 }
@@ -53,7 +51,7 @@ const KEYS: Record<string, FocusEvent> = {
 
 /** The set as a river: time goes to the right, energy goes up, and the route is one strong line. On a phone, time goes down. */
 export function River(props: RiverProps) {
-  const { phases, set, tracks, graph, focus, ways, chosen, wish, onWish, children } = props;
+  const { phases, set, tracks, graph, focus, ways, chosen, wish, children } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
   const tag = useRef<HTMLDivElement>(null);
   const stage = useRef<Stage | null>(null);
@@ -74,14 +72,12 @@ export function River(props: RiverProps) {
       onLink: (from, to) => latest.current.onLink(from, to),
       onMove: (songs, landing, aside) => latest.current.onMove(songs, landing, aside),
       onChoose: (songs) => latest.current.onChoose(songs),
-      onWish: (energy, isDone) => latest.current.onWish?.(energy, isDone),
     });
     stage.current = made;
     return () => made.dispose();
   }, []);
 
-  const isShaping = !!onWish;
-  useEffect(() => stage.current!.show({ phases, set, tracks, graph, focus, ways, chosen, wish, isShaping }), [phases, set, tracks, graph, focus, ways, chosen, wish, isShaping]);
+  useEffect(() => stage.current!.show({ phases, set, tracks, graph, focus, ways, chosen, wish }), [phases, set, tracks, graph, focus, ways, chosen, wish]);
 
   function link(): boolean {
     const from = songIn(focus);

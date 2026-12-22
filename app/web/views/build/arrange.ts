@@ -1,12 +1,14 @@
-import { energyCurve, phaseAt } from '../../../core/draft';
-import { energyOf, fit } from '../../../core/fit';
+import { phaseAt } from '../../../core/draft';
+import { energyPlaces, goalAt } from '../../../core/energy';
+import { fit } from '../../../core/fit';
+import type { Graph } from '../../../core/graph';
 import { songName } from '../../../core/songs';
 import type { SessionState, SetItem, Track, TrackId } from '../../../core/types';
 
-/* Against the cost of a change in `fit`: a change that needs a check, two versions of one song in a row, one step of energy away from the goal. */
+/* Against the cost of a change in `fit`: a change that needs a check, two versions of one song in a row, one place away from the energy line. A link of the person costs nothing. */
 const BAD_CHANGE = 3;
 const SAME_SONG = 12;
-const ENERGY_STEP = 2;
+const ENERGY_STEP = 0.9;
 
 /** This many tracks can move together. */
 const TOGETHER = 3;
@@ -14,16 +16,17 @@ const TOGETHER = 3;
 const LONGEST = 120;
 
 /**
- * The same tracks in a good order: small changes from track to track, and the energy rises to a peak and lands softly.
+ * The same tracks in a good order: links and small changes from track to track, and the energy follows the line of the wish.
  * It starts with the best next track each time. Then it moves one to three tracks as long as the order gets better.
  */
-function arrange(tracks: Track[], phases: string[]): Track[] {
+function arrange(tracks: Track[], energy: number[], graph: Graph): Track[] {
   const count = tracks.length;
-  const goals = energyCurve(count, phases);
+  const places = energyPlaces(tracks);
   const names = tracks.map(songName);
-  const away = tracks.map((track) => goals.map((goal) => Math.abs(energyOf(track) - goal) * ENERGY_STEP));
+  const away = tracks.map((track) => tracks.map((_, i) => Math.abs(places.get(track.id)! - goalAt(energy, (i + 0.5) / count)) * ENERGY_STEP));
   const change = tracks.map((from, i) =>
     tracks.map((to, j) => {
+      if (graph.link(from.id, to.id)) return 0;
       const { cost, good } = fit(from, to);
       return cost + (good ? 0 : BAD_CHANGE) + (names[i] === names[j] ? SAME_SONG : 0);
     }),
@@ -78,8 +81,8 @@ export function changesToCheck(set: SetItem[], byId: Map<TrackId, Track>): numbe
 }
 
 /** The set in a good order, in equal parts for the phases. A track that left the library goes to the end. */
-export function inGoodOrder({ set, phases }: SessionState, byId: Map<TrackId, Track>): SetItem[] {
-  const known = arrange(tracksOf(set, byId), phases).map((track) => track.id);
+export function inGoodOrder({ set, phases, wish }: SessionState, byId: Map<TrackId, Track>, graph: Graph): SetItem[] {
+  const known = arrange(tracksOf(set, byId), wish.energy, graph).map((track) => track.id);
   const lost = set.filter(({ id }) => !byId.has(id)).map(({ id }) => id);
   return [...known, ...lost].map((id, i) => ({ id, phase: phaseAt(phases, i, set.length) }));
 }

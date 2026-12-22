@@ -57,7 +57,6 @@ export function RiverView({ state, planning, ways, song }: RiverViewProps) {
       onLink={(from, to) => link({ from, to })}
       onMove={(ids, landing, aside) => act({ type: 'move', ids, ...landing, aside: aside || undefined })}
       onChoose={(ids) => setChosen(new Set(ids))}
-      onWish={planning ? (energy, isDone) => planning.shape({ energy }, isDone) : undefined}
     />
   );
 }

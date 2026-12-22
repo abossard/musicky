@@ -18,7 +18,7 @@ export const PhaseHead = memo(function PhaseHead({ phase, tracks, seconds, place
   return (
     <div role="row" className="phase-head" data-head={phase} data-phase={phase} data-place={place} data-block={tracks ? undefined : 'empty'}>
       <h3 role="rowheader" className="cut" data-do="rename">{phase}</h3>
-      <small role="gridcell">{tracks ? `${count(tracks, 'track')}, ${minutes(seconds)}` : 'no tracks yet'}</small>
+      <small role="gridcell">{tracks ? `${count(tracks, 'song')}, ${minutes(seconds)}` : 'no songs yet'}</small>
       <span role="gridcell" className="push">
         <button className="quiet icon" data-do="phase-menu" aria-haspopup="menu" aria-label={`Change phase ${phase}`} title="Change this phase">
           <IconDots size={18} stroke={1.75} />
@@ -80,6 +80,6 @@ export function phaseMenu(phase: string, { phases }: SessionState, { rename, add
     { label: 'Add a phase after it', icon: IconPlus, run: add },
     { label: 'Move phase up', icon: IconArrowUp, disabled: at === 0, run: () => move(at - 1) },
     { label: 'Move phase down', icon: IconArrowDown, disabled: at === phases.length - 1, run: () => move(at + 1) },
-    { label: 'Remove phase, keep its tracks', icon: IconTrash, disabled: phases.length === 1, run: remove },
+    { label: 'Remove phase, keep its songs', icon: IconTrash, disabled: phases.length === 1, run: remove },
   ];
 }

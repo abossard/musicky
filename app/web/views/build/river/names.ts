@@ -1,6 +1,7 @@
 import { count } from '../../../../core/session';
 import { DIM, GROUND, INK } from '../../../draw/strip';
 import { toScreen, type Camera, type Size } from './camera';
+import type { Content } from './content';
 import type { Layout } from './layout';
 
 const COLOUR = { bad: '#ff8a75', way: '#2b3a42', edge: '#413d34' };
@@ -23,14 +24,16 @@ export function halo(g: CanvasRenderingContext2D, text: string, x: number, y: nu
   g.fillText(text, x, y);
 }
 
-/** The names of the phases and the numbers of the energy stay at the edge of the view, above all songs. `waysInto` has a number for each phase, and `landing` is the phase that gets the song in the hand. */
-export function drawNames(g: CanvasRenderingContext2D, size: Size, camera: Camera, layout: Layout, waysInto: number[], landing?: string) {
+/** The names of the phases and the numbers of the energy stay at the edge of the view, above all songs. `landing` is the phase that gets the song in the hand. */
+export function drawNames(g: CanvasRenderingContext2D, size: Size, camera: Camera, layout: Layout, { waysInto, isLinked }: Pick<Content, 'waysInto' | 'isLinked'>, landing?: string) {
   /** Where the part of the phase starts and ends that is in the view. */
   const span = (i: number) => {
     const axis = camera.upright ? 'y' : 'x';
     return [toScreen(camera, { t: layout.areas[i].from, e: 0 })[axis], toScreen(camera, { t: layout.areas[i].to, e: 0 })[axis]];
   };
   const nameFont = `800 22px ${NAME}`;
+  /** Between two phases with songs. Before the person makes links, no way is not a problem, so nothing shows. */
+  const hasChip = (i: number) => layout.areas[i].songs > 0 && layout.areas.slice(0, i).some((a) => a.songs > 0) && (isLinked || waysInto[i] > 0);
   g.textBaseline = 'middle';
 
   if (camera.upright) {
@@ -44,7 +47,7 @@ export function drawNames(g: CanvasRenderingContext2D, size: Size, camera: Camer
       const width = g.measureText(capital(area.phase)).width;
       g.font = `400 14px ${BODY}`;
       halo(g, area.songs ? count(area.songs, 'song') : 'empty', 20 + width, y + 1, DIM);
-      if (i && from > 0 && hasSongsOnBothSides(layout, i)) waysChip(g, waysInto[i], size.width - 12, from, 'right');
+      if (from > 0 && hasChip(i)) waysChip(g, waysInto[i], isLinked, size.width - 12, from, 'right');
     });
     g.fillStyle = GROUND;
     g.fillRect(0, size.height - 24, size.width, 24);
@@ -69,7 +72,7 @@ export function drawNames(g: CanvasRenderingContext2D, size: Size, camera: Camer
   const isTight = layout.areas.some((area, i) => span(i)[1] - span(i)[0] < g.measureText(capital(area.phase)).width + CHIP);
   const chip = (i: number) => {
     const [from] = span(i);
-    return i && hasSongsOnBothSides(layout, i) && from > 0 && from < size.width ? waysChip(g, waysInto[i], from, 17, 'center', isTight) : null;
+    return hasChip(i) && from > 0 && from < size.width ? waysChip(g, waysInto[i], isLinked, from, 17, 'center', isTight) : null;
   };
   const chips = layout.areas.map((_, i) => chip(i));
   layout.areas.forEach((area, i) => {
@@ -117,19 +120,18 @@ export function drawNames(g: CanvasRenderingContext2D, size: Size, camera: Camer
   }
 }
 
-const hasSongsOnBothSides = ({ areas }: Layout, i: number) => areas[i].songs > 0 && areas.slice(0, i).some((a) => a.songs > 0);
-
-/** The number of ways into a phase. A thin place has the warning colour. In a tight space, only the number shows. */
-function waysChip(g: CanvasRenderingContext2D, ways: number, x: number, y: number, align: 'center' | 'right', isTight = false): { left: number; right: number } {
+/** The number of ways into a phase. With `warns`, a thin place has the warning colour. In a tight space, only the number shows. */
+function waysChip(g: CanvasRenderingContext2D, ways: number, warns: boolean, x: number, y: number, align: 'center' | 'right', isTight = false): { left: number; right: number } {
   g.font = `700 14px ${BODY}`;
   const text = isTight ? String(ways) : count(ways, 'way');
   const width = g.measureText(text).width + 14;
   const left = align === 'right' ? x - width : x - width / 2;
   g.beginPath();
   g.roundRect(left, y - 10, width, 20, 10);
-  g.fillStyle = ways < FEW_WAYS ? COLOUR.bad : COLOUR.way;
+  const isThin = warns && ways < FEW_WAYS;
+  g.fillStyle = isThin ? COLOUR.bad : COLOUR.way;
   g.fill();
-  g.fillStyle = ways < FEW_WAYS ? GROUND : INK;
+  g.fillStyle = isThin ? GROUND : INK;
   g.textAlign = 'center';
   g.fillText(text, left + width / 2, y + 1);
   return { left: left - 4, right: left + width + 4 };

@@ -8,8 +8,6 @@ export type Thing =
   | { is: 'song'; song: TrackId }
   /** The part of the route between two songs. The first step is 0. */
   | { is: 'route'; step: number }
-  /** A point of the energy line of the wish. */
-  | { is: 'wish'; point: number; line: number[] }
   /** A frame around songs, from this place. */
   | { is: 'frame' };
 
@@ -24,13 +22,12 @@ export type Hand =
   /** `far`: the song left its place. `on`: the song under it, which gets the link. */
   | { is: 'song'; song: TrackId; at: Point; far: boolean; on: TrackId | null; landing: Landing | null }
   | { is: 'route'; step: number; at: Point; on: TrackId | null }
-  | { is: 'wish'; point: number; line: number[] }
   | { is: 'frame'; start: Point; at: Point };
 
 export type HandEvent =
   | { type: 'take'; thing: Thing; at: Point }
-  /** `near`: the songs around the pointer with their distance to it in pixels, measured from the edge of the cover. The nearest one is first. `wish` is the value of the energy line at this height. */
-  | { type: 'move'; at: Point; near: { song: TrackId; distance: number }[]; landing: Landing | null; wish: number }
+  /** `near`: the songs around the pointer with their distance to it in pixels, measured from the edge of the cover. The nearest one is first. */
+  | { type: 'move'; at: Point; near: { song: TrackId; distance: number }[]; landing: Landing | null }
   | { type: 'let go' };
 
 export const FREE: Hand = { is: 'free' };
@@ -55,11 +52,10 @@ export function nextHand(hand: Hand, event: HandEvent): Hand {
     switch (thing.is) {
       case 'song': return { is: 'song', song: thing.song, at, far: false, on: null, landing: null };
       case 'route': return { is: 'route', step: thing.step, at, on: null };
-      case 'wish': return { is: 'wish', point: thing.point, line: thing.line };
       case 'frame': return { is: 'frame', start: at, at };
     }
   }
-  const { at, near, landing, wish } = event;
+  const { at, near, landing } = event;
   switch (hand.is) {
     case 'free': return hand;
     case 'song': {
@@ -69,7 +65,6 @@ export function nextHand(hand: Hand, event: HandEvent): Hand {
       return { ...hand, at, far, on, landing: on ? null : landing };
     }
     case 'route': return { ...hand, at, on: magnet(hand.on, near) };
-    case 'wish': return { ...hand, line: hand.line.map((energy, i) => (i === hand.point ? wish : energy)) };
     case 'frame': return { ...hand, at };
   }
 }

@@ -1,19 +1,21 @@
-import { IconArrowsSort, IconClipboardText, IconDots, IconPlus, IconRoute, IconTrash, IconWand } from '@tabler/icons-react';
+import { IconArrowsSort, IconClipboardText, IconDots, IconHeadphones, IconPlus, IconRoute, IconTrash, IconWand } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { clock } from '../../../core/bars';
 import { count } from '../../../core/session';
 import type { TrackId } from '../../../core/types';
 import { FindSong } from './FindSong';
 import { useMenu } from './Menu';
-import { shape, useWork } from './work';
+import { shape, startTour, useWork } from './work';
 
 export type Mode = 'river' | 'list';
 
 interface BuildHeadProps {
-  name: string;
   songs: number;
   /** Seconds of the route. */
   length: number;
+  /** The steps of the route that nobody heard yet. */
+  toHear: number;
+  /** Songs without a way out. 0 until most songs have one. */
   deadEnds: number;
   mode: Mode;
   /** On a small screen, the ways out have their own page. */
@@ -27,13 +29,13 @@ interface BuildHeadProps {
   children: ReactNode;
 }
 
-export function BuildHead({ name, songs, length, deadEnds, mode, page, inSet, onShow, onDeadEnd, onSong, menu, children }: BuildHeadProps) {
+export function BuildHead({ songs, length, toHear, deadEnds, mode, page, inSet, onShow, onDeadEnd, onSong, menu, children }: BuildHeadProps) {
   const [open, openMenu] = useMenu();
   const shaping = useWork((w) => w.shaping);
   return (
     <div className="build-head">
-      <h2 className="cut" title={name}>{name}</h2>
       <span className="dim build-count" role="status">{count(songs, 'song')}, {clock(length)}</span>
+      {toHear > 0 && <button className="build-hear" onClick={startTour} title="Hear each step of the route that has no link yet. Enter links it, and N goes on."><IconHeadphones size={18} stroke={1.75} /><span>{toHear} <span className="word">{toHear === 1 ? 'change' : 'changes'} </span>to hear</span></button>}
       {deadEnds > 0 && <button className="build-ends" onClick={onDeadEnd} title="Go to the next song without a way out (D)">{count(deadEnds, 'dead end')}</button>}
       <div className="segments build-modes" role="group" aria-label="How the set shows">
         <button aria-pressed={mode === 'river' && page === 'set'} onClick={() => onShow('river', 'set')}>River</button>
@@ -54,7 +56,7 @@ export function BuildHead({ name, songs, length, deadEnds, mode, page, inSet, on
             { label: 'Draft a new set', icon: IconWand, run: menu.draft },
             { label: 'Copy the track list', icon: IconClipboardText, run: menu.copy },
             { label: 'Add a phase', icon: IconPlus, run: menu.phase },
-            { label: 'Remove all tracks', icon: IconTrash, run: menu.clear },
+            { label: 'Remove all songs', icon: IconTrash, run: menu.clear },
           ])
         }
       >

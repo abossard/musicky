@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { TrackId } from '../../../../core/types';
-import { CELL, energyAt, heightOf, inTime, layoutRiver, timeOnRoute, type Layout, type PlacedSong, type RiverMap, type Room } from './layout';
+import { CELL, inTime, layoutRiver, timeOnRoute, type Layout, type PlacedSong, type RiverMap, type Room } from './layout';
 
 const PHASES = ['starter', 'buildup', 'peak', 'release', 'feature'];
 const ENERGY = [[5, 6, 6, 7], [6, 6, 7, 7], [7, 7, 8, 9], [6, 7, 7, 8], [5, 6, 7, 7]];
@@ -109,8 +109,3 @@ test.each([
   ['the end is in the river', [100, 200, 600], 1, 700],
   ['one song: along the full river', [100], 0.5, 350],
 ])('a part of the route: %s', (_, times, part, wanted) => expect(timeOnRoute(times, 700, part)).toBeCloseTo(wanted));
-
-test('an energy and its height are the same thing', () => {
-  const { bands } = layoutRiver(evening(40), ROOMS.laptop);
-  for (const energy of [4.5, 5, 6.2, 7.49, 7.51, 9.4]) expect(energyAt(bands, heightOf(bands, energy))).toBeCloseTo(energy);
-});

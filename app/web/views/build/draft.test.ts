@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { graphOf, newLink } from '../../../core/graph';
 import { apply, EMPTY_SESSION } from '../../../core/session';
 import type { Track } from '../../../core/types';
 import { changesToCheck, inGoodOrder } from './arrange';
@@ -24,15 +25,16 @@ describe('draft', () => {
   });
 });
 
-it('a good order keeps all tracks, needs fewer checks, and uses all phases', () => {
+it('a good order keeps all tracks and links, needs fewer checks, and uses all phases', () => {
   const picked = [...pool.slice(0, 36), { ...pool[3], id: 'copy' }];
   const known = new Map(picked.map((t) => [t.id, t]));
   const state = apply(EMPTY_SESSION, { type: 'add', ids: ['gone', ...known.keys()] });
-  const set = inGoodOrder(state, known);
+  const set = inGoodOrder(state, known, graphOf([newLink('t5', 't20')], known.keys()));
   expect(set.map((s) => s.id).toSorted()).toEqual(state.set.map((s) => s.id).toSorted());
   expect(changesToCheck(set, known)).toBeLessThan(changesToCheck(state.set, known));
   expect([...new Set(set.map((s) => s.phase))]).toEqual(state.phases);
   expect(set.at(-1)!.id).toBe('gone');
   const places = ['t3', 'copy'].map((id) => set.findIndex((s) => s.id === id));
   expect(Math.abs(places[0] - places[1])).toBeGreaterThan(1);
+  expect(set[set.findIndex((s) => s.id === 't5') + 1].id).toBe('t20');
 });

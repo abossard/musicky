@@ -116,6 +116,8 @@ function Verdict({ from, to, link }: { from: Track; to: Track; link: Link | unde
         ) : null}
         {!link ? (
           <button className="go" onClick={() => goOn(pair)} aria-keyshortcuts="Enter" title="Enter"><IconLink size={18} stroke={1.75} />{tour ? `Link, ${left > 1 ? `${left - 1} to go` : 'the last one'}` : isInSet && !isLast ? 'Link' : 'Link and go on'}</button>
+        ) : tour ? (
+          <button className="go" onClick={() => goOn(pair)} aria-keyshortcuts="Enter" title="Enter">{left ? `Next, ${left} to go` : 'Done'}</button>
         ) : isOnRoute ? (
           <span className="change-on"><IconCheck size={18} stroke={1.75} />On the route</span>
         ) : (
