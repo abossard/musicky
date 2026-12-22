@@ -11,13 +11,17 @@ from itertools import combinations
 from pathlib import Path
 
 import numpy as np
+from sklearn.cluster import KMeans
+from sklearn.manifold import TSNE
+from threadpoolctl import threadpool_limits
 
 MAP_FILE = "map.json"
 STEMS = ("kick", "bass", "hihat", "vocal", "instruments")
 WEIGHTS = {"tempo": 3.0, "timbre_loud": 2.0, "timbre_quiet": 1.0, "timbre_change": 1.0, "stems": 1.5}
 PERPLEXITY = 28
 SMALL = 8              # tracks: a neighbour layout needs more than this
-EXTENT = 80            # the usual width of a t-SNE layout, to start again from positions between 0 and 1
+EXTENT = 110           # the usual width of a t-SNE layout, to start again from positions between 0 and 1
+CALM = 50              # tracks for each unit of the learning rate when a layout settles: one tenth of the usual rate moves the old tracks less
 MAX_GROUPS = 8
 GROUP_GROWTH = 14      # the number of groups is the root of tracks / GROUP_GROWTH: 930 tracks make 8, 30 tracks make 1 or 2
 WORDS = {              # measured on the whole track: (more than the other tracks, less than the other tracks)
@@ -62,6 +66,11 @@ def standard(X):
     return np.clip((X - X.mean(axis=0)) / np.where(spread > 1e-9, spread, np.inf), -3, 3)
 
 
+def sound_space(blocks, weights=WEIGHTS):
+    """One row per track, where a short distance means a similar sound: each block counts by its weight, not by its size."""
+    return np.hstack([standard([b[name] for b in blocks]) * weight / np.sqrt(np.size(blocks[0][name])) for name, weight in weights.items()])
+
+
 def unit(P):
     """Positions stretched to 0..1 on each axis."""
     low, size = P.min(axis=0), np.ptp(P, axis=0)
@@ -78,7 +87,7 @@ def align(P, old, known):
     return (P - low) / (high - low)
 
 
-def _principal(X):
+def principal(X):
     X = X - X.mean(axis=0)
     u, s, _ = np.linalg.svd(X, full_matrices=False)
     P = np.zeros((len(X), 2))
@@ -86,13 +95,11 @@ def _principal(X):
     return P
 
 
-def _neighbours(X, start=None):
+def neighbours(X, start=None):
     """t-SNE. From `start` it only settles: no early exaggeration, which would tear the picture apart."""
-    from sklearn.manifold import TSNE
-
-    settle = {} if start is None else {"early_exaggeration": 1.0, "max_iter": 250}
+    settle = {"max_iter": 500} if start is None else {"early_exaggeration": 1.0, "max_iter": 250, "learning_rate": max(len(X) / CALM, 1.0)}
     return TSNE(perplexity=min(PERPLEXITY, (len(X) - 1) / 4), init="pca" if start is None else start.astype(np.float32),
-                random_state=4, n_jobs=1, **settle).fit_transform(X)
+                random_state=4, **settle).fit_transform(X)
 
 
 def _beside_similar(X, old, known, nearest=3):
@@ -111,36 +118,40 @@ def layout(X, old):
     if known.all():
         return old
     if len(X) <= SMALL:
-        P = _principal(X)
-    elif 2 * known.sum() >= len(X):
-        P = _neighbours(X, (_beside_similar(X, old, known) - 0.5) * EXTENT)
+        P = principal(X)
+    elif 3 * known.sum() >= 2 * len(X):
+        P = neighbours(X, (_beside_similar(X, old, known) - 0.5) * EXTENT)
     else:
-        P = _neighbours(X)
+        P = neighbours(X)
     return align(P, old, known) if known.sum() >= 3 else unit(P)
 
 
-def regroup(P, old):
-    """A group id for each position. `old` holds the last group ids, -1 for none. Groups go on from their old middle;
-    when the library asks for more groups, the widest one splits and its larger part keeps the id."""
-    from sklearn.cluster import KMeans
+def _halves(P):
+    """Which rows are in the smaller half of these positions."""
+    half = KMeans(2, n_init=5, random_state=4).fit_predict(P)
+    return half == np.argmin(np.bincount(half))
 
+
+def _settled(P, groups):
+    """Every position in the group with the nearest middle, until nothing changes."""
+    ids = np.unique(groups)
+    return ids[KMeans(len(ids), init=np.array([P[groups == g].mean(axis=0) for g in ids]), n_init=1).fit_predict(P)]
+
+
+def regroup(P, old):
+    """A group id for each position. `old` holds the last group ids, -1 for none. An old track keeps its group and a new one joins
+    the nearest; when the library asks for more groups, the widest one splits and its larger part keeps the id."""
     wanted = int(np.clip(round((len(P) / GROUP_GROWTH) ** 0.5), 1, MAX_GROUPS))
-    groups = np.where(old < 0, min(old[old >= 0], default=0), old)
-    def settle(groups):
-        ids = np.unique(groups)
-        middles = np.array([P[groups == g].mean(axis=0) for g in ids])
-        return ids[KMeans(len(ids), init=middles, n_init=1).fit_predict(P)]
-    if (old >= 0).any():
-        middles = {g: P[old == g].mean(axis=0) for g in np.unique(old[old >= 0])}
-        nearest = np.array(list(middles))[np.argmin([np.linalg.norm(P - m, axis=1) for m in middles.values()], axis=0)]
-        groups = np.where(old < 0, nearest, old)
+    first_map = (old < 0).all()
+    ids = [0] if first_map else np.unique(old[old >= 0])
+    middles = [P.mean(axis=0)] if first_map else [P[old == g].mean(axis=0) for g in ids]
+    nearest = np.array(ids)[np.argmin([np.linalg.norm(P - middle, axis=1) for middle in middles], axis=0)]
+    groups = np.where(old < 0, nearest, old)
     while len(np.unique(groups)) < wanted:
         widest = max(np.unique(groups), key=lambda g: np.square(P[groups == g] - P[groups == g].mean(axis=0)).sum())
         rows = np.flatnonzero(groups == widest)
-        half = KMeans(2, n_init=5, random_state=4).fit_predict(P[rows])
-        groups = groups.copy()
-        groups[rows[half == np.argmin(np.bincount(half))]] = next(i for i in range(len(P)) if i not in groups)
-        groups = settle(groups)
+        groups[rows[_halves(P[rows])]] = next(i for i in range(len(P)) if i not in groups)
+        groups = _settled(P, groups) if first_map else groups
     return groups
 
 
@@ -175,8 +186,7 @@ def sound_map(ids, blocks, measures, last=None):
         return {"version": 1, "tracks": {}, "groups": []}
     last = last or {"tracks": {}, "groups": []}
     before = [last["tracks"].get(tid, (np.nan, np.nan, -1)) for tid in ids]
-    X = np.hstack([standard([b[name] for b in blocks]) * weight / np.sqrt(np.size(blocks[0][name])) for name, weight in WEIGHTS.items()])
-    P = layout(X, np.array([b[:2] for b in before], float))
+    P = layout(sound_space(blocks), np.array([b[:2] for b in before], float))
     old = np.array([b[2] for b in before], int)
     groups = old if (old >= 0).all() else regroup(P, old)
     Z = standard(measures)
@@ -203,6 +213,7 @@ def write_map(out_dir):
     last = json.loads(path.read_text()) if path.exists() else None
     rows = [_load(out_dir, f) for f in sorted(out_dir.glob("*.json")) if re.fullmatch(r"[0-9a-f]{16}\.json", f.name)]
     ids, blocks, measures = zip(*rows) if rows else ((), (), ())
-    result = sound_map(ids, blocks, measures, last)
+    with threadpool_limits(1):   # on a busy computer, threads that wait for each other make this many times slower
+        result = sound_map(ids, blocks, measures, last)
     write_atomic(path, json.dumps(result, ensure_ascii=False, separators=(",", ":")))
     return result

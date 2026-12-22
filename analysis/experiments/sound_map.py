@@ -12,11 +12,10 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
-from sklearn.manifold import TSNE
+from threadpoolctl import threadpool_limits
 
-from edm_analysis import soundmap
-from edm_analysis.soundmap import PERPLEXITY, STEMS, WEIGHTS, _principal, place_features, sound_map, standard, unit, word_features
-from edm_analysis.tags import genre
+from edm_analysis.soundmap import WEIGHTS, neighbours, place_features, principal, sound_map, sound_space, standard, word_features
+from edm_analysis.tags import read_tags
 
 GENRES = ("bass house", "tech house", "afro house", "deep house", "future house", "electro house", "progressive house", "melodic house", "hip hop",
           "techno", "drum & bass", "minimal", "latin", "trance", "mainstage", "indie dance", "nu disco", "dance / pop", "dance pop", "electro pop", "house", "pop")
@@ -66,20 +65,18 @@ def main(folder):
     paths = [f for f in sorted(Path(folder).glob("*.json")) if re.fullmatch(r"[0-9a-f]{16}\.json", f.name)]
     docs = [json.loads(f.read_text()) for f in paths]
     sections = [json.loads((Path(folder) / "final" / f.name).read_text())["sections"] for f in paths]
-    songs, genres = versions([d["track"]["title"] for d in docs]), [genre_of(genre(d["track"]["path"])) for d in docs]
+    songs, genres = versions([d["track"]["title"] for d in docs]), [genre_of(read_tags(d["track"]["path"]).genre) for d in docs]
     blocks, measures = [place_features(d) for d in docs], [word_features(d, s) for d, s in zip(docs, sections)]
-    join = lambda weights: np.hstack([standard([b[k] for b in blocks]) * w / np.sqrt(np.size(blocks[0][k])) for k, w in weights.items()])
     mfcc = [np.nan_to_num(np.array(d["bars"].get("descriptors", {}).get("mfcc", np.zeros((2, 13))), float)) for d in docs]
     timbre = standard([np.concatenate([m.mean(axis=0), m.std(axis=0)]) for m in mfcc])
-    tsne = lambda X: TSNE(perplexity=PERPLEXITY, init="pca", random_state=4, n_jobs=1).fit_transform(X)
-    descriptors, bars, plain = np.hstack([standard(measures), 0.45 * timbre]), join(WEIGHTS), join(dict.fromkeys(WEIGHTS, 1.0))
+    descriptors, bars, plain = np.hstack([standard(measures), 0.45 * timbre]), sound_space(blocks), sound_space(blocks, dict.fromkeys(WEIGHTS, 1.0))
     print(f"{len(docs)} tracks, {len(songs)} with another version, {sum(map(bool, genres))} with a clear genre tag\n| way | version | genre | seconds |\n|---|---|---|---|")
     print(f"| chance | {score(np.random.default_rng(1).random((len(docs), 2)), songs, genres)} | |")
-    for name, X, draw in (("track descriptors, PCA", descriptors, _principal), ("track descriptors, t-SNE", descriptors, tsne), ("timbre only, t-SNE", timbre, tsne),
-                          ("bar data, PCA", bars, _principal), ("bar data without weights, t-SNE", plain, tsne), ("bar data, t-SNE (chosen)", bars, tsne)):
-        began = time.time()
+    for name, X, draw in (("track descriptors, PCA", descriptors, principal), ("track descriptors, t-SNE", descriptors, neighbours), ("timbre only, t-SNE", timbre, neighbours),
+                          ("bar data, PCA", bars, principal), ("bar data without weights, t-SNE", plain, neighbours), ("bar data, t-SNE (chosen)", bars, neighbours)):
+        began = time.process_time()
         P = draw(X)
-        print(f"| {name} | {score(P, songs, genres)} | {time.time() - began:.0f} |", flush=True)
+        print(f"| {name} | {score(P, songs, genres)} | {time.process_time() - began:.0f} |", flush=True)
     print("\n| added tracks | median move | 90 % move less than | tracks that change group | version | genre |\n|---|---|---|---|---|---|")
     ids, order = [f.stem for f in paths], np.random.default_rng(3).permutation(len(docs))
     part = lambda rows, last=None: sound_map([ids[i] for i in rows], [blocks[i] for i in rows], [measures[i] for i in rows], last)
@@ -93,4 +90,5 @@ def main(folder):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    with threadpool_limits(1):
+        main(sys.argv[1])

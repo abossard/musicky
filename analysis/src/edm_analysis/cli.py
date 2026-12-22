@@ -1,4 +1,4 @@
-"""edm-analysis analyze <paths> --out DIR [--jsonl]   |   edm-analysis review --out DIR"""
+"""The commands of the analysis: edm-analysis <command> --out DIR. Musicky starts `serve`; the other commands are for work on the analysis."""
 
 import argparse
 import json
@@ -11,16 +11,6 @@ from pathlib import Path
 DEFAULT_OUT = Path.home() / "Library" / "Application Support" / "QLC+" / "edm-analysis"
 
 
-def collect(paths):
-    files = []
-    for p in map(Path, paths):
-        if p.is_dir():
-            files += sorted(f for f in p.rglob("*") if f.suffix.lower() == ".mp3" and not f.name.startswith("._"))
-        elif p.suffix.lower() == ".mp3":
-            files.append(p)
-    return files
-
-
 def emit(jsonl, **msg):
     if jsonl:
         print(json.dumps(msg), flush=True)
@@ -30,26 +20,9 @@ def emit(jsonl, **msg):
         print(f"[{msg['index'] + 1}/{msg['total']}] ERROR {msg['error']}  {Path(msg['path']).name}", file=sys.stderr, flush=True)
 
 
-def update_index(out_dir, doc):
-    """One entry for each file: QLC+ finds a track by its path. An older analysis of the same file loses its entry."""
-    from .analyze import write_atomic
-
-    index_path = out_dir / "index.json"
-    index = json.loads(index_path.read_text()) if index_path.exists() else {}
-    t = doc["track"]
-    tid = t["sha256"][:16]
-    entry = {"title": t["title"], "path": t["path"], "bpm": doc["grid"]["bpm"],
-             "filename_bpm": t["filename_bpm"], "duration": t["duration"],
-             "sections": [s["label"] for s in doc["sections"]],
-             "drops": sum(e["kind"] == "drop" for e in doc["events"])}
-    if index.get(tid) == entry:
-        return
-    others = {i: e for i, e in index.items() if i == tid or e.get("path") != t["path"]}
-    write_atomic(index_path, json.dumps({**others, tid: entry}, indent=1))
-
-
 def cmd_analyze(args):
     from .analyze import analyze_track
+    from .pipeline import collect, update_index
 
     files = collect(args.paths)[: args.limit or None]
     out_dir = Path(args.out)
@@ -76,56 +49,25 @@ def cmd_analyze(args):
     return 0 if failed == 0 else 1
 
 
-def _raw_docs(out_dir):
-    """(path, document) of every raw rule analysis."""
-    import re
-
-    for f in sorted(Path(out_dir).glob("*.json")):
-        if re.fullmatch(r"[0-9a-f]{16}\.json", f.name):
-            yield f, json.loads(f.read_text())
-
-
-def _relabel(out_dir, force):
-    """Recompute the rules' sections and events from stored features where their version is old (or force); returns how many."""
-    from .analyze import STRUCTURE_VERSION, with_structure, write_atomic
-    from .archive import preserve_analysis
-
-    changed = 0
-    for f, doc in _raw_docs(out_dir):
-        if doc["analyzer"].get("structure") != STRUCTURE_VERSION or force:
-            doc = with_structure(doc)
-            preserve_analysis(f, out_dir)
-            write_atomic(f, json.dumps(doc, separators=(",", ":")))
-            update_index(out_dir, doc)
-            changed += 1
-    return changed
-
-
-def _write_finals(out_dir):
-    from .final import write_final
-
-    n = 0
-    for _, doc in _raw_docs(out_dir):
-        write_final(out_dir, doc)
-        n += 1
-    return n
-
-
 def cmd_relabel(args):
     """Recompute sections and events from stored features (no audio), e.g. after a rules change."""
+    from .pipeline import relabel, write_finals
+
     out_dir = Path(args.out)
-    changed = _relabel(out_dir, args.force)
-    _write_finals(out_dir)
+    changed = relabel(out_dir, args.force)
+    write_finals(out_dir)
     print(f"relabelled {changed} tracks")
     return 0
 
 
 def cmd_rebuild(args):
     """Rebuild every final file from the raw outputs, without audio: rules where their version is old, fusion, confidence model, finals."""
+    from .pipeline import fit_confidence, relabel, write_finals
+
     out_dir = Path(args.out)
-    changed = _relabel(out_dir, args.force)
-    _fit_confidence(out_dir, print)
-    print(f"relabelled {changed} tracks, {_write_finals(out_dir)} final files written")
+    changed = relabel(out_dir, args.force)
+    fit_confidence(out_dir, print)
+    print(f"relabelled {changed} tracks, {write_finals(out_dir)} final files written")
     return 0
 
 
@@ -149,51 +91,14 @@ def cmd_evaluate(args):
     return 0
 
 
-def _bands_text(rows):
-    from .confidence import REVIEWER_ERROR
-
-    return "  ".join(f"{b['band']}: {b['exact']:.2f} (n {b['n']}, {b['corrected']:.2f} if reviewer errs {REVIEWER_ERROR:.0%})" for b in rows if b["n"]) or "no judged Claims"
-
-
-def _fit_confidence(out_dir, say):
-    """Fit the confidence model (Gold where a group has enough, else Silver) and save it; say() reports each group's calibration. Returns the Library's analyses."""
-    from .archive import preserve
-    from .confidence import MIN_GOLD, MODEL_FILE, UNKNOWN, bands, calibration, fit, gold_rows, held_out, load_model, silver_rows, silver_without_gold
-    from .evaluate import library_docs, split_of
-    from .rounds import load_answers
-    from .vdj import DEFAULT_DB, parse_database
-
-    docs, analysed = library_docs(out_dir), library_docs(out_dir, scoped=False)
-    vdj = parse_database(DEFAULT_DB) if DEFAULT_DB.exists() else {}
-    silver = {tid: silver_rows(doc, vdj.get(doc["track"]["path"])) for tid, doc in docs.items()}
-    by_track = {}
-    for pid, a in load_answers(out_dir).items():
-        by_track.setdefault(a["track"], {})[pid] = a
-    gold = {tid: gold_rows(answers, analysed) for tid, answers in by_track.items() if tid in analysed}   # answers outside the Library stay Gold
-    part = lambda rows, split: [r for tid, rs in rows.items() if split in (None, split_of(tid)) for r in rs]
-    model = {**fit(part(silver_without_gold(silver, gold), None), part(gold, None)), "analyzer": sorted({d["analyzer"]["version"] for d in docs.values()})}
-    dev = fit(part(silver_without_gold(silver, {t: g for t, g in gold.items() if split_of(t) == "dev"}), "dev"), part(gold, "dev"))
-    for group in ("grid", "start", "label", "exists"):
-        m = model["groups"].get(group)
-        say(f"{group}: " + (f"fitted on {m['source']} ({m['n']} rows, {m['gold']} Gold answers; Gold alone from {MIN_GOLD})" if m
-                     else f"no model ({sum(r[0] == group for rows in gold.values() for r in rows)} Gold answers, no Silver): confidence is {UNKNOWN}"))
-        say("  on Gold, each track held out: " + _bands_text(bands(held_out(silver, gold, group))))
-        if m and m["source"] != "gold":
-            say("  on Silver, test half held out: " + _bands_text(calibration(dev, [r for r in part(silver, "test") if r[0] == group])))
-    previous = load_model(out_dir)
-    if previous and previous != model:
-        preserve(out_dir / MODEL_FILE, out_dir / "archive" / "models", f"fitted-{previous['fitted']}")
-    (out_dir / MODEL_FILE).write_text(json.dumps(model, indent=1))
-    return docs
-
-
 def cmd_confidence(args):
     """Fit the confidence model, report it, rewrite the Library's final files."""
     from .confidence import claims_of, load_model, with_confidence
     from .final import write_final
+    from .pipeline import fit_confidence
 
     out_dir = Path(args.out)
-    docs = _fit_confidence(out_dir, print)
+    docs = fit_confidence(out_dir, print)
     for doc in docs.values():
         write_final(out_dir, doc)
     model = load_model(out_dir)
@@ -204,83 +109,44 @@ def cmd_confidence(args):
     return 0
 
 
-def _round_inputs(out_dir):
-    from .confidence import load_model, with_confidence
-    from .evaluate import library_docs
-    from .rounds import all_rounds, load_answers
-    from .vdj import DEFAULT_DB, parse_database
-
-    model = load_model(out_dir)
-    docs = {tid: with_confidence(d, model) for tid, d in library_docs(out_dir).items()}
-    vdj = parse_database(DEFAULT_DB) if DEFAULT_DB.exists() else {}
-    return docs, vdj, load_answers(out_dir), all_rounds(out_dir)
-
-
-def _candidate_bars(out_dir, docs, bars_of):
-    """{track id: {Candidate: bars on our grid}} for the tracks a Candidate has output for."""
-    from .candidates import NAMES, load
-
-    out = {}
-    for tid, doc in docs.items():
-        loaded = {name: load(out_dir, name, tid) for name in NAMES}
-        bars = {name: bars_of(tid, doc, name, l) for name, l in loaded.items() if l is not None}
-        if bars:
-            out[tid] = bars
-    return out
-
-
-def _candidate_drops(out_dir, docs):
-    from .transform import candidate_drop_bars
-
-    return _candidate_bars(out_dir, docs, candidate_drop_bars)
-
-
-def _candidate_breakdowns(out_dir, docs):
-    from .transform import claims_candidate
-
-    return _candidate_bars(out_dir, docs, lambda tid, doc, name, loaded: sorted(
-        {c["bar"] for c in claims_candidate(tid, doc, name, loaded) if c["kind"] == "breakdown"}))
-
-
 def cmd_round(args):
     """Make the next review round, or report how the rounds went."""
-    from .rounds import make_round, report, save_round
+    from .pipeline import library_with_confidence, next_round, open_questions
+    from .rounds import all_rounds, load_answers, report
 
     out_dir = Path(args.out)
-    docs, vdj, answers, rounds = _round_inputs(out_dir)
-    if args.action in ("new", "import"):
-        open_probes = [p for p in (rounds[-1]["probes"] if rounds else []) if p["id"] not in answers]
-        if open_probes and not args.force:
-            print(f"round {rounds[-1]['round']} still has {len(open_probes)} unanswered questions (use --force)")
-            return 1
-    if args.action == "import":
-        return _import_round(out_dir, docs, rounds, answers, args.workspace)
-    if args.action == "new":
-        rnd = make_round(len(rounds) + 1, docs, vdj, answers, rounds, size=args.size, candidate_drops=_candidate_drops(out_dir, docs),
-                         candidate_breakdowns=_candidate_breakdowns(out_dir, docs))
-        save_round(out_dir, rnd)
-        counts = {}
-        for p in rnd["probes"]:
-            counts[(p["bucket"], p["theory"])] = counts.get((p["bucket"], p["theory"]), 0) + 1
-        print(f"round {rnd['round']}: {len(rnd['probes'])} questions")
-        for (bucket, theory), n in sorted(counts.items()):
-            print(f"  {bucket:<7} {theory:<12} {n}")
+    if args.action == "report":
+        print(json.dumps(report(all_rounds(out_dir), load_answers(out_dir), library_with_confidence(out_dir)), indent=1))
         return 0
-    print(json.dumps(report(rounds, answers, docs), indent=1))
+    number, still_open = open_questions(out_dir)
+    if still_open and not args.force:
+        print(f"round {number} still has {still_open} unanswered questions (use --force)")
+        return 1
+    if args.action == "import":
+        return _import_round(out_dir, args.workspace)
+    rnd = next_round(out_dir, args.size)
+    counts = {}
+    for p in rnd["probes"]:
+        counts[(p["bucket"], p["theory"])] = counts.get((p["bucket"], p["theory"]), 0) + 1
+    print(f"round {rnd['round']}: {len(rnd['probes'])} questions")
+    for (bucket, theory), n in sorted(counts.items()):
+        print(f"  {bucket:<7} {theory:<12} {n}")
     return 0
 
 
-def _import_round(out_dir, docs, rounds, answers, workspace):
+def _import_round(out_dir, workspace):
     """A round of A/B Probes where the section edits in a QLC+ workspace differ from the Analysis."""
+    from .pipeline import library_with_confidence, read_index
     from .qlc_import import import_round, workspace_edits
-    from .rounds import save_round
+    from .rounds import all_rounds, load_answers, save_round
 
     if workspace is None:
         print("round import needs --workspace", file=sys.stderr)
         return 1
     import xml.etree.ElementTree as ET
 
-    by_path = {e["path"]: tid for tid, e in json.loads((out_dir / "index.json").read_text()).items()} if (out_dir / "index.json").exists() else {}
+    docs, rounds = library_with_confidence(out_dir), all_rounds(out_dir)
+    by_path = {e["path"]: tid for tid, e in read_index(out_dir).items()}
     try:
         songs = workspace_edits(Path(workspace).read_text(), Path(workspace).absolute().parent)
     except (OSError, UnicodeDecodeError, ET.ParseError, ValueError) as e:
@@ -293,7 +159,7 @@ def _import_round(out_dir, docs, rounds, answers, workspace):
             edits.append((tid, song["pins"]))
         else:
             print(f"not in the Library: {song['path']}")
-    rnd = import_round(len(rounds) + 1, docs, edits, previous=rounds, answers=answers)
+    rnd = import_round(len(rounds) + 1, docs, edits, previous=rounds, answers=load_answers(out_dir))
     if not rnd["probes"]:
         print(f"{len(edits)} song Shows with edits, no difference the Analysis makes a Claim about that no round asked yet: no round made")
         return 0
@@ -323,6 +189,7 @@ def cmd_export(args):
 def cmd_library(args):
     """Show, set or clear the scope of the Library."""
     from .library import clear_scope, in_library, load_scope, set_scope
+    from .pipeline import read_index
 
     out_dir = Path(args.out)
     if args.action == "set" and not args.patterns:
@@ -334,7 +201,7 @@ def cmd_library(args):
         clear_scope(out_dir)
     scope = load_scope(out_dir)
     print("every analysed track is in the Library" if scope is None else "include:\n" + "\n".join(f"  {p}" for p in scope["include"]))
-    index = json.loads((out_dir / "index.json").read_text()) if (out_dir / "index.json").exists() else {}
+    index = read_index(out_dir)
     inside = sum(in_library(e["path"], scope) for e in index.values())
     print(f"{len(index)} analysed tracks: {inside} in the Library, {len(index) - inside} out")
     return 0
@@ -377,14 +244,25 @@ def cmd_compare(args):
     return 0
 
 
-def cmd_review(args):
-    from .review import prerender, serve
+def cmd_map(args):
+    """Draw the sound map of every analysed track, starting from the last one."""
+    from .soundmap import write_map
 
-    if args.prerender:
-        missing = prerender(Path(args.out))
-        print(f"{missing} clips missing" if missing else "all clips ready")
-        return 1 if missing else 0
-    serve(Path(args.out), args.port, args.ratings, lan=args.lan, pin=args.pin)
+    result = write_map(Path(args.out))
+    print(f"{len(result['tracks'])} tracks in {len(result['groups'])} groups: " + "; ".join(g["name"] for g in result["groups"]))
+    return 0
+
+
+def cmd_job(args):
+    from .job import run
+
+    return run(args.name, Path(args.out), args.folders)
+
+
+def cmd_serve(args):
+    from .service import serve
+
+    serve(Path(args.out), args.port)
     return 0
 
 
@@ -465,14 +343,20 @@ def main(argv=None):
     cp.set_defaults(func=cmd_compare)
     st = sub.add_parser("setup", help="check ffmpeg and download the models, so the first analysis needs no network")
     st.set_defaults(func=cmd_setup)
-    r = sub.add_parser("review", help="serve the rating site")
-    r.add_argument("--out", default=str(DEFAULT_OUT))
-    r.add_argument("--ratings", default=None, help="ratings file (default: <out>/ratings.json)")
-    r.add_argument("--port", type=int, default=8765)
-    r.add_argument("--lan", action="store_true", help="reachable from the local network, protected by a PIN")
-    r.add_argument("--pin", default=None, help="PIN to use (default: a stored random 6-digit PIN)")
-    r.add_argument("--prerender", action="store_true", help="make the clips of the current round and exit, without serving (exit 1 if some are missing)")
-    r.set_defaults(func=cmd_review)
+    mp = sub.add_parser("map", help="draw the sound map: similar tracks near each other, in named groups")
+    mp.add_argument("--out", default=str(DEFAULT_OUT))
+    mp.set_defaults(func=cmd_map)
+    jb = sub.add_parser("job", help="run one job of Musicky here, with a line of JSON for each step; it stops when stdin closes")
+    from .job import JOBS
+
+    jb.add_argument("name", choices=sorted(JOBS))
+    jb.add_argument("--out", default=str(DEFAULT_OUT))
+    jb.add_argument("folders", nargs="*", help="analyze: the folders with music")
+    jb.set_defaults(func=cmd_job)
+    sv = sub.add_parser("serve", help="answer Musicky over HTTP on this computer; it stops when stdin closes")
+    sv.add_argument("--out", default=str(DEFAULT_OUT))
+    sv.add_argument("--port", type=int, default=0, help="0 takes a free port; the first line on stdout is {\"port\": N}")
+    sv.set_defaults(func=cmd_serve)
     args = ap.parse_args(argv)
     return args.func(args)
 

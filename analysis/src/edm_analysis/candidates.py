@@ -191,6 +191,8 @@ def links(out_dir):
     index = json.loads((out_dir / "index.json").read_text())
     for tid, entry in index.items():
         link = folder / f"{tid}.mp3"
+        if link.is_symlink() and str(link.readlink()) != entry["path"]:   # the file moved
+            link.unlink()
         if not link.is_symlink() and Path(entry["path"]).exists():
             try:
                 link.symlink_to(entry["path"])
@@ -208,6 +210,16 @@ def name_by_track(out_dir, raw):
             if tid:
                 preserve(raw / f"{tid}.json", Path(out_dir) / "archive" / "candidates" / raw.name, "earlier")
                 f.replace(raw / f"{tid}.json")
+
+
+def installed(name):
+    """Is the program of this Candidate on this computer?"""
+    return Path(command(name, "", [])[0][0]).exists()
+
+
+def results(out_dir, name):
+    """Ids of the tracks that this Candidate has a result for."""
+    return {f.stem for f in (Path(out_dir) / "candidates" / name).glob("*.json") if TRACK_FILE.fullmatch(f.name)}
 
 
 def raw_dir(out_dir, name):
@@ -238,10 +250,10 @@ def _record(raw, unit, reason, peak, seconds, duration):
     _save_failed(raw, failed)
 
 
-def run(out_dir, name, log=print, only_asked=False, pause=0.0, library=False, guard=None, max_tracks=None, device="mps", retry_failed=False,
-        keep_going=False, max_failures_in_a_row=3):
+def run(out_dir, name, log=print, only_asked=False, pause=0.0, library=False, tracks=None, guard=None, max_tracks=None, device="mps", retry_failed=False,
+        keep_going=False, max_failures_in_a_row=3, on_progress=lambda done, total: None):
     """Run a Candidate over the tracks it has no output for, one guarded process per track (EDMFormer) or batch (see the module docstring).
-    pause: seconds of rest per track. library: only tracks inside the Library scope. max_tracks: at most this many.
+    pause: seconds of rest per track. library: only tracks inside the Library scope. tracks: only these ids. max_tracks: at most this many.
     keep_going: a failed track is recorded and the run goes on after the preflight check, until max_failures_in_a_row tracks failed in a row.
     Returns the exit code."""
     guard = guard or Guard()
@@ -258,12 +270,15 @@ def run(out_dir, name, log=print, only_asked=False, pause=0.0, library=False, gu
     inside = {tid for tid, e in index.items() if in_library(e["path"], scope)}
     failed = set() if retry_failed else set(load_failed(raw))
     # tracks of the Library first, then the ones the reviewer is asked about, so Candidates can be scored on Gold early
-    todo = sorted((p for p in folder.glob("*.mp3") if not (raw / f"{p.stem}.json").exists() and p.stem not in failed),
+    # the folder of links serves every results folder, and a file can be away: only tracks of this one that are there
+    todo = sorted((p for p in folder.glob("*.mp3") if p.stem in index and p.exists() and not (raw / f"{p.stem}.json").exists() and p.stem not in failed),
                   key=lambda p: (p.stem not in inside, p.stem not in asked, p.stem))
     if only_asked:
         todo = [p for p in todo if p.stem in asked]
     if library:
         todo = [p for p in todo if p.stem in inside]
+    if tracks is not None:
+        todo = [p for p in todo if p.stem in tracks]
     todo = todo[:max_tracks]
     skipped = len(failed & {p.stem for p in folder.glob("*.mp3")})
     log(f"{name}: {len(todo)} tracks to do" + (f", {skipped} skipped as failed earlier (--retry-failed)" if skipped else ""))
@@ -280,6 +295,7 @@ def run(out_dir, name, log=print, only_asked=False, pause=0.0, library=False, gu
         return code
 
     for unit in units:
+        on_progress(n_done + n_failed, len(todo))
         if not guard.force and (busy := preflight(*(guard.machine or read_machine)(), guard.min_free_gb, guard.max_load)):
             log(f"{name}: the Mac is busy, {busy}: nothing started, nothing killed")
             return end(EXIT_BUSY)

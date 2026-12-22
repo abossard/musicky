@@ -1,0 +1,199 @@
+"""The jobs of Musicky, each run in its own process by jobs.py.
+
+A job tells how it goes with one line of JSON on stdout: {"message": what the person reads, "progress": 0 to 1 or null, "log": a detail};
+every key is optional. The exit code is 1 when the job failed. A job stops when its stdin closes, so it never outlives Musicky.
+"""
+
+import json
+import os
+import shutil
+import signal
+import threading
+import traceback
+from pathlib import Path
+
+from . import candidates, pipeline
+from .candidates import EXIT_BUSY, Guard
+from .confidence import MODEL_FILE
+from .tags import read_tags
+
+# where a track is in its analysis when a stage starts: the stems take most of the time
+STAGES = {"hash": 0.0, "decode": 0.0, "beats": 0.05, "stems": 0.15, "descriptors": 0.2, "levels": 0.9, "structure": 0.98}
+DETECTOR_AT, FINAL_AT, MAP_AT = 0.8, 0.94, 0.96     # where the steps of `analyze` start
+# a job has the lowest priority, so other work goes on: a busy processor does not stop it, but too little memory does
+GUARD = Guard(max_load=float("inf"))
+
+
+class JobError(Exception):
+    """The job cannot be done. The message tells the person why and what to do."""
+
+
+def tell(**said):
+    if said.get("progress"):
+        said["progress"] = round(said["progress"], 3)
+    print(json.dumps(said, ensure_ascii=False), flush=True)
+
+
+def _count(n, thing="track"):
+    return f"{n} {thing}" if n == 1 else f"{n} {thing}s"
+
+
+def _are(n, thing):
+    return f"{_count(n, thing)} {'is' if n == 1 else 'are'}"
+
+
+def _name(path):
+    tags = read_tags(path)
+    return f"{tags.artist} - {tags.title}" if tags.artist and tags.title else Path(path).stem
+
+
+def _split_known(files, out_dir):
+    """(ids of the files that have an analysis, files that need one)."""
+    from .analyze import reuse
+
+    known, new = set(), []
+    for i, f in enumerate(files):
+        if i % 20 == 0:
+            tell(message=f"Musicky looks for new tracks: {i} of {len(files)}", progress=None)
+        try:
+            doc = reuse(f, out_dir)
+        except Exception as e:   # the analysis tells what is wrong with the file
+            tell(log=f"{f.name}: {type(e).__name__}: {e}")
+            doc = None
+        if doc:
+            pipeline.update_index(out_dir, doc)
+            known.add(doc["track"]["sha256"][:16])
+        else:
+            new.append(f)
+    return known, new
+
+
+def _analyze_files(files, out_dir):
+    """(ids of the new analyses, names of the files that failed). One broken file does not stop the others."""
+    from .analyze import analyze_track
+
+    ready, failed = set(), []
+    for i, f in enumerate(files):
+        try:
+            name = _name(f)
+            stage = lambda s, i=i: tell(progress=DETECTOR_AT * (i + STAGES[s]) / len(files))
+            tell(message=f"Track {i + 1} of {len(files)}: {name}", progress=DETECTOR_AT * i / len(files))
+            doc, _ = analyze_track(f, out_dir, on_stage=stage)
+            pipeline.update_index(out_dir, doc)
+            ready.add(doc["track"]["sha256"][:16])
+            tell(log=f"{name}: {doc['grid']['bpm']:.1f} BPM, {_count(len(doc['sections']), 'section')}")
+        except Exception as e:
+            failed.append(f.name)
+            tell(log=f"{f.name}: Musicky cannot analyze this file. {type(e).__name__}: {e}")
+    return ready, failed
+
+
+def _run_candidate(name, out_dir, label, start, **which):
+    """Runs one Candidate over the tracks without a result. Returns what the person has to know when some still have none, or None."""
+    code = candidates.run(out_dir, name, log=lambda line: tell(log=line), guard=GUARD, keep_going=True, **which,
+                          on_progress=lambda done, total: tell(message=f"{label}: {done} of {_count(total)}", progress=start + (FINAL_AT - start) * done / total))
+    if code == EXIT_BUSY:
+        return f"{label} did not run, because the computer has too little free memory. Close other programs, then try again."
+    return f"{label} has no result for some tracks. The log shows why." if code else None
+
+
+def _write_results(out_dir, ids):
+    """The final files of these tracks: rules, Candidates and confidence together."""
+    from .final import write_final
+
+    if not (out_dir / MODEL_FILE).exists():
+        pipeline.fit_confidence(out_dir, lambda line: tell(log=line))
+    for path, doc in pipeline.raw_docs(out_dir):
+        if path.stem in ids:
+            write_final(out_dir, doc)
+
+
+def _draw_map(out_dir):
+    from .soundmap import write_map
+
+    return write_map(out_dir)
+
+
+def analyze(out_dir, folders):
+    if shutil.which("ffmpeg") is None:
+        raise JobError("Musicky needs the program ffmpeg. Install it with: brew install ffmpeg")
+    files = pipeline.collect(folders)
+    if not files:
+        raise JobError("There are no MP3 files in this folder.")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    known, new = _split_known(files, out_dir)
+    ready, failed = _analyze_files(new, out_dir)
+    if failed and not ready | known:
+        raise JobError("Musicky cannot analyze these files. The log shows why.")
+    note, heard = None, candidates.results(out_dir, "dropdetector")
+    if candidates.installed("dropdetector"):
+        note = _run_candidate("dropdetector", out_dir, "The drop detector", DETECTOR_AT, tracks=ready | known)
+    tell(message="Musicky writes the results", progress=FINAL_AT)
+    _write_results(out_dir, ready | (candidates.results(out_dir, "dropdetector") - heard))
+    tell(message="Musicky draws the sound map", progress=MAP_AT)
+    _draw_map(out_dir)
+    done = f"{_are(len(ready), 'new track')} ready." if new else "There are no new tracks."
+    return " ".join(part for part in (done, f"{_count(len(failed), 'file')} failed. The log shows why." if failed else "", note) if part)
+
+
+def draw_map(out_dir, folders):
+    tell(message="Musicky draws the sound map")
+    groups = _draw_map(out_dir)["groups"]
+    return f"The sound map is ready. It has {_count(len(groups), 'group')}."
+
+
+def _library_candidate(name, label):
+    def work(out_dir, folders):
+        if not candidates.installed(name):
+            raise JobError(f"{label} is not on this computer.")
+        note = _run_candidate(name, out_dir, label, 0.0, library=True)
+        tell(message="Musicky writes the results", progress=FINAL_AT)
+        pipeline.write_finals(out_dir)
+        if note:
+            raise JobError(note)
+        return f"{label} is ready with all tracks."
+    return work
+
+
+def tune(out_dir, folders):
+    tell(message="Musicky learns from your answers")
+    pipeline.fit_confidence(out_dir, lambda line: tell(log=line))
+    tell(message="Musicky writes the results", progress=0.6)
+    return f"Musicky used your answers for {_count(pipeline.write_finals(out_dir))}."
+
+
+def next_round(out_dir, folders):
+    number, still_open = pipeline.open_questions(out_dir)
+    if still_open:
+        raise JobError(f"Round {number} still has {_count(still_open, 'open question')}. Answer the rest first.")
+    tell(message="Musicky looks for the best questions")
+    made = pipeline.next_round(out_dir)
+    return f"Round {made['round']} is ready with {_count(len(made['probes']), 'question')}."
+
+
+JOBS = {"analyze": analyze, "map": draw_map, "dropdetector": _library_candidate("dropdetector", "The drop detector"),
+        "allin1": _library_candidate("allin1", "allin1"), "tune": tune, "round": next_round}
+
+
+def _stop_with_parent():
+    """Stops this process like Ctrl+C when the process that started it is gone."""
+    while os.read(0, 4096):   # not sys.stdin: a thread that waits in it makes the exit of Python fail
+        pass
+    os.kill(os.getpid(), signal.SIGINT)
+
+
+def run(name, out_dir, folders):
+    for sig in (signal.SIGINT, signal.SIGTERM):   # both leave through the finally blocks, which end the programs that the job started
+        signal.signal(sig, signal.default_int_handler)
+    threading.Thread(target=_stop_with_parent, daemon=True).start()
+    try:
+        tell(message=JOBS[name](out_dir, folders), progress=1.0)
+        return 0
+    except KeyboardInterrupt:
+        return 1
+    except JobError as e:
+        tell(message=str(e))
+    except Exception:
+        traceback.print_exc()
+        tell(message="The job stopped because of an error. The log shows why.")
+    return 1

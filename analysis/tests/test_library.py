@@ -148,7 +148,7 @@ def test_the_export_covers_only_the_library(library):
 
 
 def test_answers_on_tracks_outside_the_library_still_train_the_confidence(library, monkeypatch):
-    from edm_analysis import confidence, final
+    from edm_analysis import final, pipeline
     from edm_analysis.cli import main
 
     claim = {"kind": "drop", "bar": 16, "time": 32.0, "confidence": 50}
@@ -156,7 +156,7 @@ def test_answers_on_tracks_outside_the_library_still_train_the_confidence(librar
     (library / "rounds" / "answers.json").write_text(json.dumps(
         {f"r01-p00{i}": {"answer": "yes", "round": 1, "track": t, "claim": claim} for i, t in enumerate((A, B), 1)}))
     fitted, written = [], []
-    monkeypatch.setattr(confidence, "fit", lambda silver, gold, **kw: fitted.append(gold) or {"fitted": "2026-11-12", "groups": {}})
+    monkeypatch.setattr(pipeline, "fit", lambda silver, gold, **kw: fitted.append(gold) or {"fitted": "2026-11-12", "groups": {}})
     monkeypatch.setattr(final, "write_final", lambda out, d: written.append(d["track"]["title"]))
 
     assert main(["confidence", "--out", str(library)]) == 0

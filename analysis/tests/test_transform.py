@@ -92,12 +92,12 @@ def test_candidate_drops_are_bars_on_our_grid_and_weak_ones_do_not_count(name, l
 def test_the_round_asks_about_the_drops_of_every_candidate_that_has_output(tmp_path):
     import json
 
-    from edm_analysis.cli import _candidate_drops
+    from edm_analysis.pipeline import candidate_drops
 
     for name, raw in (("dropdetector", {"drops": [{"time": 33.1, "confidence": 0.97}]}), ("allin1", {"segments": [], "downbeats": []})):
         (tmp_path / "candidates" / name).mkdir(parents=True)
         (tmp_path / "candidates" / name / f"{TID}.json").write_text(json.dumps(raw))
-    assert _candidate_drops(tmp_path, {TID: DOC, "cdcdcdcdcdcdcdcd": DOC}) == {TID: {"dropdetector": [16], "allin1": []}}
+    assert candidate_drops(tmp_path, {TID: DOC, "cdcdcdcdcdcdcdcd": DOC}) == {TID: {"dropdetector": [16], "allin1": []}}
 
 
 def test_bar_rows_line_up_levels_sources_and_gold():

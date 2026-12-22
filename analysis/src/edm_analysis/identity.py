@@ -76,5 +76,5 @@ def identify(path, out_dir):
         return note[2]
     sha = _find(path, out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    write_atomic(out_dir / NOTES_FILE, json.dumps({**notes, str(path): [*stamp, sha]}, indent=0))
+    write_atomic(out_dir / NOTES_FILE, json.dumps({**notes, str(path): [*stamp, sha]}, separators=(",", ":")))
     return sha
