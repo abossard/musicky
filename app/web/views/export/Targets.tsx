@@ -1,24 +1,31 @@
 import type { ExportTargets } from '../../../core/types';
+import { count } from '../../../core/session';
 import { act, useStore } from '../../store';
 
 const TARGETS: { target: keyof ExportTargets; name: string; text: (list: string) => string }[] = [
-  { target: 'hidden', name: 'Hidden analysis tag', text: () => 'Beats, sections, key, energy, and phase go into each MP3 file. Other players do not show them.' },
+  { target: 'hidden', name: 'Hidden tag', text: () => 'Beats, sections, key, energy, phase, and all that you changed or linked go into each MP3 file. Other players do not show them.' },
   { target: 'visible', name: 'Hashtags', text: () => 'Your tags and the phase go into the comment, such as #peak. Your other words there stay.' },
   { target: 'cues', name: 'Section cues in VirtualDJ', text: () => 'Each section gets a cue at its first beat. Your own cues stay.' },
-  { target: 'list', name: 'Set list in VirtualDJ', text: (list) => `The set becomes a list with the name “${list}”, in play order.` },
+  { target: 'list', name: 'Set list in VirtualDJ', text: (list) => `The route becomes a list with the name “${list}”, in play order. Songs that are aside go to a second list.` },
 ];
 
 export function Targets({ disabled }: { disabled: boolean }) {
   const targets = useStore((s) => s.session.state.targets);
   const name = useStore((s) => s.session.name);
+  const grids = useStore((s) => s.session.state.set.filter(({ id }) => s.person.edits[id]?.grid).length);
+  const shown = [
+    ...TARGETS,
+    // Without a beat grid of the person, there is nothing to decide.
+    ...(grids || targets.grids ? [{ target: 'grids' as const, name: 'Your beat grids in VirtualDJ', text: () => `${count(grids, 'song')} in your set ${grids === 1 ? 'has' : 'have'} a beat grid that you changed. VirtualDJ then uses your tempo and your bar 1.` }] : []),
+  ];
   return (
     <fieldset className="targets" disabled={disabled}>
       <legend>Where to write</legend>
-      {TARGETS.map(({ target, name: label, text }) => (
+      {shown.map(({ target, name: label, text }) => (
         <label key={target} className="check">
           <input
             type="checkbox"
-            checked={targets[target]}
+            checked={targets[target] === true}
             aria-describedby={`target-${target}`}
             onChange={(event) => act({ type: 'targets', targets: { ...targets, [target]: event.target.checked } })}
           />

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { afterAll, beforeEach, expect, test } from 'vitest';
 import type { HiddenTag } from '../core/types';
 import { hashOf } from './files';
-import { frameBody, parseTag, tagLength } from './id3';
+import { parseTag, tagLength } from './id3';
 import { previewMp3, readMp3Info, replaceTag, type Mp3Change } from './mp3';
 
 const FOLDER = join(import.meta.dirname, '../../.work/tests/mp3', String(process.pid));
@@ -54,16 +54,15 @@ const forms: [string, Buffer][] = [
 ];
 
 const HIDDEN: HiddenTag = {
-  musicky: 1, id: 'a1', analyzer: '2.5.3', written: '2026-12-22T10:00:00.000Z', grid: { bpm: 122, period: 0.4918, firstDownbeat: 0.31, confidence: 98 },
+  musicky: 2, id: 'a1', analyzer: '2.5.3', written: '2026-12-22T10:00:00.000Z', from: { grid: 'virtualdj', sections: 'person' }, links: [{ to: 'b2', out: 60.5, in: null, rating: 3, note: 'Σ' }], grid: { bpm: 122, period: 0.4918, firstDownbeat: 0.31, confidence: 98 },
   key: '8A', energy: 7, sections: [{ label: 'drop', start: 8, end: 16, energy: 10, confidence: 71, nominal: false }], events: [{ kind: 'drop', bar: 8, time: 16.05 }],
   bars: { energy: Array.from({ length: 300 }, (_, i) => Math.round(Math.abs(Math.sin(i)) * 100) / 100), ramp: Array(300).fill(0) }, phase: 'peak', group: 'Λ', tags: ['deep house'],
 };
 
 const read = (bytes: Buffer) => {
   const length = tagLength(bytes);
-  const parsed = parseTag(bytes.subarray(0, length));
   const own = (id: string, body: Buffer) => (id === 'COMM' && !body.includes('ID3v1')) || body.includes('Musicky');
-  return { audio: bytes.subarray(length), foreign: parsed.frames.map((f) => [f.id, frameBody(parsed, f)!] as const).filter(([id, body]) => !own(id, body)) };
+  return { audio: bytes.subarray(length), foreign: parseTag(bytes.subarray(0, length)).frames.map(({ id, body }) => [id, body!] as const).filter(([id, body]) => !own(id, body)) };
 };
 
 async function write(change: Mp3Change) {
@@ -76,7 +75,7 @@ test.each(forms)('a file with %s takes the analysis and the hashtags, and undo g
   const original = Buffer.concat([bytes, AUDIO]);
   writeFileSync(FILE, original);
   const info = await readMp3Info(FILE);
-  if (bytes.length) expect(info).toEqual({ artist: 'Juno Hale', title: 'Hold The Line', key: '8A', energy: 7, genres: ['Tech House', 'House'], cover: expect.any(String), tags: [], hidden: null });
+  if (bytes.length) expect(info).toEqual({ artist: 'Juno Hale', title: 'Hold The Line', key: '8A', energy: 7, genres: ['Tech House', 'House'], cover: expect.any(String), release: {}, tags: [], hidden: null });
 
   const { before, after, changed } = await write({ hidden: HIDDEN, tags: ['peak', 'deep house', 'a_b', 'Σ'] });
   expect(changed).toEqual(['hidden', 'tags']);

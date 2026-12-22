@@ -1,71 +1,102 @@
-import { barAt } from '../core/bars';
-import { moveToGrid } from '../core/edits';
+import { isDeepStrictEqual } from 'node:util';
+import { bpmText } from '../core/bars';
+import { compareGrids } from '../core/edits';
 import { count } from '../core/session';
-import type { Grid, HiddenTag, Section, Track, TrackChange } from '../core/types';
-import { toHashtag, type Mp3Change } from './mp3';
-import type { VirtualDjChange } from './virtualdj';
+import type { HiddenTag, Section, Track, TrackChange } from '../core/types';
+import { toHashtag, type TagPreview } from './mp3';
+import type { SongNews } from './virtualdj';
 
-/** The parts of final/<id>.json that the hidden tag needs and the library does not keep. */
-export interface FinalAnalysis {
-  analyzer?: string;
-  grid: { period: number; first_downbeat: number };
-  events: { kind: string; bar: number; time: number }[];
-  bars: { energy: number[]; ramp: number[] };
-}
-
-export interface PlaceInSet {
-  phase: string;
-  /** Name of the sound group. */
-  group: string | null;
-}
-
-/** `track` can have a beat grid of the person. All bars in the tag are bars of this grid. */
-export function hiddenTag(track: Track, final: FinalAnalysis, { phase, group }: PlaceInSet, written: string): HiddenTag {
-  const { grid, bars } = track;
-  const from: Grid = { ...grid, period: final.grid.period, firstDownbeat: final.grid.first_downbeat };
-  const isMoved = from.period !== grid.period || from.firstDownbeat !== grid.firstDownbeat;
-  const move = (values: number[]) => (isMoved ? moveToGrid(values, from, grid, bars) : values);
-  return {
-    musicky: 1,
-    id: track.id,
-    analyzer: final.analyzer ?? null,
-    written,
-    grid,
-    key: track.key,
-    energy: track.energy,
-    sections: track.sections.map(({ label, start, end, energy, confidence, nominal }): Section => ({ label, start, end, energy, confidence, nominal })),
-    events: final.events.map(({ kind, bar, time }) => ({ kind, bar: isMoved ? Math.max(0, Math.round(barAt(grid, time))) : bar, time })),
-    bars: { energy: move(final.bars.energy), ramp: move(final.bars.ramp) },
-    phase: phase || null,
-    group,
-    tags: track.tags.filter((t) => t !== phase),
-  };
-}
+/* What an export changes, in plain words. */
 
 /** The phase first, then the tags of the person. */
 export const hashtagsOf = (phase: string, tags: string[]) => [...new Set([phase, ...tags].map((t) => t.trim()).filter(Boolean))];
 
-export interface Mp3Facts {
-  id: string;
-  file: string;
-  changed: (keyof Mp3Change)[];
+export interface Mp3News {
+  changed: TagPreview['changed'];
+  /** The hidden tag in the file, and the new one. */
+  old: HiddenTag | null;
+  fresh: HiddenTag | undefined;
   hashtags: string[];
-  /** Reason that the MP3 file cannot be written, or null. */
+  /** The sections before the person changed them, in the bars of the present beat grid. */
+  original: Section[];
+}
+
+export interface Facts {
+  track: Pick<Track, 'id' | 'file' | 'duration'>;
+  aside: boolean;
+  /** Null when the track is blocked. */
+  mp3: Mp3News | null;
+  virtualDj: SongNews | undefined;
+  /** How many cues the track gets. */
+  cues: number;
+  /** Reason that the track cannot be written, or null. */
   blocked: string | null;
 }
 
-/** What changes for the track in VirtualDJ. `number` is its place in the list. */
-export type VirtualDjFacts = VirtualDjChange['songs'][number] & { cueCount: number; number: number };
+export function describeTrack({ track: { id, file, duration }, aside, mp3, virtualDj, cues, blocked }: Facts): TrackChange {
+  const words = {
+    mp3: mp3 ? [...(mp3.changed.includes('hidden') ? hiddenWords(mp3) : []), ...(mp3.changed.includes('tags') ? [mp3.hashtags.map(toHashtag).join(' ') || 'old hashtags removed'] : [])] : [],
+    virtualDj: virtualDj ? virtualDjWords(virtualDj, cues, duration) : [],
+  };
+  return {
+    id,
+    file,
+    ...(aside && { aside: true }),
+    ...words,
+    ...(virtualDj?.gridStays && { gridStays: 'VirtualDJ has no steady beat grid for this song, so yours stays in Musicky.' }),
+    blocked,
+    upToDate: !blocked && !words.mp3.length && !words.virtualDj.length,
+  };
+}
 
-export function describeTrack({ id, file, changed, hashtags, blocked }: Mp3Facts, { added, cues, place, cueCount, number }: VirtualDjFacts): TrackChange {
-  const mp3 = [
-    changed.includes('hidden') && 'analysis',
-    changed.includes('tags') && (hashtags.map(toHashtag).join(' ') || 'old hashtags removed'),
-  ].filter((word) => word !== false);
-  const virtualDj = [
+/** A section counts one time, also when the person moved its start and changed its name. */
+function countChanges(sections: Section[], original: Section[]): number {
+  const isIn = (list: Section[]) => (s: Section) => list.some((o) => o.start === s.start && o.label === s.label);
+  const [fresh, gone] = [sections.filter((s) => !isIn(original)(s)).length, original.filter((s) => !isIn(sections)(s)).length];
+  return Math.max(fresh, gone);
+}
+
+function hiddenWords({ old, fresh, original, changed }: Mp3News): string[] {
+  const now = fresh!;
+  const isNew = (part: keyof HiddenTag) => !old || !isDeepStrictEqual(old[part], now[part]);
+  const words: string[] = [];
+  if (!old) words.push('analysis');
+  if (isNew('grid')) {
+    if (now.from.grid === 'person') words.push('beat grid changed by you');
+    else if (now.from.grid === 'virtualdj') words.push('beat grid of VirtualDJ');
+    else if (old && old.from.grid !== 'analysis') words.push('original beat grid');
+  }
+  if (isNew('sections')) {
+    const changes = countChanges(now.sections, original);
+    if (now.from.sections === 'person' && changes) words.push(`${count(changes, 'section')} changed by you`);
+    else if (old?.from.sections === 'person') words.push('original sections');
+  }
+  if (isNew('links') && (old || now.links.length)) words.push(now.links.length ? count(now.links.length, 'link') : 'links removed');
+  if (words.length) return words;
+  // New hashtags name the phase and the tags already.
+  const isSaid = changed.includes('tags') && (isNew('phase') || isNew('tags'));
+  const quiet = [!isSaid && isNew('phase') && `phase ${now.phase}`, !isSaid && isNew('tags') && 'tags', isNew('group') && 'sound group'].filter((word) => word !== false);
+  return isSaid || quiet.length ? quiet : ['new analysis'];
+}
+
+function virtualDjWords({ added, cues, place, grid }: SongNews, cueCount: number, duration: number): string[] {
+  return [
     added && 'new in the collection',
     cues && count(cueCount, 'new cue'),
-    place && `place ${number}`,
-  ].filter((word) => word !== false);
-  return { id, file, mp3, virtualDj, blocked, upToDate: !blocked && !mp3.length && !virtualDj.length };
+    grid && `beat grid: ${gridWords(grid, duration)}`,
+    place != null && `place ${place}`,
+  ].filter((word): word is string => Boolean(word));
+}
+
+const EARLIER = ['', '1 beat later', '2 beats later', '1 beat earlier'];
+
+/** How the new beat grid is different from the old one. */
+function gridWords({ old, fresh }: NonNullable<SongNews['grid']>, duration: number): string {
+  const [from, to] = [old, fresh].map(({ period, phase }) => ({ bpm: 60 / period, period, firstDownbeat: phase, confidence: null }));
+  const { tempo, offset, bar1 } = compareGrids(from, to, duration);
+  const [was, now] = [from, to].map((grid) => bpmText({ grid } as Track));
+  if (bar1 == null) return `${now} BPM, before ${was}`;
+  const ms = Math.round(Math.abs(offset));
+  const words = [bar1 > 0 && `bar 1 is ${EARLIER[bar1]}`, ms > 0 && `beats ${ms} ms ${offset > 0 ? 'later' : 'earlier'}`, Math.abs(tempo) >= 0.005 && `${to.bpm.toFixed(2)} BPM`].filter((word) => word !== false);
+  return words.join(', ') || 'more exact';
 }

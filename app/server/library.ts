@@ -7,6 +7,7 @@ import { composeLibrary, type Surroundings } from './composeLibrary';
 import type { Config } from './config';
 import type { Database } from './database';
 import type { Events } from './events';
+import { createForeignTags } from './foreignTags';
 import { createLibrarySources, type TrackFile } from './librarySources';
 import type { StoredDetail, TrackRow } from './trackImport';
 import { UserError } from './userError';
@@ -51,6 +52,7 @@ export function createLibrary(db: Database, config: Config, events: Events, sour
   const dropRow = db.prepare('DELETE FROM tracks WHERE id = ?');
   const getValue = db.prepare<[string], { value: string }>('SELECT value FROM library WHERE key = ?');
   const putValue = db.prepare('INSERT OR REPLACE INTO library (key, value) VALUES (?, ?)');
+  const foreignTags = createForeignTags(db);
   const rowsById = () => new Map(allRows.all().map((r) => [r.id, r]));
 
   let library = EMPTY;
@@ -59,15 +61,18 @@ export function createLibrary(db: Database, config: Config, events: Events, sour
 
   async function importFile(file: TrackFile) {
     const loaded = await sources.load(file);
-    return loaded && [file.id, file.path, JSON.stringify(loaded.row), await compress(JSON.stringify(loaded.detail)), file.stamp];
+    return loaded && { tag: loaded.detail.hiddenTag, values: [file.id, file.path, JSON.stringify(loaded.row), await compress(JSON.stringify(loaded.detail)), file.stamp] };
   }
 
   /** Copies the changed files into the database. A track that cannot be read keeps its last good row. */
   async function importFiles(files: TrackFile[], known: ReturnType<typeof rowsById>) {
     const changed = files.filter((f) => f.stamp !== known.get(f.id)?.stamp || f.path !== known.get(f.id)?.path);
     for (let i = 0; i < changed.length; i += BATCH) {
-      const rows = await Promise.all(changed.slice(i, i + BATCH).map(importFile));
-      db.transaction(() => rows.forEach((values) => values && putRow.run(values)))();
+      const batch = changed.slice(i, i + BATCH);
+      const rows = await Promise.all(batch.map(importFile));
+      db.transaction(() => rows.forEach((row) => row && putRow.run(row.values)))();
+      const news = foreignTags.learn(rows.flatMap((row, at) => (row?.tag ? [{ track: batch[at].id, tag: row.tag }] : [])));
+      if (news) events.send({ type: 'person', ...news });
     }
     const inIndex = new Set(files.map((f) => f.id));
     db.transaction(() => [...known.keys()].forEach((id) => inIndex.has(id) || dropRow.run(id)))();

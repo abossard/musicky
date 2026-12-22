@@ -1,5 +1,6 @@
 /** The words of Musicky. Every part of the app uses these types. See docs/glossary.md. */
-import type { TrackEdit } from './edits';
+import type { GridEdit, TrackEdit } from './edits';
+import type { RunState } from './exportRun';
 import type { Link, LinkId } from './graph';
 
 export type TrackId = string;
@@ -131,12 +132,15 @@ export interface Library {
   version: string;
 }
 
-/** The analysis that travels inside the MP3 file. */
+/** The analysis and the decisions of the person that travel inside the MP3 file. */
 export interface HiddenTag {
-  musicky: 1;
+  /** The version of the form. Musicky also reads the older one. */
+  musicky: 2;
   id: TrackId;
   analyzer: string | null;
   written: string;
+  /** Who decided the beat grid and the sections. */
+  from: { grid: 'analysis' | GridEdit['source']; sections: 'analysis' | 'person' };
   grid: Grid;
   key: string | null;
   energy: number | null;
@@ -146,6 +150,8 @@ export interface HiddenTag {
   phase: string | null;
   group: string | null;
   tags: string[];
+  /** The songs that this one goes well into. */
+  links: Omit<Link, 'from'>[];
 }
 
 export interface SetItem {
@@ -160,6 +166,8 @@ export interface ExportTargets {
   visible: boolean;
   cues: boolean;
   list: boolean;
+  /** The beat grids that the person changed go to VirtualDJ. Missing in older sessions: off. */
+  grids?: boolean;
 }
 
 /** What the person wants from the route. */
@@ -292,9 +300,13 @@ export interface PersonNews {
 export interface TrackChange {
   id: TrackId;
   file: string;
-  /** Plain words for each change, such as "4 section cues added". */
+  /** The song is not on the route, so it goes to the second list. */
+  aside?: true;
+  /** Plain words for each change, such as "3 sections changed by you". */
   mp3: string[];
   virtualDj: string[];
+  /** Why a beat grid of the person does not go to VirtualDJ. */
+  gridStays?: string;
   /** Reason that the track cannot be written, or null. */
   blocked: string | null;
   upToDate: boolean;
@@ -302,25 +314,24 @@ export interface TrackChange {
 
 export interface ExportPlan {
   changes: TrackChange[];
-  /** Name of the list in VirtualDJ. */
+  /** Name of the list with the route in VirtualDJ. */
   list: string;
+  /** Name of the second list, with the songs that are aside. Null when there are none. */
+  more: string | null;
   virtualDjOpen: boolean;
 }
 
 /** Stands in `failed` for the files of VirtualDJ, which belong to no track. */
 export const VIRTUALDJ = 'VirtualDJ';
 
+/** An export that started. `exportRun.ts` has the steps of its life. */
 export interface ExportRun {
   id: number;
   at: string;
   list: string;
-  written: number;
-  /** After an undo: the files that stay as they are. The id can be VIRTUALDJ. */
-  failed: { id: TrackId; reason: string }[];
-  /** Musicky or the computer stopped during the write, so `written` and `failed` are not known. */
-  stopped: boolean;
-  undone: boolean;
-  /** The last write goes back first. An undo can run again for the files that did not go back. */
+  more: string | null;
+  state: RunState;
+  /** The last write goes back first. */
   canUndo: boolean;
 }
 

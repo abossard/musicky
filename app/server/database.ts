@@ -64,6 +64,20 @@ const MIGRATIONS: (string | ((db: Database) => void))[] = [
   ALTER TABLE steps ADD COLUMN person TEXT;   -- JSON: PersonChange, or NULL when the step changed only the session
   `,
   movePersonOutOfSessions,
+  `
+  ALTER TABLE export_runs ADD COLUMN more TEXT;                                         -- name of the second list, or NULL
+  ALTER TABLE export_runs ADD COLUMN state TEXT NOT NULL DEFAULT '{"is":"writing"}';    -- JSON: RunState
+  UPDATE export_runs SET state = CASE
+    WHEN undone THEN json_object('is', 'undone', 'written', result ->> 'written', 'failed', json(coalesce(result -> 'failed', '[]')))
+    WHEN result ->> 'stopped' THEN json_object('is', 'failed')
+    ELSE json_object('is', 'done', 'written', result ->> 'written', 'failed', json(coalesce(result -> 'failed', '[]')), 'changedFiles', json(coalesce(result -> 'canUndo', 'true'))) END;
+  ALTER TABLE export_runs DROP COLUMN result;
+  ALTER TABLE export_runs DROP COLUMN undone;
+  -- The hidden tags that this database wrote or read. A tag that is not here comes from a different library.
+  CREATE TABLE known_tags (track TEXT NOT NULL, written TEXT NOT NULL, PRIMARY KEY (track, written)) WITHOUT ROWID;
+  -- The beat grids that Musicky wrote to VirtualDJ, as own_cues for the cues.
+  CREATE TABLE own_grids (track TEXT NOT NULL, period REAL NOT NULL, phase REAL NOT NULL, PRIMARY KEY (track, period, phase)) WITHOUT ROWID;
+  `,
 ];
 
 export function openDatabase(file: string): Database {

@@ -11,6 +11,7 @@ let folder: string;
 beforeEach(() => void (folder = mkdtempSync(join(tmpdir(), 'musicky-database-'))));
 afterEach(() => rmSync(folder, { recursive: true }));
 
+const FAILED = [{ id: 'a', reason: 'The disk is full.' }];
 const NO_GROUPS = { names: {}, moves: {}, added: [] };
 const GROUPS = { names: { 1: 'Warm' }, moves: {}, added: [] };
 /** A session state before the layer of the person: tags and groups were in it, and there was no wish. */
@@ -26,7 +27,13 @@ function oldDatabase(file: string) {
     CREATE TABLE sessions (id INTEGER PRIMARY KEY, name TEXT NOT NULL, step INTEGER NOT NULL DEFAULT 0, updated TEXT NOT NULL);
     CREATE TABLE steps (session INTEGER NOT NULL, step INTEGER NOT NULL, label TEXT NOT NULL, state TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (session, step));
     CREATE TABLE snapshots (id INTEGER PRIMARY KEY, session INTEGER NOT NULL, name TEXT NOT NULL, state TEXT NOT NULL, created TEXT NOT NULL);
+    CREATE TABLE export_runs (id INTEGER PRIMARY KEY, session INTEGER, at TEXT NOT NULL, list TEXT NOT NULL, result TEXT NOT NULL, backup TEXT NOT NULL, undone INTEGER NOT NULL DEFAULT 0);
     PRAGMA user_version = 3;`);
+  const run = (result: object, undone = 0) => db.prepare("INSERT INTO export_runs (at, list, result, backup, undone) VALUES ('2026-01-01', 'Friday', ?, 'backup', ?)").run(JSON.stringify(result), undone);
+  run({ written: 3, failed: [], stopped: false, canUndo: true });
+  run({ written: 0, failed: FAILED, stopped: false, canUndo: false });
+  run({ written: 0, failed: [], stopped: true, canUndo: true });
+  run({ written: 3, failed: FAILED, stopped: false, canUndo: true }, 1);
   const session = (id: number, step: number, updated: string, states: string[]) => {
     db.prepare('INSERT INTO sessions VALUES (?, ?, ?, ?)').run(id, `Session ${id}`, step, updated);
     states.forEach((state, i) => db.prepare('INSERT INTO steps VALUES (?, ?, ?, ?, ?)').run(id, i, `step ${i}`, state, updated));
@@ -37,7 +44,7 @@ function oldDatabase(file: string) {
   db.close();
 }
 
-test('tags and groups of old sessions go to the layer of the person, and undo still works', () => {
+test('tags and groups of old sessions go to the layer of the person, undo still works, and old exports keep their history', () => {
   const file = join(folder, 'musicky.db');
   oldDatabase(file);
   const db = openDatabase(file);
@@ -55,5 +62,11 @@ test('tags and groups of old sessions go to the layer of the person, and undo st
 
   const again = openDatabase(file);
   expect(createSessions(again).person().person.groups).toEqual(NO_GROUPS);
+  expect(again.prepare<[], string>('SELECT state FROM export_runs ORDER BY id').pluck().all().map((state) => JSON.parse(state))).toEqual([
+    { is: 'done', written: 3, failed: [], changedFiles: true },
+    { is: 'done', written: 0, failed: FAILED, changedFiles: false },
+    { is: 'failed' },
+    { is: 'undone', written: 3, failed: FAILED },
+  ]);
   again.close();
 });

@@ -1,16 +1,12 @@
 import { execFile } from 'node:child_process';
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { cuesOf, findSongs, keyOf, listOf, newSong, pathsInList, replaceSongs, withCues, withOldCues, withSize, type Cue, type NewSong, type SongCue, type SongPlace } from './virtualdjXml';
-
-export { sectionCues, type Cue } from './virtualdjXml';
+import type { Grid } from '../core/types';
+import { changeSong, factsOf, findSongs, listOf, newSong, pathsInList, replaceSongs, type BeatGrid, type Cue, type NewSong, type SongFacts, type SongPlace } from './virtualdjXml';
 
 /** What Musicky reads from the VirtualDJ collection for one file. */
-export interface VirtualDjSong {
+export interface VirtualDjSong extends SongFacts {
   path: string;
-  /** As VirtualDJ writes it, such as "F#m". */
-  key: string | null;
-  cues: SongCue[];
 }
 
 /** The songs of database.xml, by real path (links resolved). An empty map when VirtualDJ is not on this computer. Fails when the file is not complete. */
@@ -18,9 +14,8 @@ export function readCollection(dir: string): Map<string, VirtualDjSong> {
   const database = readDatabase(dir) ?? '';
   const songs = new Map<string, VirtualDjSong>();
   for (const { path, real, from, to } of placesByFile(database)) {
-    const text = database.slice(from, to);
     // Old lists can add a file a second time with a detour in its path. The direct path wins.
-    if (!songs.has(real) || path === real) songs.set(real, { path: real, key: keyOf(text), cues: cuesOf(text) });
+    if (!songs.has(real) || path === real) songs.set(real, { path: real, ...factsOf(database.slice(from, to)) });
   }
   return songs;
 }
@@ -31,20 +26,41 @@ export function isVirtualDjOpen(): Promise<boolean> {
   return new Promise((resolve) => execFile('pgrep', ['-x', 'VirtualDJ'], (error) => resolve(error?.code !== NOT_FOUND)));
 }
 
-/** The VirtualDJ files that an export can change, as they are now. */
-export interface VirtualDjFiles {
-  dir: string;
-  database: string;
-  places: FilePlace[];
-  listName: string;
-  list: string | null;
-  order: string | null;
+/** What Musicky wrote for a song before. All other cues and beat grids belong to the person. */
+export interface OwnWork {
+  cues: Pick<Cue, 'name' | 'time'>[];
+  grids: BeatGrid[];
 }
 
 export interface SongWish extends NewSong {
   cues: Cue[];
-  /** Cues that Musicky wrote before. */
-  ours: Pick<Cue, 'name' | 'time'>[];
+  /** The beat grid of the person. Null: the one in VirtualDJ stays. */
+  grid: Grid | null;
+  /** The song is not on the route, so it goes to the second list. */
+  aside: boolean;
+  own: OwnWork;
+}
+
+export interface VirtualDjWish {
+  /** Name of the list with the route. The songs that are aside go to "<name>, more". */
+  name: string;
+  /** In the order of the lists. */
+  songs: SongWish[];
+  targets: { cues: boolean; list: boolean; grids?: boolean };
+  /** Did Musicky write a list with this name and these songs? A list that the person made or changed stays, and Musicky takes a different name. */
+  isOurList(name: string, songs: string[]): boolean;
+  now: Date;
+}
+
+export interface SongNews {
+  added: boolean;
+  cues: boolean;
+  /** The new place in its list, from 1, or null when the place stays. */
+  place: number | null;
+  /** The beat grid that goes away and the one that comes. */
+  grid: { old: BeatGrid; fresh: BeatGrid } | null;
+  /** The person wants to write a beat grid, but VirtualDJ has none, or one that follows a tempo that changes. */
+  gridStays: boolean;
 }
 
 export interface FileChange {
@@ -53,93 +69,144 @@ export interface FileChange {
   after: string;
 }
 
-export interface VirtualDjChange {
-  /** For each wish, in the same order. */
-  songs: { added: boolean; cues: boolean; place: boolean }[];
-  /** The paths in the new list. */
-  listed: string[];
+export interface List {
+  name: string;
+  /** The paths of the songs. */
+  songs: string[];
+}
+
+export interface VirtualDjPlan {
+  route: List;
+  /** The songs that are aside. Without songs, Musicky only empties a list from before. */
+  more: List;
+  /** For each song, in the same order. Empty when VirtualDJ is not on this computer, or when it gets nothing. */
+  songs: SongNews[];
   /** Only the files that differ. */
   files: FileChange[];
 }
 
-/** Null when VirtualDJ is not on this computer. */
-export function readVirtualDj(dir: string, listName: string): VirtualDjFiles | null {
-  const database = readDatabase(dir);
-  if (database == null) return null;
-  return { dir, database, places: placesByFile(database), listName, list: readText(listFile(dir, listName)), order: readText(join(dir, LISTS, ORDER)) };
-}
-
 /** Calculate the new VirtualDJ files for these songs. It writes nothing. */
-export function changeVirtualDj(files: VirtualDjFiles, wishes: SongWish[], targets: { cues: boolean; list: boolean }, now: Date): VirtualDjChange {
-  const { dir, database, places, listName, list, order } = files;
+export function planVirtualDj(dir: string, { name, songs: wishes, targets, isOurList, now }: VirtualDjWish): VirtualDjPlan {
+  const routeName = freeListName(dir, safeName(name), isOurList);
+  const moreName = freeListName(dir, `${routeName}, more`, isOurList);
+  const database = targets.cues || targets.list || targets.grids ? readDatabase(dir) : null;
+  if (database == null) {
+    const plain = (listName: string, aside: boolean) => ({ name: listName, songs: wishes.filter((w) => w.aside === aside).map((w) => w.path) });
+    return { route: plain(routeName, false), more: plain(moreName, true), songs: [], files: [] };
+  }
+
+  const places = placesByFile(database);
   const songs = wishes.map((wish) => {
-    const known = places.filter((p) => p.real === wish.path);
-    const withOurs = (old: string) => (targets.cues ? withCues(old, wish.cues, wish.ours) : old);
-    const changes = known.map((place) => {
-      const before = database.slice(place.from, place.to);
-      const cued = withOurs(before);
-      return { place, before, cued, text: withSize(cued, wish.size) };
-    });
+    const changes = places.filter((p) => p.real === wish.path).map((place) => changeIn(database.slice(place.from, place.to), place, wish, targets));
     const main = changes.find((c) => c.place.path === c.place.real) ?? changes[0];
+    const cues = targets.cues ? { wanted: wish.cues, ours: wish.own.cues } : undefined;
     return {
       path: main?.place.path ?? wish.path,
-      text: main?.text ?? withOurs(newSong(wish, Math.floor(now.getTime() / 1000))),
-      added: !main,
-      cues: targets.cues && (!main || changes.some((c) => c.cued !== c.before)),
+      aside: wish.aside,
+      text: main?.text ?? changeSong(newSong(wish, Math.floor(now.getTime() / 1000)), { cues }),
       changes: changes.filter((c) => c.text !== c.before),
+      added: !main,
+      cues: targets.cues && (!main || changes.some((c) => c.hasNewCues)),
+      grid: main?.grid ?? null,
+      gridStays: targets.grids === true && wish.grid != null && !main?.hasGrid,
     };
   });
-  const nextDatabase = replaceSongs(database, songs.flatMap((s) => s.changes), songs.filter((s) => s.added).map((s) => s.text));
 
-  const placesBefore = pathsInList(list ?? '');
-  const isLast = (i: number) => i === songs.length - 1;
-  const moved = songs.map((s, i) => targets.list && (placesBefore[i] !== s.path || (isLast(i) && placesBefore.length > songs.length)));
-  const nextList = moved.includes(true) ? listOf(songs.map((s) => s.text)) : list;
-  const isInOrder = order == null || order.split(/\r?\n/).includes(listName);
-  const nextOrder = !targets.list || !songs.length || isInOrder ? order : `${order.replace(/([^\n])$/, '$1\n')}${listName}\n`;
+  const list = (listName: string, members: typeof songs) => {
+    const before = readText(listFile(dir, listName));
+    const old = pathsInList(before ?? '');
+    const isLast = (i: number) => i === members.length - 1;
+    const moved = members.map((s, i) => targets.list && (old[i] !== s.path || (isLast(i) && old.length > members.length)));
+    const isEmptyNow = targets.list && !members.length && old.length > 0;
+    return { name: listName, songs: members.map((s) => s.path), members, moved, before, after: moved.includes(true) || isEmptyNow ? listOf(members.map((s) => s.text)) : before };
+  };
+  const route = list(routeName, songs.filter((s) => !s.aside));
+  const more = list(moreName, songs.filter((s) => s.aside));
+  const placeOf = (song: (typeof songs)[number]) => {
+    const { members, moved } = song.aside ? more : route;
+    const at = members.indexOf(song);
+    return moved[at] ? at + 1 : null;
+  };
 
+  const order = readText(join(dir, LISTS, ORDER));
+  const missing = [route, more].filter((l) => targets.list && l.members.length && order != null && !order.split(/\r?\n/).includes(l.name));
   const all = [
-    { path: join(dir, DATABASE), before: database, after: nextDatabase },
-    { path: listFile(dir, listName), before: list, after: nextList },
-    { path: join(dir, LISTS, ORDER), before: order, after: nextOrder },
+    { path: join(dir, DATABASE), before: database, after: replaceSongs(database, songs.flatMap((s) => s.changes), songs.filter((s) => s.added).map((s) => s.text)) },
+    ...[route, more].map(({ name: listName, before, after }) => ({ path: listFile(dir, listName), before, after })),
+    { path: join(dir, LISTS, ORDER), before: order, after: missing.length ? `${order!.replace(/([^\n])$/, '$1\n')}${missing.map((l) => `${l.name}\n`).join('')}` : order },
   ];
   return {
-    songs: songs.map((s, i) => ({ added: s.added, cues: s.cues, place: moved[i] })),
-    listed: songs.map((s) => s.path),
+    route: { name: route.name, songs: route.songs },
+    more: { name: more.name, songs: more.songs },
+    songs: songs.map((s) => ({ added: s.added, cues: s.cues, place: placeOf(s), grid: s.grid, gridStays: s.gridStays })),
     files: all.filter((f): f is FileChange => f.after != null && f.after !== f.before),
   };
 }
 
-/** The cues that Musicky wrote and the size of the file now, by real path. */
-export type OwnSongs = Map<string, { cues: SongWish['ours']; size: number }>;
+function changeIn(before: string, place: FilePlace, { cues, grid, size, own }: SongWish, targets: VirtualDjWish['targets']) {
+  const old = factsOf(before).grid;
+  const fresh = targets.grids && grid && old ? gridFor(grid, old) : null;
+  const cued = changeSong(before, { cues: targets.cues ? { wanted: cues, ours: own.cues } : undefined });
+  return { place, before, hasNewCues: cued !== before, hasGrid: old != null, grid: fresh && { old: old!, fresh }, text: changeSong(cued, { size, grid: fresh ?? undefined }) };
+}
+
+/** Seconds. Smaller differences come only from the rounding of VirtualDJ. */
+const SAME_PLACE = 0.0005;
+const SAME_PERIOD = 0.000001;
+
+/**
+ * The beat grid of Musicky as VirtualDJ writes it: with its bar 1 near the old one, because VirtualDJ can start in the middle of the song.
+ * Null when both are the same, so a beat grid that came from VirtualDJ goes back without a change.
+ */
+function gridFor({ period, firstDownbeat }: Grid, old: BeatGrid): BeatGrid | null {
+  const bar = period * 4;
+  const phase = firstDownbeat + Math.round((old.phase - firstDownbeat) / bar) * bar;
+  return Math.abs(period - old.period) < SAME_PERIOD && Math.abs(phase - old.phase) < SAME_PLACE ? null : { period, phase };
+}
+
+/** The work of Musicky and the size of the file now, by real path. */
+export type OwnSongs = Map<string, OwnWork & { size: number }>;
 
 /** What an undo does with a file that VirtualDJ saved after the export: only the work of Musicky goes away. Null when the file belongs to the person now. */
-export function withoutExport(path: string, now: string, before: string, listName: string, songs: OwnSongs): string | null {
+export function withoutExport(path: string, now: string, before: string, lists: string[], songs: OwnSongs): string | null {
   switch (basename(path)) {
     case DATABASE: {
       if (!isComplete(now)) return null;
       const old = new Map(findSongs(before).map((place) => [place.path, before.slice(place.from, place.to)]));
       const changes = placesByFile(now).flatMap((place) => {
         const own = songs.get(place.real);
-        return own ? [{ place, text: withSize(withOldCues(now.slice(place.from, place.to), old.get(place.path) ?? '', own.cues), own.size) }] : [];
+        return own ? [{ place, text: withOldWork(now.slice(place.from, place.to), old.get(place.path) ?? '', own) }] : [];
       });
       return replaceSongs(now, changes, []);
     }
     case ORDER: {
-      const isNew = !before.split(/\r?\n/).includes(listName);
-      return isNew && readText(join(dirname(path), `${listName}.vdjfolder`)) == null ? now.replace(/[^\n]*\n?/g, (line) => (line.trimEnd() === listName ? '' : line)) : now;
+      const known = before.split(/\r?\n/);
+      const gone = lists.filter((name) => !known.includes(name) && readText(join(dirname(path), `${name}.vdjfolder`)) == null);
+      return now.replace(/[^\n]*\n?/g, (line) => (gone.includes(line.trimEnd()) ? '' : line));
     }
     default:
       return null;
   }
 }
 
-/** A name that is safe as a file name. `isOurs` says if Musicky wrote a list with this name and these songs. A list that the person made or changed stays as it is. */
-export function chooseListName(dir: string, wanted: string, isOurs: (name: string, songs: string[]) => boolean): string {
+/** The song with the cues and the beat grid that it had before the export. A beat grid that the person changed in VirtualDJ later stays. */
+function withOldWork(song: string, old: string, { cues, grids, size }: OwnWork & { size: number }): string {
+  const isNear = (a: number, b: number) => Math.abs(a - b) < 0.005;
+  const before = factsOf(old);
+  const { grid } = factsOf(song);
+  const isOurs = grid && grids.some((g) => Math.abs(g.period - grid.period) < 2 * SAME_PERIOD && isNear(g.phase, grid.phase));
+  const wanted = before.cues.filter((cue) => cues.some((known) => known.name === cue.name && isNear(known.time, cue.time)));
+  return changeSong(song, { size, cues: { wanted, ours: cues }, grid: (isOurs && before.grid) || undefined });
+}
+
+const safeName = (name: string) =>
   // eslint-disable-next-line no-control-regex
-  const base = wanted.replace(/[\0-\x1f/\\:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '').slice(0, 80).trim() || 'Musicky';
+  name.replace(/[\0-\x1f/\\:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '').slice(0, 80).trim() || 'Musicky';
+
+/** The name with a number when the person has a list with this name. */
+function freeListName(dir: string, wanted: string, isOurs: VirtualDjWish['isOurList']): string {
   for (let n = 1; ; n++) {
-    const name = n === 1 ? base : `${base} ${n}`;
+    const name = n === 1 ? wanted : `${wanted} ${n}`;
     const list = readText(listFile(dir, name));
     if (list == null || isOurs(name, pathsInList(list))) return name;
   }

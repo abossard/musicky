@@ -1,8 +1,5 @@
-import { barTime } from '../core/bars';
-import { COLOR, type Grid, type Label, type Section } from '../core/types';
-
 /**
- * Calculations on the text of the VirtualDJ files. A change touches only the text of one song,
+ * Calculations on the text of the VirtualDJ files. This is the only file that knows their form. A change touches only the text of one song,
  * so all other bytes stay as VirtualDJ wrote them.
  */
 
@@ -14,6 +11,17 @@ export interface Cue {
   color: number;
 }
 
+export interface SongCue extends Cue {
+  number: number | null;
+}
+
+export interface BeatGrid {
+  /** Seconds between two beats. */
+  period: number;
+  /** The time of a beat that is a bar 1. It can be in the middle of the song. */
+  phase: number;
+}
+
 /** A song element in database.xml: the path as VirtualDJ wrote it, and its place in the text. */
 export interface SongPlace {
   path: string;
@@ -21,26 +29,36 @@ export interface SongPlace {
   to: number;
 }
 
-const ATTRIBUTES = String.raw`((?:\s+\w+="[^"]*")*)\s*`;
-const POI = new RegExp(`<Poi${ATTRIBUTES}/>`, 'g');
-/** The pads of a DJ controller show eight cues at a time. */
-const PADS = 8;
-/** VirtualDJ rounds the positions when it writes them again. */
-const SAME_PLACE = 0.005;
+/** What VirtualDJ knows about a song. */
+export interface SongFacts {
+  /** The key that VirtualDJ measured, or the one from the file tag, as VirtualDJ writes it, such as "F#m". */
+  key: string | null;
+  /** The hot cues in the order of the file. A cue without a position is an empty pad. */
+  cues: SongCue[];
+  /** Null when VirtualDJ did not analyse the song, or when its beat grid follows a tempo that changes. */
+  grid: BeatGrid | null;
+}
 
-const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'" };
-const MARKS = Object.fromEntries(Object.entries(ENTITIES).map(([entity, mark]) => [mark, entity]));
+type Known = Pick<Cue, 'name' | 'time'>;
 
-const decode = (text: string) =>
-  text.replace(/&(?:amp|lt|gt|quot|apos|#\d+|#x[\da-f]+);/gi, (e) => ENTITIES[e.toLowerCase()] ?? String.fromCodePoint(Number(e.slice(2, -1).replace(/^x/i, '0x'))));
-// eslint-disable-next-line no-control-regex
-const encode = (text: string) => text.replace(/[\0-\x1f]/g, ' ').replace(/[&<>"']/g, (mark) => MARKS[mark]);
+export interface SongChange {
+  /** Bytes. VirtualDJ finds a moved file by its name and its size. */
+  size?: number;
+  /** `ours` are the cues that Musicky wrote before: only these go away. */
+  cues?: { wanted: Cue[]; ours: Known[] };
+  /** Only for a song that has a beat grid. */
+  grid?: BeatGrid;
+}
 
-const rawAttribute = (element: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(element)?.[1];
-const attribute = (element: string, name: string) => {
-  const raw = rawAttribute(element, name);
-  return raw == null ? null : decode(raw);
-};
+export interface NewSong {
+  path: string;
+  artist: string;
+  title: string;
+  /** Seconds. */
+  duration: number;
+  /** Bytes. */
+  size: number;
+}
 
 /** A song without its end is not a song: VirtualDJ still writes the file. */
 export function findSongs(database: string): SongPlace[] {
@@ -57,93 +75,18 @@ export function findSongs(database: string): SongPlace[] {
   return songs;
 }
 
-export interface SongCue {
-  name: string;
-  time: number;
-  number: number | null;
-  color: number;
+export function factsOf(song: string): SongFacts {
+  const scan = child(song, 'Scan');
+  const [period, phase] = ['Bpm', 'Phase'].map((name) => Number(attribute(scan, name) ?? NaN));
+  const isSteady = period > 0 && Number.isFinite(phase) && attribute(scan, 'BeatGrid') == null;
+  return { key: attribute(scan, 'Key') ?? attribute(child(song, 'Tags'), 'Key'), cues: cuesOf(song), grid: isSteady ? { period, phase } : null };
 }
 
-/** The hot cues of a song, in the order of the file. A cue without a position is an empty pad. */
-export function cuesOf(song: string): SongCue[] {
-  return [...song.matchAll(POI)]
-    .filter(([poi]) => attribute(poi, 'Type') === 'cue' && attribute(poi, 'Pos') != null)
-    .map(([poi]) => ({ name: attribute(poi, 'Name') ?? '', time: Number(attribute(poi, 'Pos')), number: numberOf(poi), color: Number(attribute(poi, 'Color')) & 0xffffff }));
-}
-
-const numberOf = (poi: string) => {
-  const number = attribute(poi, 'Num');
-  return number == null ? null : Number(number);
-};
-
-const child = (song: string, name: string) => new RegExp(`<${name}${ATTRIBUTES}/?>`).exec(song)?.[0] ?? '';
-
-/** The key that VirtualDJ measured, or the one from the file tag. */
-export const keyOf = (song: string) => attribute(child(song, 'Scan'), 'Key') ?? attribute(child(song, 'Tags'), 'Key');
-
-const IMPORTANCE: Label[] = ['drop', 'breakdown', 'buildup', 'outro', 'intro'];
-
-/** One cue for each section start. A track with many sections gets the most useful ones, as many as there are pads. */
-export function sectionCues(grid: Grid, sections: Section[]): Cue[] {
-  const counts = new Map<Label, number>();
-  const cues = sections.map(({ label, start }) => {
-    const count = (counts.get(label) ?? 0) + 1;
-    counts.set(label, count);
-    const word = label[0].toUpperCase() + label.slice(1);
-    const name = label === 'intro' || label === 'outro' ? word : `${word} ${count}`;
-    return { label, name, time: Math.max(0, barTime(grid, start)), color: parseInt(COLOR[label].slice(1), 16) };
-  });
-  const chosen = new Set(cues.toSorted((a, b) => IMPORTANCE.indexOf(a.label) - IMPORTANCE.indexOf(b.label)).slice(0, PADS));
-  return cues.filter((c) => chosen.has(c)).map(({ name, time, color }) => ({ name, time, color }));
-}
-
-type Known = Pick<Cue, 'name' | 'time'>;
-const isSame = (a: Known, b: Known) => a.name === b.name && Math.abs(a.time - b.time) <= SAME_PLACE;
-
-/**
- * The text of a song with the wanted cues. `ours` are the cues that Musicky wrote before: only these go away.
- * The same text comes back when the song has the wanted cues already.
- */
-export function withCues(song: string, wanted: Cue[], ours: Known[]): string {
-  const cues = cuesOf(song);
-  const isOurs = (cue: Known) => ours.some((known) => isSame(known, cue));
-  const old = cues.filter(isOurs);
-  if (old.length === wanted.length && wanted.every((cue) => old.some((o) => isSame(o, cue)))) return song;
-
-  const open = song.endsWith('/>') ? `${song.slice(0, -2).trimEnd()}>\r\n </Song>` : song;
-  const clean = open.replace(new RegExp(`[ \\t]*<Poi${ATTRIBUTES}/>\\r?\\n?`, 'g'), (line) => (cuesOf(line).some(isOurs) ? '' : line));
-  const last = Math.max(0, ...[...clean.matchAll(POI)].map(([poi]) => numberOf(poi) ?? 0));
-  const lines = wanted.map(
-    (cue, i) => `  <Poi Name="${encode(cue.name)}" Pos="${cue.time.toFixed(6)}" Num="${last + i + 1}" Color="${0xff000000 + cue.color}" Type="cue" />\r\n`,
-  );
-  const at = placeForCues(clean);
-  return clean.slice(0, at) + lines.join('') + clean.slice(at);
-}
-
-/** The song without the work of an export: the cues of Musicky are again as in `old`, the text of the song before the export. All other data stays. */
-export function withOldCues(song: string, old: string, ours: Known[]): string {
-  return withCues(song, cuesOf(old).filter((cue) => ours.some((known) => isSame(known, cue))), ours);
-}
-
-/** VirtualDJ finds a moved file by its name and its size. */
-export const withSize = (song: string, bytes: number) => song.replace(/(\sFileSize=")\d*"/, `$1${bytes}"`);
-
-/** After the last cue, else before the other marks, else at the end of the song. */
-function placeForCues(song: string): number {
-  const lines = [...song.matchAll(/^[ \t]*<(\w+)[^\n]*\n/gm)];
-  const lastCue = lines.findLast(([line, name]) => name === 'Poi' && attribute(line, 'Type') === 'cue');
-  if (lastCue) return lastCue.index + lastCue[0].length;
-  return lines.find(([, name]) => ['Poi', 'Link', 'CustomMix'].includes(name))?.index ?? song.lastIndexOf('\n') + 1;
-}
-
-export interface NewSong {
-  path: string;
-  artist: string;
-  title: string;
-  /** Seconds. */
-  duration: number;
-  /** Bytes. */
-  size: number;
+/** The text of a song with a change. The same text comes back when the song is so already. */
+export function changeSong(song: string, { size, cues, grid }: SongChange): string {
+  let next = cues ? withCues(song, cues.wanted, cues.ours) : song;
+  if (size != null) next = next.replace(/(\sFileSize=")\d*"/, `$1${size}"`);
+  return grid ? withGrid(next, grid) : next;
 }
 
 /** A song that VirtualDJ does not know yet. VirtualDJ adds the beats and the other tags when it reads the file. */
@@ -193,3 +136,74 @@ export function listOf(songs: string[]): string {
 }
 
 export const pathsInList = (list: string) => [...list.matchAll(new RegExp(`<song${ATTRIBUTES}/>`, 'g'))].map(([, song]) => attribute(song, 'path') ?? '');
+
+// ---- Elements ----
+
+const ATTRIBUTES = String.raw`((?:\s+\w+="[^"]*")*)\s*`;
+const POI = new RegExp(`<Poi${ATTRIBUTES}/>`, 'g');
+/** VirtualDJ rounds the positions when it writes them again. */
+const SAME_PLACE = 0.005;
+
+const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'" };
+const MARKS = Object.fromEntries(Object.entries(ENTITIES).map(([entity, mark]) => [mark, entity]));
+
+const decode = (text: string) =>
+  text.replace(/&(?:amp|lt|gt|quot|apos|#\d+|#x[\da-f]+);/gi, (e) => ENTITIES[e.toLowerCase()] ?? String.fromCodePoint(Number(e.slice(2, -1).replace(/^x/i, '0x'))));
+// eslint-disable-next-line no-control-regex
+const encode = (text: string) => text.replace(/[\0-\x1f]/g, ' ').replace(/[&<>"']/g, (mark) => MARKS[mark]);
+
+const rawAttribute = (element: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(element)?.[1];
+const attribute = (element: string, name: string) => {
+  const raw = rawAttribute(element, name);
+  return raw == null ? null : decode(raw);
+};
+const child = (song: string, name: string) => new RegExp(`<${name}${ATTRIBUTES}/?>`).exec(song)?.[0] ?? '';
+
+const numberOf = (poi: string) => {
+  const number = attribute(poi, 'Num');
+  return number == null ? null : Number(number);
+};
+
+function cuesOf(song: string): SongCue[] {
+  return [...song.matchAll(POI)]
+    .filter(([poi]) => attribute(poi, 'Type') === 'cue' && attribute(poi, 'Pos') != null)
+    .map(([poi]) => ({ name: attribute(poi, 'Name') ?? '', time: Number(attribute(poi, 'Pos')), number: numberOf(poi), color: Number(attribute(poi, 'Color')) & 0xffffff }));
+}
+
+const isSame = (a: Known, b: Known) => a.name === b.name && Math.abs(a.time - b.time) <= SAME_PLACE;
+
+function withCues(song: string, wanted: Cue[], ours: Known[]): string {
+  const cues = cuesOf(song);
+  const isOurs = (cue: Known) => ours.some((known) => isSame(known, cue));
+  const old = cues.filter(isOurs);
+  if (old.length === wanted.length && wanted.every((cue) => old.some((o) => isSame(o, cue)))) return song;
+
+  const open = song.endsWith('/>') ? `${song.slice(0, -2).trimEnd()}>\r\n </Song>` : song;
+  const clean = open.replace(new RegExp(`[ \\t]*<Poi${ATTRIBUTES}/>\\r?\\n?`, 'g'), (line) => (cuesOf(line).some(isOurs) ? '' : line));
+  const last = Math.max(0, ...[...clean.matchAll(POI)].map(([poi]) => numberOf(poi) ?? 0));
+  const lines = wanted.map(
+    (cue, i) => `  <Poi Name="${encode(cue.name)}" Pos="${cue.time.toFixed(6)}" Num="${last + i + 1}" Color="${0xff000000 + cue.color}" Type="cue" />\r\n`,
+  );
+  const at = placeForCues(clean);
+  return clean.slice(0, at) + lines.join('') + clean.slice(at);
+}
+
+/** After the last cue, else before the other marks, else at the end of the song. */
+function placeForCues(song: string): number {
+  const lines = [...song.matchAll(/^[ \t]*<(\w+)[^\n]*\n/gm)];
+  const lastCue = lines.findLast(([line, name]) => name === 'Poi' && attribute(line, 'Type') === 'cue');
+  if (lastCue) return lastCue.index + lastCue[0].length;
+  return lines.find(([, name]) => ['Poi', 'Link', 'CustomMix'].includes(name))?.index ?? song.lastIndexOf('\n') + 1;
+}
+
+const setAttribute = (element: string, name: string, value: string) =>
+  rawAttribute(element, name) == null ? element.replace(/^<\w+/, `$& ${name}="${value}"`) : element.replace(new RegExp(`(\\s${name}=")[^"]*"`), `$1${value}"`);
+
+/** VirtualDJ writes the beat grid two times: in the result of its analysis, and as a mark in the song. */
+function withGrid(song: string, { period, phase }: BeatGrid): string {
+  const { grid } = factsOf(song);
+  if (!grid || (grid.period.toFixed(6) === period.toFixed(6) && grid.phase.toFixed(6) === phase.toFixed(6))) return song;
+  return song
+    .replace(child(song, 'Scan'), (scan) => setAttribute(setAttribute(scan, 'Bpm', period.toFixed(6)), 'Phase', phase.toFixed(6)))
+    .replace(POI, (poi) => (attribute(poi, 'Type') === 'beatgrid' ? setAttribute(poi, 'Pos', phase.toFixed(6)) : poi));
+}

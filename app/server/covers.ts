@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { buffer } from 'node:stream/consumers';
 import { createFileCache } from './fileCache';
-import type { Picture } from './mp3';
+import type { Picture } from './id3';
 
 /** The widths of the small pictures, in pixels. */
 export const COVER_SIZES = [96, 192, 384];

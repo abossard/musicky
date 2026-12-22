@@ -19,7 +19,7 @@ const isPlain = (v: unknown): v is Record<string, unknown> => typeof v === 'obje
 const names = list(text);
 const ids = list(text, 1);
 const set = list(shape({ id: text, phase: text, aside: optional(oneOf(true)) }));
-const targets = shape({ hidden: flag, visible: flag, cues: flag, list: flag });
+const targets = shape({ hidden: flag, visible: flag, cues: flag, list: flag, grids: optional(flag) });
 const wish = shape({ minutes: between(1, 24 * 60), energy: list(between(1, 10), 2) });
 const state = shape({ scope: names, phases: list(text, 1), set, targets, wish });
 /** A place in a song, in seconds. A beat grid can start a moment before the file. */

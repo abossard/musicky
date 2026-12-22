@@ -7,7 +7,7 @@ export const stateOf = (change: TrackChange): ChangeState => (change.blocked != 
 
 const ORDER: ChangeState[] = ['blocked', 'ready', 'current'];
 
-/** Problems first, then the order of the set. `place` is the place in the set, from 1. */
+/** Problems first, then the order of the songs. `place` is the place among these songs, from 1. */
 export const inReadingOrder = (changes: TrackChange[]) =>
   changes.map((change, i) => ({ change, state: stateOf(change), place: i + 1 })).sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || a.place - b.place);
 
@@ -32,7 +32,7 @@ export function summarize(plan: ExportPlan, targets: ExportTargets): Summary {
     current: howMany('current'),
     files: ready.filter((c) => c.mp3.length).length,
     virtualDj: ready.some((c) => c.virtualDj.length),
-    waitsForVirtualDj: plan.virtualDjOpen && (targets.cues || targets.list) && ready.length > 0,
+    waitsForVirtualDj: plan.virtualDjOpen && (targets.cues || targets.list || targets.grids === true) && ready.length > 0,
   };
 }
 

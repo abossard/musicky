@@ -1,15 +1,17 @@
 import { IconAlertTriangle, IconCheck } from '@tabler/icons-react';
 import type { KeyboardEvent } from 'react';
-import type { TrackChange, TrackId } from '../../../core/types';
+import type { ExportPlan, TrackChange, TrackId } from '../../../core/types';
 import { playOrStop } from '../../playOrStop';
 import { useStore } from '../../store';
 import { inReadingOrder } from './changes';
 
 /** All changes that a write makes, one line for each track. A click on a track plays it. */
-export function PlanTable({ changes }: { changes: TrackChange[] }) {
+export function PlanTable({ plan: { changes, more } }: { plan: ExportPlan }) {
   const byId = useStore((s) => s.byId);
   const current = useStore((s) => s.current);
-  const rows = inReadingOrder(changes);
+  const route = inReadingOrder(changes.filter((c) => !c.aside));
+  const aside = inReadingOrder(changes.filter((c) => c.aside));
+  const rows = [...route, ...aside];
   const active = rows.find((row) => row.change.id === current) ?? rows[0];
 
   const play = (id: TrackId) => {
@@ -25,8 +27,34 @@ export function PlanTable({ changes }: { changes: TrackChange[] }) {
     buttons[buttons.indexOf(event.target as HTMLButtonElement) + step]?.focus();
   };
 
+  const line = ({ change, state, place }: (typeof rows)[number]) => {
+    const track = byId.get(change.id);
+    return (
+      <tr key={change.id} data-state={state}>
+        <td>
+          <button className="quiet plan-track" aria-pressed={current === change.id} tabIndex={change.id === active.change.id ? 0 : -1} onClick={() => play(change.id)} title={change.file}>
+            <span className="plan-place">{place}</span>
+            <span className="cut">
+              <strong>{track?.title ?? change.file}</strong> <small>{track?.artist}</small>
+            </span>
+          </button>
+        </td>
+        {state === 'ready' ? (
+          <>
+            <Words words={change.mp3} />
+            <Words words={change.virtualDj} stays={change.gridStays} />
+          </>
+        ) : (
+          <td colSpan={2}>
+            {state === 'blocked' ? <IconAlertTriangle size={16} stroke={2} aria-hidden /> : <IconCheck size={16} stroke={2} aria-hidden />} {change.blocked ?? 'Up to date'}
+          </td>
+        )}
+      </tr>
+    );
+  };
+
   return (
-    <table className="plan">
+    <table className="plan" onKeyDown={onKeyDown}>
       <thead>
         <tr>
           <th scope="col">Track</th>
@@ -34,33 +62,26 @@ export function PlanTable({ changes }: { changes: TrackChange[] }) {
           <th scope="col">VirtualDJ</th>
         </tr>
       </thead>
-      <tbody onKeyDown={onKeyDown}>
-        {rows.map(({ change, state, place }) => {
-          const track = byId.get(change.id);
-          return (
-            <tr key={change.id} data-state={state}>
-              <td>
-                <button className="quiet plan-track" aria-pressed={current === change.id} tabIndex={change.id === active.change.id ? 0 : -1} onClick={() => play(change.id)} title={change.file}>
-                  <span className="plan-place">{place}</span>
-                  <span className="cut">
-                    <strong>{track?.title ?? change.file}</strong> <small>{track?.artist}</small>
-                  </span>
-                </button>
-              </td>
-              {state === 'ready' ? (
-                <>
-                  <td>{change.mp3.join(', ')}</td>
-                  <td>{change.virtualDj.join(', ')}</td>
-                </>
-              ) : (
-                <td colSpan={2}>
-                  {state === 'blocked' ? <IconAlertTriangle size={16} stroke={2} aria-hidden /> : <IconCheck size={16} stroke={2} aria-hidden />} {change.blocked ?? 'Up to date'}
-                </td>
-              )}
-            </tr>
-          );
-        })}
-      </tbody>
+      <tbody>{route.map(line)}</tbody>
+      {aside.length > 0 && (
+        <tbody>
+          <tr className="plan-aside">
+            <th scope="rowgroup" colSpan={3}>Aside{more && <small>These songs go to the second list, “{more}”.</small>}</th>
+          </tr>
+          {aside.map(line)}
+        </tbody>
+      )}
     </table>
+  );
+}
+
+/** One line. The full text is in the tip when the line is too short for it. */
+function Words({ words, stays }: { words: TrackChange['mp3']; stays?: string }) {
+  const text = words.join(', ');
+  return (
+    <td className="cut" title={[text, stays].filter(Boolean).join('. ')}>
+      {text}
+      {stays && <small>{text && ' '}Your beat grid stays in Musicky.</small>}
+    </td>
   );
 }

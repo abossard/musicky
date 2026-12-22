@@ -1,6 +1,6 @@
 import { IconChevronRight } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
-import { barTime, clock } from '../../../core/bars';
+import { barAt, barTime, clock } from '../../../core/bars';
 import type { ExportRun, HiddenTag as Tag, Track, TrackDetail } from '../../../core/types';
 import { api } from '../../api';
 import { COLOR } from '../../draw/strip';
@@ -36,12 +36,17 @@ function Content({ track, runs }: { track: Track; runs: ExportRun[] }) {
   return <Readable tag={detail.hiddenTag} />;
 }
 
+const FROM = { analysis: 'from the analysis', virtualdj: 'from VirtualDJ', person: 'changed by you' };
+const RATING = { 1: 'works', 2: 'good', 3: 'magic' };
+
 const day = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 function Readable({ tag }: { tag: Tag }) {
+  const byId = useStore((s) => s.byId);
   const facts: [string, string | null][] = [
     ['Written', day.format(new Date(tag.written))],
-    ['Tempo', `${Math.round(tag.grid.bpm * 100) / 100} BPM, bar 1 at ${tag.grid.firstDownbeat.toFixed(2)} seconds`],
+    ['Tempo', `${Math.round(tag.grid.bpm * 100) / 100} BPM, bar 1 at ${tag.grid.firstDownbeat.toFixed(2)} seconds, ${FROM[tag.from.grid]}`],
+    ['Sections', FROM[tag.from.sections]],
     ['Key', tag.key],
     ['Energy', tag.energy == null ? null : String(tag.energy)],
     ['Phase', tag.phase],
@@ -78,6 +83,21 @@ function Readable({ tag }: { tag: Tag }) {
           ))}
         </tbody>
       </table>
+      {tag.links.length > 0 && (
+        <>
+          <h4>Goes well into</h4>
+          <ul>
+            {tag.links.map((link) => (
+              <li key={link.to}>
+                {byId.get(link.to)?.title ?? 'A song that is not in this library'}
+                <small className="dim">
+                  {[RATING[link.rating], link.out != null && `from bar ${Math.round(barAt(tag.grid, link.out)) + 1}`, link.note].filter(Boolean).join(', ')}
+                </small>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </>
   );
 }

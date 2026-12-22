@@ -1,5 +1,6 @@
 import { IconArrowBackUp } from '@tabler/icons-react';
 import { useState } from 'react';
+import type { Failure } from '../../../core/exportRun';
 import { count } from '../../../core/session';
 import { VIRTUALDJ, type ExportRun } from '../../../core/types';
 import { Dialog } from '../../Dialog';
@@ -8,6 +9,12 @@ import { useStore } from '../../store';
 import { undoWrite } from './exporter';
 
 const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+function describeRun({ state, list }: ExportRun): string {
+  if (state.is === 'failed') return `Musicky stopped during the write for “${list}”`;
+  const written = 'written' in state && state.written != null ? `${count(state.written, 'track')} written` : 'Files written';
+  return `${written} for “${list}”${state.is === 'undone' ? ', undone' : ''}`;
+}
 
 /** All writes, the newest first. */
 export function History({ runs, disabled }: { runs: ExportRun[]; disabled: boolean }) {
@@ -26,15 +33,15 @@ export function History({ runs, disabled }: { runs: ExportRun[]; disabled: boole
             <span>
               {date.format(new Date(run.at))}
               <small className="cut">
-                {run.stopped ? 'Musicky stopped during the write' : `${count(run.written, 'track')} written`} for “{run.list}”{run.undone && ', undone'}
+                {describeRun(run)}
               </small>
             </span>
             {run.canUndo && (
               <button disabled={disabled} onClick={() => setAsked(run)}>
-                <IconArrowBackUp size={18} stroke={1.75} aria-hidden /> {run.undone ? 'Undo the rest' : 'Undo this write'}
+                <IconArrowBackUp size={18} stroke={1.75} aria-hidden /> {run.state.is === 'undone' ? 'Undo the rest' : 'Undo this write'}
               </button>
             )}
-            {run.failed.length > 0 && <Failed run={run} />}
+            {'failed' in run.state && run.state.failed.length > 0 && <Failed files={run.state.failed} title={run.state.is === 'undone' ? 'These did not go back:' : 'These did not change:'} />}
           </li>
         ))}
       </ul>
@@ -54,15 +61,15 @@ export function History({ runs, disabled }: { runs: ExportRun[]; disabled: boole
 }
 
 /** The files that the write, or its undo, could not change. */
-function Failed({ run }: { run: ExportRun }) {
+function Failed({ files, title }: { files: Failure[]; title: string }) {
   const byId = useStore((s) => s.byId);
   const nameOf = (id: string) => (id === VIRTUALDJ ? id : (byId.get(id)?.title ?? 'A track that left the library'));
   return (
     <div className="history-failed">
-      <small>{run.undone ? 'These did not go back:' : 'These did not change:'}</small>
+      <small>{title}</small>
       <ul>
         {/* One track, and also VirtualDJ, can be there more than one time. */}
-        {run.failed.map(({ id, reason }, i) => <li key={i}><strong>{nameOf(id)}</strong>: {reason}</li>)}
+        {files.map(({ id, reason }, i) => <li key={i}><strong>{nameOf(id)}</strong>: {reason}</li>)}
       </ul>
     </div>
   );
