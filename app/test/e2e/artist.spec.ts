@@ -6,11 +6,15 @@ import { inSet, newSession, openStep } from './work';
 /* The server asks a service of the tests, never the internet. `fixtures/services.ts` has the answers. */
 
 const page_ = (page: Page, name: string) => page.getByRole('dialog', { name });
-const track = (page: Page, title: string) => page.locator('.result', { hasText: title });
+/** The list shows only the rows on the screen, so the search brings the track there. */
+async function find(page: Page, title: string) {
+  await page.getByRole('searchbox', { name: 'Search' }).fill(title);
+  return page.locator('.result', { hasText: title });
+}
 
 test('from a name to all tracks of the artist, to the set, and to the map', async ({ page, request, isMobile }) => {
   await openStep(page, (await newSession(request, 'Artist test')).id, 'explore');
-  await track(page, 'Signal Loss').getByRole('button', { name: 'Kassette 9', exact: true }).click();
+  await (await find(page, 'Signal Loss')).getByRole('button', { name: 'Kassette 9', exact: true }).click();
   const artist = page_(page, 'Kassette 9');
   // The own track, the one together with a different artist, and the remix.
   await expect(artist).toContainText('3 tracks');
@@ -29,6 +33,7 @@ test('from a name to all tracks of the artist, to the set, and to the map', asyn
   await page.getByRole('button', { name: 'Back' }).click();
   await artist.getByRole('button', { name: 'Show on the map' }).click();
   await expect(artist).toHaveCount(0);
+  // The search before is gone.
   await expect(page.getByRole('region', { name: 'Find tracks' }).getByRole('status')).toHaveText('3 tracks');
   await page.getByRole('group', { name: 'Filters that are on' }).getByRole('button', { name: 'Kassette 9' }).click();
   await expect(page.getByRole('region', { name: 'Find tracks' }).getByRole('status')).toHaveText('14 tracks');
@@ -40,6 +45,7 @@ test('from a name to all tracks of the artist, to the set, and to the map', asyn
   await expect(page_(page, 'Juno Hale')).toHaveCount(0);
 
   if (isMobile) return; // A finger has no pointer that can rest on a dot.
+  await page.getByRole('searchbox', { name: 'Search' }).fill('');
   const { tracks } = (await (await request.get('/api/library')).json()) as Library;
   const { x, y } = tracks.find((t) => t.title === 'Rooftop Runner')!;
   const map = page.getByRole('img', { name: /Sound map/ });
@@ -54,7 +60,7 @@ test('from a name to all tracks of the artist, to the set, and to the map', asyn
 test('pictures and texts come after a yes, and the picture of the file can come back', async ({ page, request }) => {
   await request.post('/api/online', { data: { allowed: false } });
   await openStep(page, (await newSession(request, 'Online test')).id, 'explore');
-  await track(page, 'Hold The Line').getByRole('button', { name: 'Juno Hale' }).click();
+  await (await find(page, 'Hold The Line')).getByRole('button', { name: 'Juno Hale' }).click();
   const artist = page_(page, 'Juno Hale');
   await expect(artist).toContainText('Musicky does not ask for pictures and texts.');
   await artist.getByRole('button', { name: 'Turn on' }).click();
@@ -67,7 +73,7 @@ test('pictures and texts come after a yes, and the picture of the file can come 
   await artist.getByRole('button', { name: 'Close' }).click();
 
   // The file of this song has no picture.
-  await track(page, 'Glasshouse').click();
+  await (await find(page, 'Glasshouse')).click();
   const cover = page.locator('.deck').getByRole('button', { name: 'Show the picture and the album' });
   await expect(cover.locator('img')).toBeVisible({ timeout: 20_000 });
   await cover.click();
