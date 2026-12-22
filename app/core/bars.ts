@@ -28,3 +28,6 @@ export function clock(seconds: number): string {
   const ss = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(mm).padStart(2, '0')}:${ss}` : `${mm}:${ss}`;
 }
+
+/** From this level on, a voice sings in the bar. Below it, there are only rests that the split into stems leaves. */
+export const SINGS = 5;
