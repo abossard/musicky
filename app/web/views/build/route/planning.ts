@@ -24,12 +24,12 @@ export interface Planning {
   subscribe(listener: () => void): () => void;
   /** With `isDone`, the gesture is at its end, so the route stays when it is there. */
   shape(change: Partial<Wish>, isDone: boolean): void;
-  /** A different route for the same wish. */
-  another(): void;
+  /** A route for the same wish that is not the present one, and none of the ones before it. */
+  another(present: TrackId[]): void;
 }
 
-/** Each new number is a different route for the same wish. It stays, so the next route is new again. */
-let variant = 0;
+/** The routes that the person had for the present wish. A plan ends when its route is in the set, so they are not a part of it. */
+let seen: TrackId[][] = [];
 
 /** With `keep`, the end of each gesture keeps the route, so the plan is empty again. */
 export function createPlanning(wish: Wish, songs: () => Songs, keep?: (wish: Wish, route: TrackId[]) => void): Planning {
@@ -43,7 +43,7 @@ export function createPlanning(wish: Wish, songs: () => Songs, keep?: (wish: Wis
   async function find(isDone: boolean) {
     const { pool, graph, phaseOf } = songs();
     const asked = plan.wish;
-    const route = await planRoute(pool, graph, { length: asked.minutes * 60, energy: asked.energy, phaseOf, variant });
+    const route = await planRoute(pool, graph, { length: asked.minutes * 60, energy: asked.energy, phaseOf, not: seen });
     if (!route) return;
     update({ route });
     if (!keep || !isDone || plan.wish !== asked) return;
@@ -58,11 +58,12 @@ export function createPlanning(wish: Wish, songs: () => Songs, keep?: (wish: Wis
       return () => void listeners.delete(listener);
     },
     shape(change, isDone) {
+      seen = [];
       update({ wish: { ...plan.wish, ...change } });
       void find(isDone);
     },
-    another() {
-      variant++;
+    another(present) {
+      seen = [...seen, present];
       void find(true);
     },
   };

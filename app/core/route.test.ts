@@ -81,9 +81,10 @@ describe('findRoute', () => {
     expect(route.slice(1).every((t, i) => linked.link(route[i].id, t.id))).toBe(true);
   });
 
-  test('a variant is a different route', () => {
-    const [one, two] = [0, 1].map((variant) => findRoute(many, none, { length: minutes(60), energy: LINE, variant }));
-    expect(two.filter((t) => one.includes(t)).length).toBeLessThan(one.length * 0.8);
+  test.each([['many songs', many, 60, 5], ['few songs', pool, 14, 5], ['no other way', pool.slice(0, 1), 5, 1]])('each new route is different from the ones before: %s', (_, songs, length, wanted) => {
+    const not: string[][] = [];
+    for (let i = 0; i < 5; i++) not.push(findRoute(songs, none, { length: minutes(length), energy: LINE, not }).map((t) => t.id));
+    expect(new Set(not.map(String)).size).toBe(wanted);
   });
 
   test('with few songs that fit, the route is long and not good', () => {

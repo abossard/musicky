@@ -54,8 +54,8 @@ export interface RouteWish {
   phaseOf?: ReadonlyMap<TrackId, number>;
   /** Use only links of the person. */
   onlyLinks?: boolean;
-  /** Any other number gives a different good route. */
-  variant?: number;
+  /** The routes that the person saw already. The new one is different when there is another way, and it takes other songs first. */
+  not?: TrackId[][];
 }
 
 /** A link of the person counts more than each calculated reason: they heard it. */
@@ -74,8 +74,8 @@ const COST = {
   short: 3,
   /** At the end: for the part of the wished length that is missing or too much. A route with some bad steps is better than half a route. */
   length: 80,
-  /** The random part that makes a different route. */
-  variant: 1.2,
+  /** For each time that the song was on a route that the person saw already. */
+  seen: 1,
 };
 /** A song shorter than this is short, in seconds. */
 const SHORT = 75;
@@ -84,6 +84,8 @@ const SHORT = 75;
 const WALKS = 60;
 const SAME_END = 4;
 const WAYS = 8;
+/** The search for a different route stops after this number of routes that the person knows. */
+const TRIES = 10;
 /** The quick look finds this number of candidates. The change and the voices of each one need the slow look. */
 const LOOKS = 14;
 
@@ -138,13 +140,6 @@ function exactCost(from: number, to: number, link: Link | undefined, { songs, ex
   return known;
 }
 
-/** A number from 0 to 1 that looks random and is the same each time. */
-function chance(text: string, variant: number): number {
-  let hash = variant * 2654435761;
-  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
-  return ((hash ^ (hash >>> 15)) >>> 0) / 2 ** 32;
-}
-
 const has = (walk: Walk, name: string, names: string[]) => {
   for (let w: Walk | null = walk; w; w = w.before) if (names[w.song] === name) return true;
   return false;
@@ -154,21 +149,36 @@ const has = (walk: Walk, name: string, names: string[]) => {
  * A good walk through the pool for a length and an energy line. It follows the links, the phases go forward, and where there is no link
  * it takes the song that fits. An empty list when there is no song.
  */
-export function findRoute(pool: Track[], graph: Graph, { length, energy, start, phaseOf, onlyLinks = false, variant = 0 }: RouteWish): Track[] {
+export function findRoute(pool: Track[], graph: Graph, wish: RouteWish): Track[] {
+  const { not = [] } = wish;
+  const known = new Set(not.map(String));
+  const seen = new Map<TrackId, number>();
+  const count = (ids: TrackId[]) => ids.forEach((id) => seen.set(id, (seen.get(id) ?? 0) + 1));
+  not.forEach(count);
+  for (let tries = 1; ; tries++) {
+    const route = search(pool, graph, wish, seen);
+    const ids = route.map((t) => t.id);
+    if (tries === TRIES || !known.has(String(ids))) return route;
+    count(ids);
+  }
+}
+
+/** `seen`: how many times each song was on a route that the person saw. */
+function search(pool: Track[], graph: Graph, { length, energy, start, phaseOf, onlyLinks = false }: RouteWish, seen: ReadonlyMap<TrackId, number>): Track[] {
   const prepared = prepare(pool, graph);
   const { songs, names, places } = prepared;
   const phase = songs.map((t) => phaseOf?.get(t.id) ?? 0);
   // A phase gets the same part of the route as it has of the songs.
   const partOf = (count: (p: number) => boolean) => phase.filter(count).length / phase.length;
   const parts = new Map([...new Set(phase)].map((p) => [p, { from: partOf((other) => other < p), to: partOf((other) => other <= p) }]));
-  const noise = songs.map((t) => (variant ? chance(t.id, variant) * COST.variant : 0));
+  const old = songs.map((t) => (seen.get(t.id) ?? 0) * COST.seen);
   const seconds = (song: number, bars: number) => bars * barLength(songs[song].grid);
   /** How far the song is from the line and from its phase at this time. */
   const away = (song: number, time: number, weight = 1) => {
     const part = time / length;
     const off = places[song] - goalAt(energy, part);
     const { from, to } = parts.get(phase[song])!;
-    return off * off * COST.energy * weight + Math.max(0, from - part, part - to) * 10 * COST.phase + noise[song];
+    return off * off * COST.energy * weight + Math.max(0, from - part, part - to) * 10 * COST.phase + old[song];
   };
 
   function goOn(walk: Walk): Walk[] {

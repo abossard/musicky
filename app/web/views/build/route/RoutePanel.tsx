@@ -42,7 +42,7 @@ export function RoutePanel({ planning, byId, graph, route, children }: RoutePane
       </dl>
       <div className="row">
         <button className="go" onClick={() => planning.shape({}, true)}><IconRoute size={18} stroke={1.75} />Find a route</button>
-        <button onClick={planning.another}><IconArrowsShuffle size={18} stroke={1.75} />Another one</button>
+        <button onClick={() => planning.another(planned)}><IconArrowsShuffle size={18} stroke={1.75} />Another one</button>
       </div>
       {open > 0 && <button className="route-tour" onClick={startTour}><IconHeadphones size={18} stroke={1.75} />{count(open, 'change')} to hear</button>}
     </aside>
