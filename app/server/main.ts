@@ -12,7 +12,7 @@ if (config.production) {
   const { createServer } = await import('vite');
   const vite = await createServer({ cacheDir: join(config.home, 'vite'), server: { middlewareMode: true, hmr: { server: server.server } } });
   server.use((req, res, next) => (req.url?.startsWith('/api/') ? next() : vite.middlewares(req, res, next)));
-  server.addHook('onClose', () => vite.close());
+  server.addHook('preClose', () => vite.close()); // Its open sockets keep the server alive.
 }
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void server.close().then(() => process.exit(0)));
