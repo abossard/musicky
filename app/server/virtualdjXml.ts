@@ -61,13 +61,14 @@ export interface SongCue {
   name: string;
   time: number;
   number: number | null;
+  color: number;
 }
 
 /** The hot cues of a song, in the order of the file. A cue without a position is an empty pad. */
 export function cuesOf(song: string): SongCue[] {
   return [...song.matchAll(POI)]
     .filter(([poi]) => attribute(poi, 'Type') === 'cue' && attribute(poi, 'Pos') != null)
-    .map(([poi]) => ({ name: attribute(poi, 'Name') ?? '', time: Number(attribute(poi, 'Pos')), number: numberOf(poi) }));
+    .map(([poi]) => ({ name: attribute(poi, 'Name') ?? '', time: Number(attribute(poi, 'Pos')), number: numberOf(poi), color: Number(attribute(poi, 'Color')) & 0xffffff }));
 }
 
 const numberOf = (poi: string) => {
@@ -118,6 +119,14 @@ export function withCues(song: string, wanted: Cue[], ours: Known[]): string {
   const at = placeForCues(clean);
   return clean.slice(0, at) + lines.join('') + clean.slice(at);
 }
+
+/** The song without the work of an export: the cues of Musicky are again as in `old`, the text of the song before the export. All other data stays. */
+export function withOldCues(song: string, old: string, ours: Known[]): string {
+  return withCues(song, cuesOf(old).filter((cue) => ours.some((known) => isSame(known, cue))), ours);
+}
+
+/** VirtualDJ finds a moved file by its name and its size. */
+export const withSize = (song: string, bytes: number) => song.replace(/(\sFileSize=")\d*"/, `$1${bytes}"`);
 
 /** After the last cue, else before the other marks, else at the end of the song. */
 function placeForCues(song: string): number {

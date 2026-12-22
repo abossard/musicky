@@ -1,10 +1,10 @@
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { hashOf, replaceFile } from './files';
+import { hashOf, removeLeftover, replaceFile } from './files';
 import { replaceTag } from './mp3';
 
 /** One write that an undo can take back. */
-interface Entry {
+export interface Entry {
   /** Track, or the name of the program for its own files. */
   id: string;
   path: string;
@@ -49,4 +49,20 @@ export async function readBackup(folder: string): Promise<Entry[]> {
 /** Put the bytes from before the write back. Refuses when a different program changed the file after the write. */
 export async function putBack(folder: string, entry: Entry): Promise<void> {
   await put(entry, entry.after, entry.before ? await readFile(join(folder, entry.before)) : null);
+}
+
+/** Undo for a file that a different program saved after the write. `change` takes only the work of Musicky out of it, or gives null to leave the file. The backup keeps the file as it was. */
+export async function repair(folder: string, entry: Entry, change: (now: string, before: string) => string | null): Promise<boolean> {
+  if (entry.part !== 'file' || !entry.before) return false;
+  const now = await readFile(entry.path);
+  const next = change(now.toString(), (await readFile(join(folder, entry.before))).toString());
+  if (next == null) return false;
+  await writeFile(join(folder, `${entry.before}.later`), now, { flush: true });
+  await replaceFile(entry.path, hashOf(now), Buffer.from(next));
+  return true;
+}
+
+/** Remove the copies beside the files of this backup. Only a crash leaves them. */
+export async function removeLeftovers(folder: string): Promise<void> {
+  for (const { path } of await readBackup(folder)) await removeLeftover(path);
 }

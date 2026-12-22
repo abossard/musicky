@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { cuesOf, findSongs, keyOf, listOf, newSong, pathsInList, replaceSongs, withCues, type Cue, type NewSong, type SongCue, type SongPlace } from './virtualdjXml';
+import { cuesOf, findSongs, keyOf, listOf, newSong, pathsInList, replaceSongs, withCues, withOldCues, withSize, type Cue, type NewSong, type SongCue, type SongPlace } from './virtualdjXml';
 
 export { sectionCues, type Cue } from './virtualdjXml';
 
@@ -56,6 +56,8 @@ export interface FileChange {
 export interface VirtualDjChange {
   /** For each wish, in the same order. */
   songs: { added: boolean; cues: boolean; place: boolean }[];
+  /** The paths in the new list. */
+  listed: string[];
   /** Only the files that differ. */
   files: FileChange[];
 }
@@ -72,13 +74,18 @@ export function changeVirtualDj(files: VirtualDjFiles, wishes: SongWish[], targe
   const { dir, database, places, listName, list, order } = files;
   const songs = wishes.map((wish) => {
     const known = places.filter((p) => p.real === wish.path);
-    const text = (old: string) => (targets.cues ? withCues(old, wish.cues, wish.ours) : old);
-    const changes = known.map((place) => ({ place, before: database.slice(place.from, place.to) })).map((c) => ({ ...c, text: text(c.before) }));
+    const withOurs = (old: string) => (targets.cues ? withCues(old, wish.cues, wish.ours) : old);
+    const changes = known.map((place) => {
+      const before = database.slice(place.from, place.to);
+      const cued = withOurs(before);
+      return { place, before, cued, text: withSize(cued, wish.size) };
+    });
     const main = changes.find((c) => c.place.path === c.place.real) ?? changes[0];
     return {
       path: main?.place.path ?? wish.path,
-      text: main?.text ?? text(newSong(wish, Math.floor(now.getTime() / 1000))),
+      text: main?.text ?? withOurs(newSong(wish, Math.floor(now.getTime() / 1000))),
       added: !main,
+      cues: targets.cues && (!main || changes.some((c) => c.cued !== c.before)),
       changes: changes.filter((c) => c.text !== c.before),
     };
   });
@@ -97,18 +104,44 @@ export function changeVirtualDj(files: VirtualDjFiles, wishes: SongWish[], targe
     { path: join(dir, LISTS, ORDER), before: order, after: nextOrder },
   ];
   return {
-    songs: songs.map((s, i) => ({ added: s.added, cues: targets.cues && (s.added || s.changes.length > 0), place: moved[i] })),
+    songs: songs.map((s, i) => ({ added: s.added, cues: s.cues, place: moved[i] })),
+    listed: songs.map((s) => s.path),
     files: all.filter((f): f is FileChange => f.after != null && f.after !== f.before),
   };
 }
 
-/** A name that is safe as a file name. `isOurs` says if Musicky made the list with this name. A list of the person stays as it is. */
-export function chooseListName(dir: string, wanted: string, isOurs: (name: string) => boolean): string {
+/** The cues that Musicky wrote and the size of the file now, by real path. */
+export type OwnSongs = Map<string, { cues: SongWish['ours']; size: number }>;
+
+/** What an undo does with a file that VirtualDJ saved after the export: only the work of Musicky goes away. Null when the file belongs to the person now. */
+export function withoutExport(path: string, now: string, before: string, listName: string, songs: OwnSongs): string | null {
+  switch (basename(path)) {
+    case DATABASE: {
+      if (!isComplete(now)) return null;
+      const old = new Map(findSongs(before).map((place) => [place.path, before.slice(place.from, place.to)]));
+      const changes = placesByFile(now).flatMap((place) => {
+        const own = songs.get(place.real);
+        return own ? [{ place, text: withSize(withOldCues(now.slice(place.from, place.to), old.get(place.path) ?? '', own.cues), own.size) }] : [];
+      });
+      return replaceSongs(now, changes, []);
+    }
+    case ORDER: {
+      const isNew = !before.split(/\r?\n/).includes(listName);
+      return isNew && readText(join(dirname(path), `${listName}.vdjfolder`)) == null ? now.replace(/[^\n]*\n?/g, (line) => (line.trimEnd() === listName ? '' : line)) : now;
+    }
+    default:
+      return null;
+  }
+}
+
+/** A name that is safe as a file name. `isOurs` says if Musicky wrote a list with this name and these songs. A list that the person made or changed stays as it is. */
+export function chooseListName(dir: string, wanted: string, isOurs: (name: string, songs: string[]) => boolean): string {
   // eslint-disable-next-line no-control-regex
   const base = wanted.replace(/[\0-\x1f/\\:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '').slice(0, 80).trim() || 'Musicky';
   for (let n = 1; ; n++) {
     const name = n === 1 ? base : `${base} ${n}`;
-    if (isOurs(name) || readText(listFile(dir, name)) == null) return name;
+    const list = readText(listFile(dir, name));
+    if (list == null || isOurs(name, pathsInList(list))) return name;
   }
 }
 
@@ -130,13 +163,14 @@ function readBytes(path: string): Buffer | null {
 
 const readText = (path: string) => readBytes(path)?.toString() ?? null;
 
+const isComplete = (database: string) => database.includes('</VirtualDJ_Database>');
+
 /** VirtualDJ can be in the middle of a save. Then the file has no end. */
 function readDatabase(dir: string): string | null {
   const bytes = readBytes(join(dir, DATABASE));
   if (!bytes) return null;
   const database = bytes.toString();
-  const complete = database.includes('</VirtualDJ_Database>') && Buffer.from(database).equals(bytes);
-  if (!complete) throw new Error('The collection file of VirtualDJ is not complete. Musicky did not change it.');
+  if (!isComplete(database) || !Buffer.from(database).equals(bytes)) throw new Error('The collection file of VirtualDJ is not complete. Musicky did not change it.');
   return database;
 }
 

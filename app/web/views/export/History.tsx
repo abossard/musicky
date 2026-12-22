@@ -9,7 +9,7 @@ const VIRTUALDJ = 'VirtualDJ';
 
 const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-/** All writes of this session, the newest first. */
+/** The writes of all sessions, the newest first. Only the last write can go back, then the one before. */
 export function History({ runs, disabled }: { runs: ExportRun[]; disabled: boolean }) {
   const byId = useStore((s) => s.byId);
   if (!runs.length) return null;
@@ -22,15 +22,15 @@ export function History({ runs, disabled }: { runs: ExportRun[]; disabled: boole
             <span>
               {date.format(new Date(run.at))}
               <small className="cut">
-                {count(run.written, 'track')} written for “{run.list}”
+                {run.stopped ? 'The write stopped before its end' : `${count(run.written, 'track')} written`} for “{run.list}”
               </small>
             </span>
-            {run.undone ? (
-              <span className="dim">Undone</span>
-            ) : (
+            {run.canUndo ? (
               <button disabled={disabled} onClick={() => void undoWrite(run.id)}>
-                <IconArrowBackUp size={18} stroke={1.75} aria-hidden /> Undo this write
+                <IconArrowBackUp size={18} stroke={1.75} aria-hidden /> {run.undone ? 'Try the rest again' : 'Undo this write'}
               </button>
+            ) : (
+              run.undone && <span className="dim">Undone</span>
             )}
             {run.failed.length > 0 && (
               <ul className="history-failed" aria-label="Not written">

@@ -42,7 +42,7 @@ test('a new song goes to the end of the collection, and the list reads all songs
   expect(next.replace(` ${text}\r\n`, '')).toBe(database);
   const songs = findSongs(next);
   expect(songs.map((s) => s.path)).toEqual(['/m/a & b.mp3', '/m/"new"  <1>.mp3']);
-  expect(cuesOf(next.slice(songs[1].from, songs[1].to))).toEqual([{ name: 'Drop 1', time: 16.25, number: 1 }]);
+  expect(cuesOf(next.slice(songs[1].from, songs[1].to))).toEqual([{ ...DROP, number: 1 }]);
 
   const list = listOf(songs.map((s) => next.slice(s.from, s.to)));
   expect(pathsInList(list)).toEqual(songs.map((s) => s.path));

@@ -50,6 +50,11 @@ const MIGRATIONS = [
   CREATE TABLE own_cues (track TEXT NOT NULL, name TEXT NOT NULL, time REAL NOT NULL, PRIMARY KEY (track, name, time)) WITHOUT ROWID;
   CREATE TABLE own_lists (name TEXT PRIMARY KEY COLLATE NOCASE, session INTEGER NOT NULL);
   `,
+  `
+  -- All contents of the lists that Musicky wrote. A list with other songs belongs to the person.
+  DROP TABLE own_lists;
+  CREATE TABLE own_lists (session INTEGER NOT NULL, name TEXT NOT NULL COLLATE NOCASE, songs TEXT NOT NULL, PRIMARY KEY (session, name, songs)) WITHOUT ROWID;
+  `,
 ];
 
 export function openDatabase(file: string): Database {

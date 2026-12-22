@@ -38,7 +38,7 @@ export async function check() {
   const { id } = getState().session;
   const mine = ++request;
   try {
-    const [plan, runs] = await Promise.all([api.exportPlan(id), api.exportRuns(id)]);
+    const [plan, runs] = await Promise.all([api.exportPlan(id), api.exportRuns()]);
     if (mine === request) set({ session: id, plan, runs, stale: false, problem: null });
   } catch (error) {
     if (mine === request) set({ stale: false, problem: error instanceof Error ? error.message : String(error) });

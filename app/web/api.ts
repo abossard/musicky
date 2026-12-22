@@ -46,7 +46,7 @@ export const api = {
 
   exportPlan: (id: number) => get<T.ExportPlan>(`/sessions/${id}/export`),
   runExport: (id: number) => post<T.ExportRun>(`/sessions/${id}/export`),
-  exportRuns: (id: number) => get<T.ExportRun[]>(`/sessions/${id}/export/runs`),
+  exportRuns: () => get<T.ExportRun[]>('/export-runs'),
   undoExport: (run: number) => post<T.ExportRun>(`/export-runs/${run}/undo`),
 
   round: () => get<T.Round | null>('/check/round'),

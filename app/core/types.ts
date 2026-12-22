@@ -217,7 +217,11 @@ export interface ExportRun {
   written: number;
   /** After an undo: the files that stay as they are. The id is "VirtualDJ" for the files of VirtualDJ. */
   failed: { id: TrackId; reason: string }[];
+  /** Musicky or the computer stopped during the write, so `written` and `failed` are not known. */
+  stopped: boolean;
   undone: boolean;
+  /** The last write goes back first. An undo can run again for the files that did not go back. */
+  canUndo: boolean;
 }
 
 /** A question about one Claim of the analysis. */
