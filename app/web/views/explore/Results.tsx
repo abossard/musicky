@@ -8,6 +8,7 @@ import { drawStrip } from '../../draw/strip';
 import { player, usePlaying } from '../../player';
 import { act, addToSet, load, useStore } from '../../store';
 import type { Sorted } from './find';
+import { watchLongPress } from './longPress';
 import { VirtualList } from './VirtualList';
 import { bpmText } from './words';
 
@@ -15,7 +16,9 @@ interface Props {
   found: Track[];
   fits: Sorted['fits'];
   selected: ReadonlySet<TrackId>;
-  onSelect(ids: Iterable<TrackId>): void;
+  onSelect(ids: TrackId[]): void;
+  /** Put the track into the choice, or take it out. */
+  onChoose(id: TrackId): void;
   /** Play the track, or stop it when it plays. */
   onPlay(track: Track): void;
   /** Play the drops from this track to the end of the list. */
@@ -27,10 +30,11 @@ const ROW_HEIGHT = 58;
 const ROW_HEIGHT_WITH_FIT = 80;
 const KEY_REST = 110;
 const rowId = (id: TrackId) => `track-${id}`;
+const idUnder = (target: EventTarget | null) => (target as Element).closest<HTMLElement>('[data-track]')?.dataset.track;
 const typesText = (target: EventTarget | null) => target instanceof Element && !!target.closest('input, select, textarea, dialog, [popover]');
 
 /** The tracks as a list. The arrow keys work in the full view, not only when the list has the focus. */
-export function Results({ found, fits, selected, onSelect, onPlay, onPlayDrops, onPoint }: Props) {
+export function Results({ found, fits, selected, onSelect, onChoose, onPlay, onPlayDrops, onPoint }: Props) {
   const set = useStore((s) => s.session.state.set);
   const current = useStore((s) => s.current);
   const playing = usePlaying();
@@ -95,23 +99,32 @@ export function Results({ found, fits, selected, onSelect, onPlay, onPlayDrops, 
     };
   }, []);
 
-  const trackOf = (event: MouseEvent) => {
-    const id = (event.target as Element).closest<HTMLElement>('[data-track]')?.dataset.track;
-    return found.find((t) => t.id === id);
-  };
+  const list = useRef<HTMLDivElement>(null);
+  const choose = useRef(onChoose);
+  useEffect(() => void (choose.current = onChoose));
+  useEffect(() => {
+    const press = watchLongPress(list.current!, (event) => {
+      const id = idUnder(event.target);
+      if (id) choose.current(id);
+    });
+    return press.stop;
+  }, []);
+
+  const trackOf = (event: MouseEvent) => found.find((t) => t.id === idUnder(event.target));
   const onClick = (event: MouseEvent) => {
     const track = trackOf(event);
     if (!track) return;
     if ((event.target as Element).closest('button')) return inSet.has(track.id) ? act({ type: 'remove', ids: [track.id] }) : addToSet([track.id]);
     if (event.shiftKey) return selectRange(place(track.id));
     anchor.current = track.id;
-    if (event.metaKey || event.ctrlKey) return onSelect(selected.has(track.id) ? [...selected].filter((id) => id !== track.id) : [...selected, track.id]);
+    if (event.metaKey || event.ctrlKey) return onChoose(track.id);
     onPlay(track);
   };
 
   const height = fits ? ROW_HEIGHT_WITH_FIT : ROW_HEIGHT;
   return (
     <div
+      ref={list}
       className="results"
       role="listbox"
       tabIndex={0}
@@ -185,7 +198,7 @@ const Row = memo(function Row({ track, top, height, fit, active, selected, inSet
         <small>{track.key ?? 'no key'}</small>
       </span>
       <button
-        className={inSet ? 'quiet icon in-set' : 'quiet icon'}
+        className={inSet ? 'quiet icon is-in-set' : 'quiet icon'}
         tabIndex={-1}
         aria-label={inSet ? `Remove ${track.title} from the set` : `Add ${track.title} to the set`}
         title={inSet ? 'In the set. Click to remove it.' : 'Add to the set'}

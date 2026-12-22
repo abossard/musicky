@@ -40,13 +40,13 @@ export function Groups({ groups, tracks, chosen, onChoose }: Props) {
   const present = groups.filter((g) => counts.has(g.id));
   if (!present.length) return null;
   return (
-    <ul className="groups" aria-label="Sound groups">
+    <ul className="sound-groups" aria-label="Sound groups">
       {present.map((group) =>
         group.id === renaming ? (
           <li key={group.id}><Rename group={group} onDone={() => setRenaming(null)} /></li>
         ) : (
           <li key={group.id}>
-            <button className="group" aria-pressed={group.id === chosen} title={group.name} onClick={() => onChoose(group.id)}>
+            <button className="sound-group" aria-pressed={group.id === chosen} title={group.name} onClick={() => onChoose(group.id)}>
               <span className="cut">{group.name}</span>
               <small>{counts.get(group.id)}</small>
             </button>
@@ -55,7 +55,7 @@ export function Groups({ groups, tracks, chosen, onChoose }: Props) {
               <button data-close onClick={() => split(group)}><IconScissors size={18} stroke={1.75} />Split in two</button>
               {present.length > 1 && <p><IconArrowMerge size={18} stroke={1.75} />Merge into</p>}
               {present.filter((other) => other !== group).map((other) => (
-                <button key={other.id} data-close className="inset" onClick={() => merge(group, other)}>{other.name}</button>
+                <button key={other.id} data-close className="merge-into" onClick={() => merge(group, other)}>{other.name}</button>
               ))}
             </Menu>
           </li>

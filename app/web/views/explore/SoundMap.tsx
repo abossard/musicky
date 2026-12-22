@@ -3,10 +3,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GroupId, SoundGroup, Track, TrackId } from '../../../core/types';
 import { player, usePlaying } from '../../player';
 import { useStore } from '../../store';
-import { panBy, toScreen, WHOLE, zoomAt, type Point, type Size } from './camera';
-import { listenToGestures } from './gestures';
+import { toScreen, WHOLE, zoomAt, type Point, type Size } from './camera';
 import { HoverCard } from './HoverCard';
-import { createStage, type GroupName, type Hit, type Stage, type TrackDot } from './stage';
+import { watchMap } from './mapGestures';
+import { createStage, type GroupName, type Stage, type TrackDot } from './stage';
 import { MEASURES, toneScale, type Measure } from './tone';
 
 interface Props {
@@ -22,6 +22,7 @@ interface Props {
   pointed: TrackId | null;
   onTrack(track: Track): void;
   onGroup(group: GroupId): void;
+  onChoose(id: TrackId): void;
   onSelect(ids: TrackId[], add: boolean): void;
 }
 
@@ -64,7 +65,24 @@ export function SoundMap(props: Props) {
     const made = createStage(canvas.current!, paper.current!, lastCamera);
     if (!made) return setUsable(false);
     stage.current = made;
-    const stop = connect(made, paper.current!, latest, setHovered, setLassoOn);
+    const stop = watchMap(made, paper.current!, {
+      onHover(id) {
+        const track = id ? latest.current.byId.get(id) : undefined;
+        setHovered(isPlaced(track) ? { track, at: toScreen(made.camera(), made.size(), track), room: made.size() } : null);
+        if (track) player.prepare(track);
+      },
+      onTap(hit) {
+        const track = hit?.kind === 'track' ? latest.current.byId.get(hit.id) : undefined;
+        if (track) latest.current.onTrack(track);
+        if (hit?.kind === 'group') latest.current.onGroup(hit.id);
+      },
+      onChoose: (id) => latest.current.onChoose(id),
+      onLasso(ids, add) {
+        latest.current.onSelect(ids, add);
+        setLassoOn(false);
+      },
+      drawsLasso: () => latest.current.lassoOn,
+    });
     return () => {
       lastCamera = made.camera();
       stop();
@@ -106,9 +124,9 @@ export function SoundMap(props: Props) {
 
   if (!usable) return <p className="map-empty">This browser cannot draw the sound map. You can use the list. To see the map, turn on WebGL in the browser settings.</p>;
   return (
-    <div className="map">
+    <div className="sound-map">
       <canvas ref={canvas} aria-hidden="true" />
-      <canvas ref={paper} className={lassoOn ? 'paper draws' : 'paper'} role="img" aria-label="Sound map. Similar tracks are near each other. The list shows the same tracks." />
+      <canvas ref={paper} className="paper" role="img" aria-label="Sound map. Similar tracks are near each other. The list shows the same tracks." />
       <div className="map-tools">
         <div className="segments" role="group" aria-label="What bright dots show">
           {measures.map((m) => (
@@ -120,9 +138,9 @@ export function SoundMap(props: Props) {
           <button className="icon" aria-pressed={lassoOn} aria-label="Draw a line around tracks" title="Draw a line around tracks (Shift and drag)" onClick={() => setLassoOn(!lassoOn)}>
             <IconLasso size={18} stroke={1.75} />
           </button>
-          <button className="icon wide-only" aria-label="Farther" title="Farther" onClick={() => zoom(1 / 1.6)}><IconMinus size={18} stroke={1.75} /></button>
-          <button className="icon wide-only" aria-label="Nearer" title="Nearer" onClick={() => zoom(1.6)}><IconPlus size={18} stroke={1.75} /></button>
-          <button className="icon" aria-label="Show the full map" title="Show the full map (double click)" onClick={() => stage.current!.look(WHOLE, true)}>
+          <button className="icon map-zoom" aria-label="Farther" title="Farther" onClick={() => zoom(1 / 1.6)}><IconMinus size={18} stroke={1.75} /></button>
+          <button className="icon map-zoom" aria-label="Nearer" title="Nearer" onClick={() => zoom(1.6)}><IconPlus size={18} stroke={1.75} /></button>
+          <button className="icon" aria-label="Show the full map" title="Show the full map" onClick={() => stage.current!.look(WHOLE, true)}>
             <IconFocusCentered size={18} stroke={1.75} />
           </button>
         </div>
@@ -134,7 +152,7 @@ export function SoundMap(props: Props) {
 
 function Legend({ low, high }: { low: string; high: string }) {
   return (
-    <small className="legend" aria-hidden="true">
+    <small className="tone-legend" aria-hidden="true">
       {low}
       <svg width="74" height="14" viewBox="0 0 74 14">
         {['#6b6350', '#97886a', '#bba777', '#dacbac', '#f5efe0'].map((colour, i) => <circle key={colour} cx={6 + i * 15} cy="7" r={3 + i * 0.8} fill={colour} />)}
@@ -165,50 +183,4 @@ function groupNames(tracks: PlacedTrack[], groups: SoundGroup[], chosen: GroupId
       const { x, y, count } = sums.get(id)!;
       return { id, text: name, x: x / count, y: y / count, state: id === chosen ? 'chosen' : chosen == null ? 'plain' : 'quiet' };
     });
-}
-
-type Latest = Props & { byId: Map<TrackId, Track>; lassoOn: boolean };
-
-/** Connects the gestures on the map with the stage and the view. Returns a function that stops them. */
-function connect(
-  stage: Stage,
-  paper: HTMLCanvasElement,
-  latest: { current: Latest },
-  setHovered: (hovered: Hovered | null) => void,
-  setLassoOn: (on: boolean) => void,
-) {
-  let under: TrackId | null = null;
-  const point = (hit: Hit) => {
-    paper.style.cursor = latest.current.lassoOn ? '' : hit ? 'pointer' : stage.camera().zoom > 1 ? 'grab' : 'default';
-    const id = hit?.kind === 'track' ? hit.id : null;
-    if (id === under) return;
-    under = id;
-    const track = id ? latest.current.byId.get(id) : undefined;
-    setHovered(isPlaced(track) ? { track, at: toScreen(stage.camera(), stage.size(), track), room: stage.size() } : null);
-    if (track) player.prepare(track);
-  };
-  const move = (change: () => void) => {
-    point(null);
-    change();
-  };
-  return listenToGestures(paper, {
-    onPoint: (at) => point(at && stage.hit(at)),
-    onClick(at) {
-      const hit = stage.hit(at);
-      const track = hit?.kind === 'track' ? latest.current.byId.get(hit.id) : undefined;
-      if (hit?.kind === 'group') latest.current.onGroup(hit.id);
-      if (track) latest.current.onTrack(track);
-    },
-    onDoubleClick: (at) => !stage.hit(at) && stage.look(WHOLE, true),
-    onPan: (dx, dy) => move(() => stage.look(panBy(stage.camera(), stage.size(), dx, dy))),
-    onZoom: (at, factor) => move(() => stage.look(zoomAt(stage.camera(), stage.size(), at, factor))),
-    startsLasso: (event) => event.shiftKey || latest.current.lassoOn,
-    onLasso(line, state, add) {
-      point(null);
-      stage.show({ lasso: state === 'draws' ? line : [] });
-      if (state !== 'ready') return;
-      latest.current.onSelect(stage.tracksInside(line), add);
-      setLassoOn(false);
-    },
-  });
 }

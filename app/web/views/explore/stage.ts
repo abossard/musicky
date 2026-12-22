@@ -53,8 +53,8 @@ const SMALL_NAME_FONT = NAME_FONT.replace('20px', '17px');
 const TITLE_FONT = '600 14px "Sofia Sans Variable", sans-serif';
 const NAME_HEIGHT = 26;
 const MAX_TITLES = 45;
-/** The mean distance between dots from which their titles show, in pixels. */
-const TITLE_SPACE = 52;
+/** The mean distance between dots, in pixels: from the first title to all titles. */
+const TITLE_SPACE = { first: 52, all: 72 };
 /** The buttons are here. No text goes behind them. */
 const TOOLS_HEIGHT = 58;
 const FOLLOW_ZOOM = 2;
@@ -170,8 +170,10 @@ export function createStage(canvas: HTMLCanvasElement, paper: HTMLCanvasElement,
     const at = screen(dot);
     if (at.x < 0 || at.y < TOOLS_HEIGHT + 9 || at.x > size.width || at.y > size.height - 9) return null;
     const width = widthOf(titleOf(dot), TITLE_FONT);
-    const right = at.x + distance;
-    return { x: right + width > size.width ? at.x - distance - width : right, y: at.y - 9, width, height: 18 };
+    const box = { y: at.y - 9, width, height: 18 };
+    if (at.x + distance + width <= size.width) return { ...box, x: at.x + distance };
+    if (at.x - distance - width >= 0) return { ...box, x: at.x - distance - width };
+    return { ...box, x: Math.max(4, Math.min(size.width - width - 4, at.x - width / 2)), y: at.y + distance };
   }
 
   /** The title of the track that plays, and the titles of the brightest dots when there is enough space between the dots. */
@@ -188,10 +190,9 @@ export function createStage(canvas: HTMLCanvasElement, paper: HTMLCanvasElement,
     if (playing) write(scene.loaded!, playing);
 
     const space = Math.sqrt((size.width * size.height) / Math.max(1, scene.dots.length)) * camera.zoom;
-    if (space <= TITLE_SPACE) return;
-    g.globalAlpha = Math.min(1, (space - TITLE_SPACE) / 16);
+    const share = Math.min(1, Math.max(0, (space - TITLE_SPACE.first) / (TITLE_SPACE.all - TITLE_SPACE.first)));
     const taken = playing ? [...names, playing] : [...names];
-    const most = taken.length + MAX_TITLES;
+    const most = taken.length + Math.round(share * MAX_TITLES);
     for (const dot of brightest) {
       if (taken.length === most) break;
       const box = titleBox(dot, dotRadius(dot.tone, dotSize()) + 6);
@@ -199,7 +200,6 @@ export function createStage(canvas: HTMLCanvasElement, paper: HTMLCanvasElement,
       taken.push(box);
       write(dot, box);
     }
-    g.globalAlpha = 1;
   }
 
   function paintName({ text, state }: GroupName, { x, y, width, height }: Box) {

@@ -21,7 +21,7 @@ export function Menu({ label, face, className, children }: Props) {
       <div
         id={id}
         popover="auto"
-        className="menu"
+        className="tool-menu"
         onBeforeToggle={(event) => setOpen(event.newState === 'open')}
         onToggle={(event) => event.newState === 'open' && event.currentTarget.querySelector('input')?.focus()}
         onClick={(event) => (event.target as Element).closest('[data-close]') && event.currentTarget.hidePopover()}

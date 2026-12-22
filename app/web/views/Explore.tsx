@@ -36,8 +36,10 @@ interface Search {
   measure: Measure;
 }
 
-/** The search stays the same when the person goes to a different step and comes back. */
-let lastSearch: Search = { text: '', tags: [], group: null, unplaced: false, sort: 'name', after: null, measure: 'energy' };
+const START: Search = { text: '', tags: [], group: null, unplaced: false, sort: 'name', after: null, measure: 'energy' };
+const SEARCH_KEY = 'musicky.explore';
+/** The search stays the same after a different step and after a restart. */
+const lastSearch = (): Search => ({ ...START, ...JSON.parse(localStorage.getItem(SEARCH_KEY) ?? '{}') });
 const NOTHING: ReadonlySet<TrackId> = new Set();
 
 const canPlay = (track: Track) => !track.missing;
@@ -63,7 +65,7 @@ export function Explore() {
   const [pointed, setPointed] = useState<TrackId | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const change = useCallback((part: Partial<Search>) => setSearch((old) => ({ ...old, ...part })), []);
-  useEffect(() => void (lastSearch = search), [search]);
+  useEffect(() => localStorage.setItem(SEARCH_KEY, JSON.stringify(search)), [search]);
 
   const text = useDeferredValue(search.text);
   const { tags, sort, measure } = search;
@@ -98,6 +100,7 @@ export function Explore() {
     return () => removeEventListener('keydown', focusSearch);
   }, []);
 
+  const toggleChoice = (id: TrackId) => setSelected((old) => new Set(old.has(id) ? [...old].filter((other) => other !== id) : [...old, id]));
   const toggleGroup = (id: GroupId) => change({ group: id === group ? null : id });
   const toggleTag = (tag: string) => change({ tags: tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag] });
   const everything = () => change({ text: '', tags: [], group: null, unplaced: false });
@@ -135,6 +138,7 @@ export function Explore() {
             pointed={pointed}
             onTrack={playOrStop}
             onGroup={toggleGroup}
+            onChoose={toggleChoice}
             onSelect={(ids, add) => setSelected(new Set(add ? [...selected, ...ids] : ids))}
           />
         )}
@@ -142,7 +146,7 @@ export function Explore() {
 
       <section className="explore-panel scroll" aria-label="Find tracks">
         <div className="explore-top">
-          <div className="search">
+          <div className="track-search">
             <IconSearch size={18} stroke={1.75} aria-hidden="true" />
             <input
               ref={field}
@@ -190,13 +194,14 @@ export function Explore() {
             found={found}
             fits={sorted.fits}
             selected={selected}
+            onChoose={toggleChoice}
             onSelect={(ids) => setSelected(new Set(ids))}
             onPlay={playOrStop}
-            onPlayDrops={(from) => playDrops(found.slice(found.indexOf(from)))}
+            onPlayDrops={(from) => playDrops(found.slice(found.indexOf(from)).filter((t) => t === from || !selected.size || selected.has(t.id)))}
             onPoint={setPointed}
           />
         ) : (
-          <div className="stack nothing">
+          <div className="stack no-result">
             <p>No track matches your search.</p>
             <div><button onClick={everything}>Show all tracks</button></div>
           </div>

@@ -17,9 +17,9 @@ export function SelectionBar({ chosen, tags, onClear }: { chosen: Track[]; tags:
     onClear();
   };
   return (
-    <div className="selection" role="group" aria-label="Chosen tracks">
-      <span className="selection-count">{chosen.length} chosen</span>
-      <button className="go" disabled={!fresh.length} onClick={add}>{fresh.length ? `Add ${count(fresh.length, 'track')} to the set` : 'All are in the set'}</button>
+    <div className="chosen-bar" role="group" aria-label="Chosen tracks">
+      <span className="chosen-count">{chosen.length} chosen</span>
+      <button className="go" disabled={!fresh.length} onClick={add}>{fresh.length ? `Add ${fresh.length} to the set` : 'All are in the set'}</button>
       <Menu label="Tag the chosen tracks" className="icon" face={<IconTag size={18} stroke={1.75} />}>
         <Tags chosen={chosen} tags={tags} />
       </Menu>

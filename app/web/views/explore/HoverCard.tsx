@@ -28,7 +28,7 @@ export function HoverCard({ track, at, room }: { track: Track; at: Point; room: 
         <span>{bpmText(track)} BPM</span>
         <span>{track.key ?? 'key unknown'}</span>
         <span>{track.energy == null ? 'energy unknown' : `energy ${track.energy}`}</span>
-        {inSet && <span className="in-set">in the set</span>}
+        {inSet && <span className="is-in-set">in the set</span>}
       </span>
     </div>
   );
