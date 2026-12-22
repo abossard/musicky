@@ -23,7 +23,7 @@ const clamp = (value: number, low: number, high: number) => Math.min(high, Math.
 export function limit(camera: Camera): Camera {
   const zoom = clamp(camera.zoom, 1, MAX_ZOOM);
   // At zoom 1 the map stays in place. With more zoom, a track at the edge can come near the middle.
-  const edge = 0.5 / zoom - 0.35 * (1 - 1 / zoom);
+  const edge = Math.max(0, 0.5 / zoom - 0.35 * (1 - 1 / zoom));
   return { x: clamp(camera.x, edge, 1 - edge), y: clamp(camera.y, edge, 1 - edge), zoom };
 }
 

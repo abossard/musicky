@@ -23,8 +23,8 @@ export interface Scene {
   names: readonly GroupName[];
   /** The set, in its order. */
   set: readonly Point[];
-  /** The track in the deck. */
-  loaded: Point | null;
+  /** The track in the deck. While it plays, the map shows its title. */
+  loaded: TrackDot | null;
   /** The track under the pointer, here or in the list. */
   pointed: Point | null;
   /** While a track plays: how far the present beat is, 0 to 1. */
@@ -49,13 +49,18 @@ export interface Stage {
 }
 
 const NAME_FONT = '800 20px "Sofia Sans Extra Condensed Variable", "Arial Narrow", sans-serif';
+const SMALL_NAME_FONT = NAME_FONT.replace('20px', '17px');
 const TITLE_FONT = '600 14px "Sofia Sans Variable", sans-serif';
 const NAME_HEIGHT = 26;
 const MAX_TITLES = 45;
+/** The mean distance between dots from which their titles show, in pixels. */
+const TITLE_SPACE = 52;
+/** The buttons are here. No text goes behind them. */
+const TOOLS_HEIGHT = 58;
 const FOLLOW_ZOOM = 2;
 const stillness = matchMedia('(prefers-reduced-motion: reduce)');
 
-const shorten = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+const titleOf = ({ title }: TrackDot) => (title.length > 30 ? `${title.slice(0, 29).trimEnd()}…` : title);
 
 /** The sound map on the screen: dots on `canvas`, all other marks on `paper` above it. Null when the browser cannot draw it. */
 export function createStage(canvas: HTMLCanvasElement, paper: HTMLCanvasElement, start: Camera): Stage | null {
@@ -114,15 +119,24 @@ export function createStage(canvas: HTMLCanvasElement, paper: HTMLCanvasElement,
     paintSet();
     if (scene.pointed) ring(scene.pointed, 9, 2);
     if (scene.loaded) ring(scene.loaded, 11 + (scene.beat && !stillness.matches ? 5 * (1 - scene.beat()) ** 3 : 0), 3);
+    const playing = scene.loaded && scene.beat && titleBox(scene.loaded, 20);
     const boxes = placeNames(
-      scene.names.map((name) => ({ at: screen(name), width: widthOf(name.text, NAME_FONT) + 14 })),
+      scene.names.map((name) => ({ at: screen(name), width: widthOf(name.text, nameFont()) + 14 })),
       NAME_HEIGHT,
-      size,
+      { x: 0, y: TOOLS_HEIGHT, width: size.width, height: size.height - TOOLS_HEIGHT },
+      [...(playing ? [playing] : []), ...(scene.loaded ? [around(scene.loaded, 12)] : [])],
     );
     nameBoxes = scene.names.flatMap(({ id }, i) => (boxes[i] ? [{ id, box: boxes[i] }] : []));
-    paintTitles(nameBoxes.map((n) => n.box));
+    paintTitles(nameBoxes.map((n) => n.box), playing);
     scene.names.forEach((name, i) => boxes[i] && paintName(name, boxes[i]));
     paintLasso();
+  }
+
+  const nameFont = () => (size.width < 500 ? SMALL_NAME_FONT : NAME_FONT);
+
+  function around(point: Point, radius: number): Box {
+    const { x, y } = screen(point);
+    return { x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius };
   }
 
   function paintSet() {
@@ -151,35 +165,45 @@ export function createStage(canvas: HTMLCanvasElement, paper: HTMLCanvasElement,
     g.stroke();
   }
 
-  /** The titles of the brightest dots, when there is enough space between the dots. */
-  function paintTitles(taken: Box[]) {
-    const space = Math.sqrt((size.width * size.height) / Math.max(1, scene.dots.length)) * camera.zoom;
-    const strength = Math.min(1, (space - 40) / 14);
-    if (strength <= 0) return;
-    const boxes = [...taken];
-    const near = dotSize();
+  /** The place of the title beside its dot. Null: the dot is not in view. */
+  function titleBox(dot: TrackDot, distance: number): Box | null {
+    const at = screen(dot);
+    if (at.x < 0 || at.y < TOOLS_HEIGHT + 9 || at.x > size.width || at.y > size.height - 9) return null;
+    const width = widthOf(titleOf(dot), TITLE_FONT);
+    const right = at.x + distance;
+    return { x: right + width > size.width ? at.x - distance - width : right, y: at.y - 9, width, height: 18 };
+  }
+
+  /** The title of the track that plays, and the titles of the brightest dots when there is enough space between the dots. */
+  function paintTitles(names: Box[], playing: Box | null) {
     g.font = TITLE_FONT;
     g.textBaseline = 'middle';
     g.strokeStyle = GROUND;
     g.fillStyle = INK;
     g.lineWidth = 4;
-    g.globalAlpha = strength;
+    const write = (dot: TrackDot, { x, y }: Box) => {
+      g.strokeText(titleOf(dot), x, y + 10);
+      g.fillText(titleOf(dot), x, y + 10);
+    };
+    if (playing) write(scene.loaded!, playing);
+
+    const space = Math.sqrt((size.width * size.height) / Math.max(1, scene.dots.length)) * camera.zoom;
+    if (space <= TITLE_SPACE) return;
+    g.globalAlpha = Math.min(1, (space - TITLE_SPACE) / 16);
+    const taken = playing ? [...names, playing] : [...names];
+    const most = taken.length + MAX_TITLES;
     for (const dot of brightest) {
-      const at = screen(dot);
-      if (at.x < 0 || at.y < 0 || at.x > size.width || at.y > size.height) continue;
-      const text = shorten(dot.title, 30);
-      const box = { x: at.x + dotRadius(dot.tone, near) + 6, y: at.y - 9, width: widthOf(text, TITLE_FONT), height: 18 };
-      if (box.x + box.width > size.width || boxes.some((other) => overlaps(box, other))) continue;
-      boxes.push(box);
-      g.strokeText(text, box.x, at.y + 1);
-      g.fillText(text, box.x, at.y + 1);
-      if (boxes.length - taken.length === MAX_TITLES) break;
+      if (taken.length === most) break;
+      const box = titleBox(dot, dotRadius(dot.tone, dotSize()) + 6);
+      if (!box || (playing && dot.id === scene.loaded!.id) || taken.some((other) => overlaps(box, other))) continue;
+      taken.push(box);
+      write(dot, box);
     }
     g.globalAlpha = 1;
   }
 
   function paintName({ text, state }: GroupName, { x, y, width, height }: Box) {
-    g.font = NAME_FONT;
+    g.font = nameFont();
     g.textBaseline = 'middle';
     g.fillStyle = state === 'chosen' ? INK : GROUND;
     g.beginPath();

@@ -81,7 +81,7 @@ export function SoundMap(props: Props) {
     stage.current?.show({ pointed: isPlaced(mark) ? mark : null });
   }, [pointed, hovered, byId]);
 
-  useEffect(() => stage.current?.show({ loaded: isPlaced(loaded) ? loaded : null }), [loaded]);
+  useEffect(() => stage.current?.show({ loaded: dots.find((dot) => dot.id === current) ?? null }), [dots, current]);
   const sounds = playing.playing && playing.id === loaded?.id;
   useEffect(() => stage.current?.show({ beat: sounds && loaded ? () => beatOf(loaded) : null }), [sounds, loaded]);
 

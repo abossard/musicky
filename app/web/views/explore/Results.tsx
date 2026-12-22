@@ -1,6 +1,6 @@
 import { IconCheck, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus } from '@tabler/icons-react';
 import { memo, useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
-import { describeFit } from '../../../core/fit';
+import { describeFit, type Fit } from '../../../core/fit';
 import type { Track, TrackId } from '../../../core/types';
 import { Canvas } from '../../Canvas';
 import { Cover } from '../../Cover';
@@ -133,7 +133,7 @@ export function Results({ found, fits, selected, onSelect, onPlay, onPlayDrops, 
             track={track}
             top={top}
             height={height}
-            fit={fits?.get(track.id) ? describeFit(fits.get(track.id)!) : null}
+            fit={fits?.get(track.id)}
             active={track.id === cursor}
             selected={selected.has(track.id)}
             inSet={inSet.has(track.id)}
@@ -149,7 +149,7 @@ interface RowProps {
   track: Track;
   top: number;
   height: number;
-  fit: string | null;
+  fit?: Fit;
   active: boolean;
   selected: boolean;
   inSet: boolean;
@@ -192,7 +192,7 @@ const Row = memo(function Row({ track, top, height, fit, active, selected, inSet
       >
         {inSet ? <IconCheck size={18} stroke={2.25} /> : <IconPlus size={18} stroke={1.75} />}
       </button>
-      {fit && <small className="result-fit cut">{fit}</small>}
+      {fit && <small className={fit.good ? 'result-fit good cut' : 'result-fit cut'}>{describeFit(fit)}</small>}
     </div>
   );
 });
