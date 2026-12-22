@@ -1,5 +1,7 @@
 import { barTime, level } from '../../../core/bars';
 import type { Grid, Label, Lane, Section, TrackDetail } from '../../../core/types';
+import { peaksOf } from '../../draw/peaks';
+import type { Span } from '../../draw/span';
 import { COLOR, DIM, GROUND, GUTTER, INK, prepare } from '../../draw/strip';
 
 export interface Mark {
@@ -12,8 +14,10 @@ export interface ExcerptPicture {
   grid: Grid;
   detail: TrackDetail | null;
   sections: Section[];
-  /** Bars to show: from, to (without the last). */
-  range: [number, number];
+  /** The number of bars in the track. */
+  bars: number;
+  /** The bars in view. */
+  range: Span;
   /** The parts that the person hears. The rest is darker. */
   heard: [number, number][];
   marks: Mark[];
@@ -23,10 +27,8 @@ const STEMS: [Lane, string][] = [['kick', 'kick'], ['bass', 'bass'], ['hihat', '
 const TOP = 28;
 const FAINT = 0.32;
 
-const peaksOf = (detail: TrackDetail) => Uint8Array.from(atob(detail.peaks), (c) => c.charCodeAt(0));
-
 /** The bars around a question. Each column is one step of the beat, so the rhythm is visible. */
-export function drawExcerpt(canvas: HTMLCanvasElement, { grid, detail, sections, range: [from, to], heard, marks }: ExcerptPicture) {
+export function drawExcerpt(canvas: HTMLCanvasElement, { grid, detail, sections, bars, range: [from, to], heard, marks }: ExcerptPicture) {
   const { g, width, height } = prepare(canvas);
   const barWidth = (width - GUTTER) / (to - from);
   const row = Math.min(17, (height - TOP) * 0.095);
@@ -35,13 +37,20 @@ export function drawExcerpt(canvas: HTMLCanvasElement, { grid, detail, sections,
   const strength = (bar: number) => (heard.some(([start, end]) => bar + 0.01 >= start && bar < end - 0.01) ? 1 : FAINT);
   g.font = '600 14px "Sofia Sans Variable", sans-serif';
   g.textBaseline = 'middle';
+  const firstBar = Math.max(0, Math.floor(from));
+  const lastBar = Math.min(bars, Math.ceil(to));
 
+  // A bar that is only partly in view must not cover the names at the left side.
+  g.save();
+  g.beginPath();
+  g.rect(GUTTER, 0, width - GUTTER, height);
+  g.clip();
   if (detail) {
     const peaks = peaksOf(detail);
     const loudest = peaks.reduce((a, b) => Math.max(a, b), 1);
-    const steps = [16, 8, 4].find((n) => barWidth / n >= 3) ?? 2;
+    const steps = [16, 8, 4, 2].find((n) => barWidth / n >= 3) ?? 1;
     const sampleAt = (bar: number) => Math.max(0, Math.round(barTime(grid, bar) * detail.peakRate));
-    for (let step = from * steps; step < to * steps; step++) {
+    for (let step = firstBar * steps; step < lastBar * steps; step++) {
       const bar = step / steps;
       const part = peaks.subarray(sampleAt(bar), Math.max(sampleAt(bar) + 1, sampleAt(bar + 1 / steps)));
       const h = Math.max(2, (Math.max(0, ...part) / loudest) * (base - TOP));
@@ -49,7 +58,7 @@ export function drawExcerpt(canvas: HTMLCanvasElement, { grid, detail, sections,
       g.fillStyle = colorAt(sections, bar);
       g.fillRect(x(bar), base - h, barWidth / steps - 1, h);
     }
-    for (let bar = from; bar < to; bar++) {
+    for (let bar = firstBar; bar < lastBar; bar++) {
       STEMS.forEach(([lane], i) => {
         g.globalAlpha = (0.1 + 0.9 * level(detail.lanes[lane], bar)) * strength(bar);
         g.fillStyle = INK;
@@ -60,9 +69,7 @@ export function drawExcerpt(canvas: HTMLCanvasElement, { grid, detail, sections,
   }
 
   g.fillStyle = GROUND;
-  for (let bar = from + 1; bar < to; bar++) g.fillRect(x(bar) - 1.5, TOP, 1.5, base - TOP);
-  g.fillStyle = DIM;
-  STEMS.forEach(([, name], i) => g.fillText(name, 8, base + 8 + i * row + (row - 3) / 2 + 1));
+  if (barWidth > 12) for (let bar = firstBar + 1; bar < lastBar; bar++) g.fillRect(x(bar) - 1.5, TOP, 1.5, base - TOP);
 
   for (const section of sections) {
     const start = Math.max(section.start, from);
@@ -81,7 +88,11 @@ export function drawExcerpt(canvas: HTMLCanvasElement, { grid, detail, sections,
     g.fillText(`${section.confidence}% sure`, left + name + 7, 14);
   }
 
-  for (const mark of marks) drawMark(g, x(mark.bar), height, mark.name);
+  g.restore();
+  g.fillStyle = DIM;
+  STEMS.forEach(([, name], i) => g.fillText(name, 8, base + 8 + i * row + (row - 3) / 2 + 1));
+
+  for (const mark of marks) if (mark.bar >= from && mark.bar <= to) drawMark(g, x(mark.bar), height, mark.name);
 }
 
 function drawMark(g: CanvasRenderingContext2D, x: number, height: number, name: string) {
