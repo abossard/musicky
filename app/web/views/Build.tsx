@@ -1,6 +1,7 @@
 import { IconClipboardText, IconDots, IconPlus, IconTrash, IconWand } from '@tabler/icons-react';
 import { useState } from 'react';
 import { clock } from '../../core/bars';
+import { count } from '../../core/session';
 import type { TrackId } from '../../core/types';
 import { Dialog } from '../Dialog';
 import { act, addToSet, attempt, getState, notify, useStore } from '../store';
@@ -10,7 +11,7 @@ import { DraftForm } from './build/DraftForm';
 import { EmptySet } from './build/EmptySet';
 import { useMenu } from './build/Menu';
 import { NextTracks } from './build/NextTracks';
-import { count, trackList } from './build/order';
+import { trackList } from './build/order';
 import { SetList, type Naming } from './build/SetList';
 import { useSetEditor } from './build/useSetEditor';
 

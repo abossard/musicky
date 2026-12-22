@@ -1,5 +1,6 @@
 import { IconCheck, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus } from '@tabler/icons-react';
 import { memo, useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { bpmText } from '../../../core/bars';
 import { describeFit, type Fit } from '../../../core/fit';
 import type { Track, TrackId } from '../../../core/types';
 import { Canvas } from '../../Canvas';
@@ -10,7 +11,6 @@ import { act, addToSet, load, useStore } from '../../store';
 import type { Sorted } from './find';
 import { watchLongPress } from './longPress';
 import { VirtualList } from './VirtualList';
-import { bpmText } from './words';
 
 interface Props {
   found: Track[];

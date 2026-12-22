@@ -1,3 +1,4 @@
+import { bpmText } from '../../../core/bars';
 import { apply } from '../../../core/session';
 import type { Action, SessionState, Track, TrackId } from '../../../core/types';
 
@@ -30,7 +31,6 @@ export function minutes(seconds: number): string {
   const all = Math.round(seconds / 60);
   return all < 100 ? `${all} min` : `${Math.floor(all / 60)} h ${all % 60} min`;
 }
-export const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** A place between two tracks. `gap` counts all tracks before it. */
 export interface Place {
@@ -77,7 +77,7 @@ export function trackList(name: string, { set }: SessionState, byId: Map<TrackId
   const lines = set.map((s, i) => {
     const t = byId.get(s.id);
     if (!t) return `${i + 1}. (not in the library)`;
-    return `${i + 1}. ${[t.artist, t.title].filter(Boolean).join(' - ')} (${[`${Math.round(t.grid.bpm)} BPM`, t.key].filter(Boolean).join(', ')})`;
+    return `${i + 1}. ${[t.artist, t.title].filter(Boolean).join(' - ')} (${[`${bpmText(t)} BPM`, t.key].filter(Boolean).join(', ')})`;
   });
   return [name, '', ...lines].join('\n');
 }

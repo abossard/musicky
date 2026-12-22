@@ -1,11 +1,11 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react';
+import { count } from '../../../core/session';
 import { Canvas } from '../../Canvas';
 import { firstInDialog } from '../../focus';
 import { act, load, notify, scopeTracks, useStore } from '../../store';
 import { draft, estimateCount, LIMITS, type Goal } from './draft';
 import './DraftForm.css';
 import { drawCurve, plannedPoints } from './drawCurve';
-import { count } from './order';
 
 const START: Record<Goal['unit'], Goal> = { minutes: { amount: 60, unit: 'minutes' }, tracks: { amount: 12, unit: 'tracks' } };
 

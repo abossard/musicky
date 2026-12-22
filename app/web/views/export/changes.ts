@@ -1,3 +1,4 @@
+import { count } from '../../../core/session';
 import type { ExportPlan, ExportTargets, TrackChange } from '../../../core/types';
 
 export type ChangeState = 'blocked' | 'ready' | 'current';
@@ -24,27 +25,25 @@ export interface Summary {
 
 export function summarize(plan: ExportPlan, targets: ExportTargets): Summary {
   const ready = plan.changes.filter((c) => stateOf(c) === 'ready');
-  const count = (state: ChangeState) => plan.changes.filter((c) => stateOf(c) === state).length;
+  const howMany = (state: ChangeState) => plan.changes.filter((c) => stateOf(c) === state).length;
   return {
     ready: ready.length,
-    blocked: count('blocked'),
-    current: count('current'),
+    blocked: howMany('blocked'),
+    current: howMany('current'),
     files: ready.filter((c) => c.mp3.length).length,
     virtualDj: ready.some((c) => c.virtualDj.length),
     waitsForVirtualDj: plan.virtualDjOpen && (targets.cues || targets.list) && ready.length > 0,
   };
 }
 
-export const tracks = (n: number) => `${n} track${n === 1 ? '' : 's'}`;
-
 /** One sentence about the plan. */
 export function describePlan({ ready, blocked, current }: Summary): string {
-  const parts = [ready && `${tracks(ready)} ready`, blocked && `${blocked} blocked`, current && `${current} up to date`].filter(Boolean);
+  const parts = [ready && `${count(ready, 'track')} ready`, blocked && `${blocked} blocked`, current && `${current} up to date`].filter(Boolean);
   return parts.join(', ');
 }
 
 /** The question before a write names everything that changes. */
 export function describeWrite({ files, virtualDj }: Summary): string {
-  const places = [files && `${files} MP3 file${files === 1 ? '' : 's'}`, virtualDj && 'your VirtualDJ collection'].filter(Boolean);
+  const places = [files && count(files, 'MP3 file'), virtualDj && 'your VirtualDJ collection'].filter(Boolean);
   return `Musicky changes ${places.join(' and ')}. It makes a backup first, so you can undo this write.`;
 }

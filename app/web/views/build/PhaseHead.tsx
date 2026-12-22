@@ -1,8 +1,9 @@
 import { IconArrowDown, IconArrowUp, IconDots, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { memo, useRef } from 'react';
+import { count } from '../../../core/session';
 import type { SessionState } from '../../../core/types';
 import type { MenuItem } from './Menu';
-import { count, minutes } from './order';
+import { minutes } from './order';
 
 interface PhaseHeadProps {
   phase: string;

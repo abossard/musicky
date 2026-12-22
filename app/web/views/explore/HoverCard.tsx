@@ -1,10 +1,10 @@
 import { useCallback } from 'react';
+import { bpmText } from '../../../core/bars';
 import type { Track } from '../../../core/types';
 import { Canvas } from '../../Canvas';
 import { drawStrip } from '../../draw/strip';
 import { useStore } from '../../store';
 import type { Point, Size } from './camera';
-import { bpmText } from './words';
 
 const WIDTH = 272;
 const HEIGHT = 150;

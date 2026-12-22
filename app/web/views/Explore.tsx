@@ -1,5 +1,6 @@
 import { IconArrowsShuffle, IconPlayerPlayFilled, IconPlayerStopFilled, IconSearch } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { count } from '../../core/session';
 import type { GroupId, Track, TrackId } from '../../core/types';
 import { registerKeys } from '../Help';
 import { player, usePlaying } from '../player';
@@ -12,7 +13,6 @@ import { Results } from './explore/Results';
 import { SelectionBar } from './explore/SelectionBar';
 import { SoundMap } from './explore/SoundMap';
 import { useSearch } from './explore/useSearch';
-import { count } from './explore/words';
 
 registerKeys('explore', [
   { keys: 'Up, Down', text: 'Go to the track before or after. It plays if a track plays now.' },

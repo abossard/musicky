@@ -1,9 +1,10 @@
 import { IconAlertTriangle, IconCheck } from '@tabler/icons-react';
 import { useState } from 'react';
+import { count } from '../../../core/session';
 import type { ExportRun } from '../../../core/types';
 import { Dialog } from '../../Dialog';
 import { firstInDialog } from '../../focus';
-import { describeWrite, tracks, type Summary } from './changes';
+import { describeWrite, type Summary } from './changes';
 import { check, write } from './exporter';
 
 interface WritePanelProps {
@@ -17,7 +18,7 @@ interface WritePanelProps {
 export function WritePanel({ summary, stale, busy, last }: WritePanelProps) {
   const [asking, setAsking] = useState(false);
   const { ready, blocked, waitsForVirtualDj } = summary;
-  const label = ready ? `Write ${tracks(ready)}` : 'Nothing to write';
+  const label = ready ? `Write ${count(ready, 'track')}` : 'Nothing to write';
   const start = () => {
     setAsking(false);
     void write();
@@ -35,7 +36,7 @@ export function WritePanel({ summary, stale, busy, last }: WritePanelProps) {
       )}
       {busy ? (
         <div className="write-busy" role="status">
-          <span>{busy === 'write' ? `Musicky writes ${tracks(ready)}. Do not close it now.` : 'Musicky puts the old files back.'}</span>
+          <span>{busy === 'write' ? `Musicky writes ${count(ready, 'track')}. Do not close it now.` : 'Musicky puts the old files back.'}</span>
           <progress />
         </div>
       ) : (
@@ -45,7 +46,7 @@ export function WritePanel({ summary, stale, busy, last }: WritePanelProps) {
         <p className="write-result" role="status">
           {last.failed.length ? <IconAlertTriangle size={18} stroke={1.75} aria-hidden /> : <IconCheck size={18} stroke={2} aria-hidden />}
           <span>
-            {tracks(last.written)} written{last.failed.length > 0 && `, ${last.failed.length} failed. The history shows why`}.
+            {count(last.written, 'track')} written{last.failed.length > 0 && `, ${last.failed.length} failed. The history shows why`}.
           </span>
         </p>
       ) : (

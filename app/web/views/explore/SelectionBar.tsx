@@ -1,9 +1,9 @@
 import { IconTag, IconX } from '@tabler/icons-react';
 import { useState } from 'react';
+import { count } from '../../../core/session';
 import type { Track } from '../../../core/types';
 import { addToSet, notify, toggleTag, useStore } from '../../store';
 import { Menu } from './Menu';
-import { count } from './words';
 
 /** What the person can do with the tracks that are chosen in the list or on the map. */
 export function SelectionBar({ chosen, tags, onClear }: { chosen: Track[]; tags: string[]; onClear(): void }) {

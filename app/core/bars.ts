@@ -16,6 +16,9 @@ export function highlightBar(track: Track): number {
   return track.sections.reduce((best, s) => (s.energy > best.energy ? s : best), track.sections[0])?.start ?? 0;
 }
 
+/** The tempo as the person reads it: "126" or "124.5". */
+export const bpmText = ({ grid: { bpm } }: Track) => String(Math.round(bpm * 10) / 10);
+
 export const level = (lane: string, bar: number) => Number(lane[bar] ?? 0) / 9;
 
 export function clock(seconds: number): string {

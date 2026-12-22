@@ -1,6 +1,6 @@
 import { IconCheck, IconChevronDown, IconChevronUp, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { clock } from '../core/bars';
+import { bpmText, clock } from '../core/bars';
 import type { Track } from '../core/types';
 import { Cover } from './Cover';
 import './Deck.css';
@@ -72,7 +72,7 @@ function Facts({ track }: { track: Track }) {
   usePosition(track, show);
   return (
     <small className="deck-numbers">
-      <span>{Math.round(track.grid.bpm * 10) / 10} BPM</span>
+      <span>{bpmText(track)} BPM</span>
       <span>{track.key ?? 'key unknown'}</span>
       <span>{track.energy == null ? 'energy unknown' : `energy ${track.energy}`}</span>
       <span className="deck-time">

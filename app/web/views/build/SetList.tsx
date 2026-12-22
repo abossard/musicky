@@ -1,10 +1,11 @@
 import { IconArrowDown, IconArrowUp, IconX } from '@tabler/icons-react';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { count } from '../../../core/session';
 import type { TrackId } from '../../../core/types';
 import { player, usePlaying } from '../../player';
 import { act, getState, load, notify, useStore } from '../../store';
 import { useMenu, type MenuItem } from './Menu';
-import { count, moveOne, moveToEnd } from './order';
+import { moveOne, moveToEnd } from './order';
 import { PhaseField, PhaseHead, phaseMenu } from './PhaseHead';
 import './SetList.css';
 import { SetRow } from './SetRow';
