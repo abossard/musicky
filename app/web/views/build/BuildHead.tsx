@@ -16,6 +16,8 @@ interface BuildHeadProps {
   length: number;
   /** The steps of the route that nobody heard yet. */
   toHear: number;
+  /** To hear them is the next work. */
+  isMain: boolean;
   /** Songs without a way out. 0 until most songs have one. */
   deadEnds: number;
   mode: Mode;
@@ -30,13 +32,13 @@ interface BuildHeadProps {
   children: ReactNode;
 }
 
-export function BuildHead({ songs, length, toHear, deadEnds, mode, page, inSet, onShow, onDeadEnd, onSong, menu, children }: BuildHeadProps) {
+export function BuildHead({ songs, length, toHear, isMain, deadEnds, mode, page, inSet, onShow, onDeadEnd, onSong, menu, children }: BuildHeadProps) {
   const [open, openMenu] = useMenu();
   const shaping = useWork((w) => w.shaping);
   return (
     <div className="build-head">
       <span className="dim build-count" role="status">{count(songs, 'song')}, {clock(length)}</span>
-      {toHear > 0 && <button className="build-hear" onClick={startTour} title="Hear each step of the route that has no link yet. Enter links it, and N goes on."><IconHeadphones size={18} stroke={1.75} /><span>{toHear} <span className="word">{toHear === 1 ? 'change' : 'changes'} </span>to hear</span></button>}
+      {toHear > 0 && <button className={isMain ? 'go build-hear' : 'build-hear'} onClick={startTour} title="Hear each step of the route that has no link yet. Enter links it, and N goes on."><IconHeadphones size={18} stroke={1.75} /><span>{toHear} <span className="word">{toHear === 1 ? 'change' : 'changes'} </span>to hear</span></button>}
       {deadEnds > 0 && <button className="build-ends" onClick={onDeadEnd} title="Go to the next song without a way out (D)">{count(deadEnds, 'dead end')}</button>}
       <div className="segments build-modes" role="group" aria-label="How the set shows">
         <button aria-pressed={mode === 'river' && page === 'set'} onClick={() => onShow('river', 'set')}>River</button>

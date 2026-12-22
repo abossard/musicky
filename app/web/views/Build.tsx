@@ -98,12 +98,15 @@ function SetWork() {
   /** The songs are only collected: nobody put them into phases yet. */
   const [first] = state.set;
   const isPile = route.length >= state.phases.length && state.phases.length > 1 && state.set.every((s) => s.phase === first.phase);
+  /** The next work: hear what nobody heard, then play. A panel or two songs in focus have their own main action. */
+  const isFree = !isPile && !planning && !pair && live === 'off';
   return (
     <div className="view build" data-mode={mode} data-page={page}>
       <BuildHead
         songs={state.set.length}
         length={lengthOf(stops)}
         toHear={toHear}
+        isMain={isFree && toHear > 0}
         deadEnds={isLinked ? ends.length : 0}
         mode={mode}
         page={page}
@@ -116,7 +119,7 @@ function SetWork() {
         }}
         menu={{ order: putInGoodOrder, draft: () => setDrafting(true), copy: () => void attempt(copyList), phase: () => { show('list', 'set'); setNaming({ at: state.phases.length }); }, clear: () => act({ type: 'replaceSet', set: [] }) }}
       >
-        <button className="build-live" aria-label="Play live" title="Play the route by itself" disabled={!stops.length || live === 'on'} onClick={playLive}><IconPlayerPlayFilled size={18} /><span className="word">Play live</span></button>
+        <button className={isFree && !toHear ? 'go build-live' : 'build-live'} aria-label="Play live" title="Play the route by itself" disabled={!stops.length || live === 'on'} onClick={playLive}><IconPlayerPlayFilled size={18} /><span className="word">Play live</span></button>
       </BuildHead>
       {isPile && live === 'off' ? (
         <div className="build-pile">
