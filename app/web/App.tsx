@@ -35,7 +35,7 @@ export function App() {
 function Notice() {
   const notice = useStore((s) => s.notice);
   const unsaved = useStore((s) => s.unsaved);
-  const { text, failed } = notice ?? { text: `Musicky does not answer. ${count(unsaved, 'change is', 'changes are')} not saved yet. Musicky tries again until it can save.`, failed: true };
+  const { text, failed } = notice ?? { text: `Musicky does not answer. ${count(unsaved, 'change is', 'changes are')} not saved yet. This page tries again.`, failed: true };
   if (!notice && !unsaved) return null;
   return <div className={`notice${failed ? ' failed' : ''}`} role={failed ? 'alert' : 'status'}>{text}</div>;
 }

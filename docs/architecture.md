@@ -19,6 +19,7 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 - The server answers at once, and `GET /api/library` waits for the first import. While a file is only in the cloud, Musicky does not read it, because that starts a download.
 - The database holds a copy of both for speed, and it holds the sessions. Musicky can build the library part again from the files.
 - A session is a list of steps. Each step holds the full state after one action. Undo and redo move a pointer. A closed browser loses nothing.
+- `app/web/saving.ts` keeps each change in the browser until the server has it, so a server that is away and a second window lose nothing.
 - `apply` in `app/core/session.ts` is the only code that changes a session.
 
 ## Writes to files of the person
