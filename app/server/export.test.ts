@@ -1,0 +1,154 @@
+import { appendFileSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
+import type { ExportTargets } from '../core/types';
+import { prepareLibrary } from '../test/fixtures/make-library';
+import { openDatabase } from './database';
+import { createExporter } from './export';
+import { hashOf } from './files';
+import { createLibrary } from './library';
+import { previewMp3, readMp3Info, replaceTag } from './mp3';
+import { createSessions } from './sessions';
+import { readCollection } from './virtualdj';
+
+const virtualDj = vi.hoisted(() => ({ open: false }));
+vi.mock('./virtualdj', async (original) => ({ ...(await original<typeof import('./virtualdj')>()), isVirtualDjOpen: async () => virtualDj.open }));
+beforeEach(() => void (virtualDj.open = false));
+
+const FOLDER = join(import.meta.dirname, '../../.work/tests/export', String(process.pid));
+afterAll(() => rmSync(FOLDER, { recursive: true, force: true }));
+
+const ALL: ExportTargets = { hidden: true, visible: true, cues: true, list: true };
+const ONLY_MP3 = { ...ALL, cues: false, list: false };
+/** In the set: with cues of the person, without cues, and not in VirtualDJ. */
+const TITLES = ['Hold The Line', 'Iron Garden', 'Glasshouse'];
+
+/** A server without HTTP, and a session with three tracks in its set. */
+async function start(name: string, targets = ALL, session = 'Night: one/two') {
+  const files = await prepareLibrary(join(FOLDER, name));
+  const db = openDatabase(join(files.home, 'musicky.db'));
+  onTestFinished(() => void db.close());
+  const config = { port: 0, production: false, pythonProject: '', ...files };
+  const library = createLibrary(db, config, { send: () => {} });
+  await library.refresh();
+  const sessions = createSessions(db);
+  const tracks = TITLES.map((title) => library.read().tracks.find((t) => `${t.file}`.includes(title))!);
+  const { id } = sessions.create(session);
+  const act = (action: Parameters<typeof sessions.act>[1]) => sessions.act(id, action, sessions.get(id).step);
+  act({ type: 'add', ids: tracks.map((t) => t.id), phase: 'peak' });
+  act({ type: 'tag', ids: [tracks[0].id], tag: 'deep house', on: true, before: { [tracks[0].id]: tracks[0].tags } });
+  act({ type: 'targets', targets });
+  return { ...files, id, act, tracks, library, sessions, exporter: createExporter(db, config, library, sessions), paths: tracks.map((t) => library.pathOf(t.id)) };
+}
+
+/** Each file below these folders with the hash of its bytes. */
+const look = (...folders: string[]) =>
+  Object.fromEntries(
+    folders.flatMap((folder) =>
+      readdirSync(folder, { recursive: true, withFileTypes: true })
+        .filter((e) => e.isFile())
+        .map((e) => [join(e.parentPath, e.name), hashOf(readFileSync(join(e.parentPath, e.name)))]),
+    ),
+  );
+
+test('an export writes the tags, the cues and the list, and undo gives all files back', async () => {
+  const { id, tracks, paths, library, exporter, music, virtualDjDir } = await start('all');
+  const before = look(music, virtualDjDir);
+  const database = join(virtualDjDir, 'database.xml');
+  const linesBefore = readFileSync(database, 'utf8').split('\r\n');
+
+  const plan = await exporter.plan(id);
+  expect(plan).toMatchObject({ list: 'Night one two', virtualDjOpen: false });
+  expect(plan.changes.map((c) => [c.mp3, c.virtualDj])).toEqual([
+    [['analysis in the hidden tag', 'hashtags #peak #vocal #deep_house'], [`${tracks[0].sections.length} section cues added`, 'place 1 in the list']],
+    [['analysis in the hidden tag', expect.stringMatching(/^hashtags #peak #/)], [expect.stringContaining('section cues added'), 'place 2 in the list']],
+    [['analysis in the hidden tag', 'hashtag #peak'], ['added to the collection', expect.stringContaining('section cues added'), 'place 3 in the list']],
+  ]);
+  expect(look(music, virtualDjDir)).toEqual(before);
+
+  const run = await exporter.run(id);
+  expect(run).toMatchObject({ written: 3, failed: [], undone: false, list: 'Night one two' });
+  const info = await readMp3Info(paths[0]);
+  expect(info).toMatchObject({ tags: ['vocal', 'deep house'], hidden: { id: tracks[0].id, phase: 'peak', group: 'Vocal house', sections: tracks[0].sections, grid: tracks[0].grid } });
+  expect(library.read().tracks.find((t) => t.id === tracks[0].id)).toMatchObject({ tags: ['vocal', 'deep house'], cues: 3 + tracks[0].sections.length });
+
+  const linesAfter = readFileSync(database, 'utf8').split('\r\n');
+  expect(linesBefore.filter((line) => !linesAfter.includes(line))).toEqual([]);
+  expect(readCollection(virtualDjDir).get(paths[0])!.cues.map((c) => c.number)).toEqual([1, 2, 3, ...tracks[0].sections.map((_, i) => 4 + i)]);
+  expect(readFileSync(join(virtualDjDir, 'MyLists/order'), 'utf8')).toBe('Friday warmup\nNight one two\n');
+  const changed = Object.entries(look(music, virtualDjDir)).filter(([path, hash]) => before[path] !== hash).map(([path]) => path);
+  expect(changed.toSorted()).toEqual([...paths, database, join(virtualDjDir, 'MyLists/order'), join(virtualDjDir, 'MyLists/Night one two.vdjfolder')].toSorted());
+
+  await expect(exporter.undo(run.id)).resolves.toMatchObject({ undone: true, failed: [] });
+  expect(look(music, virtualDjDir)).toEqual(before);
+  await expect(exporter.undo(run.id)).rejects.toThrow('not in the files any more');
+  expect(exporter.runs(id)).toMatchObject([{ id: run.id, undone: true, written: 3 }]);
+});
+
+test('a second export writes only what changed, and it replaces only the cues of Musicky', async () => {
+  const { id, act, tracks, paths, exporter, music, virtualDjDir, sessions } = await start('second');
+  await exporter.run(id);
+  const first = look(music, virtualDjDir);
+  expect((await exporter.plan(id)).changes.map((c) => [c.mp3, c.virtualDj, c.upToDate])).toEqual(paths.map(() => [[], [], true]));
+  await expect(exporter.run(id)).rejects.toThrow('up to date');
+
+  // The person adds a cue, and removes one of Musicky.
+  const database = join(virtualDjDir, 'database.xml');
+  const mine = '  <Poi Name="Mine" Pos="9.5" Num="40" Color="4291559424" Type="cue" />\r\n';
+  writeFileSync(database, readFileSync(database, 'utf8').replace(/ {2}<Poi Name="Drop 1"[^\n]*\n/, mine));
+  act({ type: 'remove', ids: [tracks[2].id] });
+  act({ type: 'phase', ids: [tracks[1].id], phase: 'release' });
+  expect((await exporter.plan(id)).changes.map((c) => c.virtualDj)).toEqual([[`${tracks[0].sections.length} section cues added`], ['place 2 in the list']]);
+  await exporter.run(id);
+
+  const { cues } = readCollection(virtualDjDir).get(paths[0])!;
+  expect(cues.map((c) => c.name)).toEqual(['Cue 1', 'Cue 2', 'Cue 3', 'Mine', ...tracks[0].sections.map(() => expect.stringMatching(/^(Intro|Outro|\w+ \d)$/))]);
+  expect(cues[4].number).toBe(41);
+  expect((await readMp3Info(paths[1])).tags).toEqual((await readMp3Info(paths[1])).hidden!.tags);
+  expect(look(music)[paths[0]]).toBe(first[paths[0]]);
+
+  const other = sessions.create('Friday warmup', id);
+  expect((await exporter.plan(other.id)).list).toBe('Friday warmup 2');
+});
+
+test('one bad file does not stop the others, and undo does not touch a file that changed later', async () => {
+  const { id, tracks, paths, exporter, music, virtualDjDir } = await start('bad');
+  rmSync(paths[1]);
+  const before = look(music, virtualDjDir);
+  expect((await exporter.plan(id)).changes[1]).toMatchObject({ blocked: 'The file is not at its place.', upToDate: false, virtualDj: [] });
+  const runs = await Promise.allSettled([exporter.run(id), exporter.run(id)]);
+  expect(runs).toMatchObject([
+    { value: { written: 2, failed: [{ id: tracks[1].id, reason: 'The file is not at its place.' }] } },
+    { reason: { statusCode: 409 } },
+  ]);
+
+  const { before: old, after } = await previewMp3(paths[0], { tags: ['other'] });
+  await replaceTag(paths[0], hashOf(old), after);
+  const order = join(virtualDjDir, 'MyLists/order');
+  appendFileSync(order, 'New list\n');
+  const later = look(paths[0].replace(/\/[^/]*$/, ''), virtualDjDir);
+  const { undone, failed } = await exporter.undo(1);
+  expect(undone).toBe(true);
+  expect(failed.toSorted((a, b) => a.id.localeCompare(b.id))).toEqual(
+    [
+      { id: tracks[0].id, reason: 'The file changed after the export, so it stays as it is.' },
+      { id: 'VirtualDJ', reason: '"order" changed after the export, so it stays as it is.' },
+    ].toSorted((a, b) => a.id.localeCompare(b.id)),
+  );
+  expect(look(music, virtualDjDir)).toEqual({ ...before, [paths[0]]: later[paths[0]], [order]: later[order] });
+});
+
+test('when VirtualDJ is open, an export writes only to the MP3 files', async () => {
+  const { id, act, exporter, virtualDjDir, music } = await start('open');
+  const before = look(music, virtualDjDir);
+  virtualDj.open = true;
+  expect((await exporter.plan(id)).virtualDjOpen).toBe(true);
+  await expect(exporter.run(id)).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining('VirtualDJ is open') });
+  expect(look(music, virtualDjDir)).toEqual(before);
+
+  act({ type: 'targets', targets: ONLY_MP3 });
+  expect(await exporter.run(id)).toMatchObject({ written: 3, failed: [] });
+  expect(look(virtualDjDir)).toEqual(Object.fromEntries(Object.entries(before).filter(([path]) => path.startsWith(virtualDjDir))));
+  await expect(exporter.undo(1)).resolves.toMatchObject({ undone: true, failed: [] });
+  expect(look(music, virtualDjDir)).toEqual(before);
+});

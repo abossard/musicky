@@ -33,7 +33,7 @@ export async function readMp3Info(path: string): Promise<Mp3Info> {
     title: text(tag, 'TIT2'),
     key: toCamelot(text(tag, 'TKEY') ?? ''),
     energy: energy >= 1 && energy <= 10 ? Math.round(energy) : null,
-    tags: hashtagsIn(findComment(tag)?.text ?? '').filter((t) => t !== hidden?.phase || hidden.tags.includes(t)),
+    tags: hashtagsIn(findComment(tag)?.text ?? '').filter((t) => t !== hidden?.phase),
     hidden,
   };
 }
@@ -157,7 +157,7 @@ function changeFrames(tag: Tag, { hidden, tags }: Mp3Change): { frames: Frame[];
     changed.push('hidden');
   }
   if (hashtags !== oldHashtags) {
-    const words = comment?.text.replace(/(^|\s)#\S+/g, '');
+    const words = comment?.text.replace(/^(?:#\S+(?:\s|$))+|\s#\S+/g, '');
     const text = [words, hashtags].filter(Boolean).join(' ');
     const encoding = encodingFor(tag, comment?.encoding ?? 0, text);
     const language = comment?.language ?? Buffer.from('eng');

@@ -30,7 +30,7 @@ export function hiddenTag(track: Track, final: FinalAnalysis, { phase, group }: 
     bars: { energy: final.bars.energy, ramp: final.bars.ramp },
     phase: phase || null,
     group,
-    tags: track.tags,
+    tags: track.tags.filter((t) => t !== phase),
   };
 }
 
