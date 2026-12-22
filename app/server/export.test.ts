@@ -104,7 +104,7 @@ test('the decisions of the person go to VirtualDJ and travel in the files to a d
   // A beat grid that came from VirtualDJ, and one that the person moved by one beat.
   const same: TrackEdit['grid'] = { source: 'virtualdj', bpm: 124, period: gridIn(paths[0]).period, firstDownbeat: gridIn(paths[0]).phase + 40 * gridIn(paths[0]).period };
   const sections = changeSections(first, { type: 'split', bar: 2, label: 'breakdown' });
-  const edits = { [first.id]: { grid: same, sections }, [second.id]: { grid: changeGrid(second.grid, { beats: 1 }) } };
+  const edits = { [first.id]: { grid: same, sections }, [second.id]: { grid: changeGrid(second.grid, { beats: 1 }) }, [third.id]: { grid: changeGrid(third.grid, { beats: 0 }) } };
   const link = { ...newLink(first.id, second.id), rating: 3 as const, out: 40.5, note: 'on the voice' };
   act({ type: 'edit', edits });
   act({ type: 'link', link });
@@ -114,7 +114,7 @@ test('the decisions of the person go to VirtualDJ and travel in the files to a d
   expect(plan).toMatchObject({ list: 'Night one two', more: 'Night one two, more' });
   expect(plan.changes.map((c) => [c.id, c.aside, c.mp3, c.virtualDj, c.gridStays])).toEqual([
     [second.id, undefined, ['beat grid changed by you', 'analysis', '#peak #dark'], ['beat grid: bar 1 is 1 beat later', 'place 1', '8 new cues'], undefined],
-    [third.id, undefined, ['analysis', '#peak'], ['place 2', '5 new cues', 'new in the collection'], undefined],
+    [third.id, undefined, ['beat grid checked by you', 'analysis', '#peak'], ['place 2', '5 new cues', 'new in the collection'], expect.stringContaining('has no steady beat grid')],
     [first.id, true, ['1 section changed by you', 'beat grid of VirtualDJ', '1 link', 'analysis', '#peak #vocal #deep_house'], ['place 1', '8 new cues'], undefined],
   ]);
   const old = gridIn(paths[0]);
@@ -142,7 +142,7 @@ test('the decisions of the person go to VirtualDJ and travel in the files to a d
   const { before: tag, after } = await previewMp3(paths[0], { tags: ['peak', 'other'] });
   await replaceTag(paths[0], hashOf(tag), after);
   await library.refresh();
-  expect(Object.keys(other.person().person.edits)).toEqual([second.id]);
+  expect(Object.keys(other.person().person.edits).toSorted()).toEqual([second.id, third.id].toSorted());
   await replaceTag(paths[0], hashOf(after), tag);
 
   // VirtualDJ saves its file after the export. Only the work of Musicky goes away.

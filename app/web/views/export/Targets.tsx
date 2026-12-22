@@ -16,7 +16,7 @@ export function Targets({ disabled }: { disabled: boolean }) {
   const shown = [
     ...TARGETS,
     // Without a beat grid of the person, there is nothing to decide.
-    ...(grids || targets.grids ? [{ target: 'grids' as const, name: 'Your beat grids in VirtualDJ', text: () => `${count(grids, 'song')} in your set ${grids === 1 ? 'has' : 'have'} a beat grid that you changed. VirtualDJ then uses your tempo and your bar 1.` }] : []),
+    ...(grids || targets.grids ? [{ target: 'grids' as const, name: 'Your beat grids in VirtualDJ', text: () => `You decided the beat grid of ${count(grids, 'song')} in your set. VirtualDJ then uses the same tempo and the same bar 1.` }] : []),
   ];
   return (
     <fieldset className="targets" disabled={disabled}>

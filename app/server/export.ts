@@ -6,7 +6,7 @@ import { routeOf } from '../core/session';
 import { withEdit } from '../core/edits';
 import { canUndo, nextRun, type Failure, type RunEvent, type RunState } from '../core/exportRun';
 import type { Link } from '../core/graph';
-import { VIRTUALDJ, type ExportPlan, type ExportRun, type ExportTargets, type SetItem, type Track, type TrackId } from '../core/types';
+import { VIRTUALDJ, type ExportPlan, type ExportRun, type ExportTargets, type Grid, type SetItem, type Track, type TrackId } from '../core/types';
 import { putBack, readBackup, removeLeftovers, repair, writeWithBackup, type Entry } from './backup';
 import type { Config } from './config';
 import type { Database } from './database';
@@ -84,6 +84,8 @@ const REASONS: Record<string, string> = {
   EDEADLK: IN_CLOUD,
 };
 const reasonOf = (error: unknown) => REASONS[(error as NodeJS.ErrnoException).code ?? ''] ?? (error as Error).message;
+
+const isSameGrid = (a: Pick<Grid, 'period' | 'firstDownbeat'>, b: typeof a) => a.period === b.period && a.firstDownbeat === b.firstDownbeat;
 
 /** Runs `work` for all items, a few at a time. The results are in the order of the items. */
 async function forEach<T, R>(items: T[], work: (item: T) => Promise<R>): Promise<R[]> {
@@ -195,13 +197,14 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
       const { before, after, changed, hidden: old } = await previewMp3(path, change);
       if (changed.length) await open(path, 'r+').then((file) => file.close()); // Fails when Musicky cannot write the file.
       const { artist, title, duration, grid, sections } = track;
+      const original = source.get(id)!;
       return {
         track,
         aside,
         blocked: null,
         ready: {
           change,
-          news: { changed, old, fresh: hidden, hashtags, original: withEdit(source.get(id)!, edit?.grid && { grid: edit.grid }).sections },
+          news: { changed, old, fresh: hidden, hashtags, original: withEdit(original, edit?.grid && { grid: edit.grid }).sections, isGridKept: edit?.grid?.source === 'person' && isSameGrid(original.grid, edit.grid) },
           song: { path, size: state.size - before.length + after.length, artist, title, duration, cues: sectionCues(grid, sections), grid: edit?.grid ? grid : null, aside, own: ownWork(id) },
         },
       };

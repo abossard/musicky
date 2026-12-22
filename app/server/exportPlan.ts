@@ -19,6 +19,8 @@ export interface Mp3News {
   hashtags: string[];
   /** The sections before the person changed them, in the bars of the present beat grid. */
   original: Section[];
+  /** The person looked at the beat grid of the analysis and said that it is correct. */
+  isGridKept: boolean;
 }
 
 export interface Facts {
@@ -56,13 +58,14 @@ function countChanges(sections: Section[], original: Section[]): number {
   return Math.max(fresh, gone);
 }
 
-function hiddenWords({ old, fresh, original, changed }: Mp3News): string[] {
+function hiddenWords({ old, fresh, original, isGridKept, changed }: Mp3News): string[] {
   const now = fresh!;
   const isNew = (part: keyof HiddenTag) => !old || !isDeepStrictEqual(old[part], now[part]);
   const words: string[] = [];
   const byYou: string[] = [];
-  if (isNew('grid')) {
-    if (now.from.grid === 'person') byYou.push('beat grid');
+  if (isNew('grid') || old?.from.grid !== now.from.grid) {
+    if (isGridKept) words.push('beat grid checked by you');
+    else if (now.from.grid === 'person') byYou.push('beat grid');
     else if (now.from.grid === 'virtualdj') words.push('beat grid of VirtualDJ');
     else if (old && old.from.grid !== 'analysis') words.push('original beat grid');
   }
