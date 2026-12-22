@@ -50,15 +50,14 @@ export interface Mp3Facts {
 export type VirtualDjFacts = VirtualDjChange['songs'][number] & { cueCount: number; number: number };
 
 export function describeTrack({ id, file, changed, hashtags, blocked }: Mp3Facts, { added, cues, place, cueCount, number }: VirtualDjFacts): TrackChange {
-  const many = hashtags.length > 1;
   const mp3 = [
-    changed.includes('hidden') && 'analysis in the hidden tag',
-    changed.includes('tags') && (hashtags.length ? `${many ? 'hashtags' : 'hashtag'} ${hashtags.map(toHashtag).join(' ')}` : 'old hashtags removed'),
+    changed.includes('hidden') && 'analysis',
+    changed.includes('tags') && (hashtags.map(toHashtag).join(' ') || 'old hashtags removed'),
   ].filter((word) => word !== false);
   const virtualDj = [
-    added && 'added to the collection',
-    cues && `${count(cueCount, 'section cue')} added`,
-    place && `place ${number} in the list`,
+    added && 'new in the collection',
+    cues && count(cueCount, 'new cue'),
+    place && `place ${number}`,
   ].filter((word) => word !== false);
   return { id, file, mp3, virtualDj, blocked, upToDate: !blocked && !mp3.length && !virtualDj.length };
 }

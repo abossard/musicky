@@ -39,7 +39,7 @@ export function Export() {
       <aside className="export-side">
         {!empty && <Targets disabled={busy != null} />}
         {!empty && summary && !problem && <WritePanel summary={summary} stale={stale} busy={busy} last={last} />}
-        <History runs={runs} disabled={busy != null} />
+        <History runs={runs} disabled={busy != null || stale} />
         <HiddenTag runs={runs} />
       </aside>
     </div>

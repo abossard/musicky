@@ -1,18 +1,22 @@
 import { IconArrowBackUp } from '@tabler/icons-react';
+import { useState } from 'react';
 import { count } from '../../../core/session';
-import type { ExportRun } from '../../../core/types';
+import { VIRTUALDJ, type ExportRun } from '../../../core/types';
+import { Dialog } from '../../Dialog';
+import { firstInDialog } from '../../focus';
 import { useStore } from '../../store';
 import { undoWrite } from './exporter';
 
-/** The server uses this name in place of a track when it could not write the files of VirtualDJ. */
-const VIRTUALDJ = 'VirtualDJ';
-
 const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-/** The writes of all sessions, the newest first. Only the last write can go back, then the one before. */
+/** All writes, the newest first. */
 export function History({ runs, disabled }: { runs: ExportRun[]; disabled: boolean }) {
-  const byId = useStore((s) => s.byId);
+  const [asked, setAsked] = useState<ExportRun | null>(null);
   if (!runs.length) return null;
+  const undo = () => {
+    void undoWrite(asked!.id);
+    setAsked(null);
+  };
   return (
     <section className="history" aria-labelledby="history-title">
       <h3 id="history-title">History</h3>
@@ -22,28 +26,44 @@ export function History({ runs, disabled }: { runs: ExportRun[]; disabled: boole
             <span>
               {date.format(new Date(run.at))}
               <small className="cut">
-                {run.stopped ? 'The write stopped before its end' : `${count(run.written, 'track')} written`} for “{run.list}”
+                {run.stopped ? 'Musicky stopped during the write' : `${count(run.written, 'track')} written`} for “{run.list}”{run.undone && ', undone'}
               </small>
             </span>
-            {run.canUndo ? (
-              <button disabled={disabled} onClick={() => void undoWrite(run.id)}>
-                <IconArrowBackUp size={18} stroke={1.75} aria-hidden /> {run.undone ? 'Try the rest again' : 'Undo this write'}
+            {run.canUndo && (
+              <button disabled={disabled} onClick={() => setAsked(run)}>
+                <IconArrowBackUp size={18} stroke={1.75} aria-hidden /> {run.undone ? 'Undo the rest' : 'Undo this write'}
               </button>
-            ) : (
-              run.undone && <span className="dim">Undone</span>
             )}
-            {run.failed.length > 0 && (
-              <ul className="history-failed" aria-label="Not written">
-                {run.failed.map(({ id, reason }) => (
-                  <li key={`${id} ${reason}`}>
-                    <strong>{id === VIRTUALDJ ? id : (byId.get(id)?.title ?? 'A track that left the library')}</strong>: {reason}
-                  </li>
-                ))}
-              </ul>
-            )}
+            {run.failed.length > 0 && <Failed run={run} />}
           </li>
         ))}
       </ul>
+      {asked && (
+        <Dialog title="Undo this write?" onClose={() => setAsked(null)}>
+          <div className="stack">
+            <p>Musicky puts the files back as they were before the write for “{asked.list}”. A file that changed after the write stays as it is.</p>
+            <div className="row">
+              <button ref={firstInDialog} className="go" onClick={undo}>Undo this write</button>
+              <button onClick={() => setAsked(null)}>Cancel</button>
+            </div>
+          </div>
+        </Dialog>
+      )}
     </section>
+  );
+}
+
+/** The files that the write, or its undo, could not change. */
+function Failed({ run }: { run: ExportRun }) {
+  const byId = useStore((s) => s.byId);
+  const nameOf = (id: string) => (id === VIRTUALDJ ? id : (byId.get(id)?.title ?? 'A track that left the library'));
+  return (
+    <div className="history-failed">
+      <small>{run.undone ? 'These did not go back:' : 'These did not change:'}</small>
+      <ul>
+        {/* One track, and also VirtualDJ, can be there more than one time. */}
+        {run.failed.map(({ id, reason }, i) => <li key={i}><strong>{nameOf(id)}</strong>: {reason}</li>)}
+      </ul>
+    </div>
   );
 }

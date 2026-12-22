@@ -62,9 +62,9 @@ test('an export writes the tags, the cues and the list, and undo gives all files
   const plan = await exporter.plan(id);
   expect(plan).toMatchObject({ list: 'Night one two', virtualDjOpen: false });
   expect(plan.changes.map((c) => [c.mp3, c.virtualDj])).toEqual([
-    [['analysis in the hidden tag', 'hashtags #peak #vocal #deep_house'], [`${tracks[0].sections.length} section cues added`, 'place 1 in the list']],
-    [['analysis in the hidden tag', expect.stringMatching(/^hashtags #peak #/)], [expect.stringContaining('section cues added'), 'place 2 in the list']],
-    [['analysis in the hidden tag', 'hashtag #peak'], ['added to the collection', expect.stringContaining('section cues added'), 'place 3 in the list']],
+    [['analysis', '#peak #vocal #deep_house'], [`${tracks[0].sections.length} new cues`, 'place 1']],
+    [['analysis', expect.stringMatching(/^#peak #/)], [expect.stringContaining('new cues'), 'place 2']],
+    [['analysis', '#peak'], ['new in the collection', expect.stringContaining('new cues'), 'place 3']],
   ]);
   expect(look(music, virtualDjDir)).toEqual(before);
 
@@ -106,7 +106,7 @@ test('a second export writes only what changed, and it replaces only the cues of
   writeFileSync(database, readFileSync(database, 'utf8').replace(/ {2}<Poi Name="Drop 1"[^\n]*\n/, mine));
   act({ type: 'remove', ids: [tracks[2].id] });
   act({ type: 'phase', ids: [tracks[1].id], phase: 'release' });
-  expect((await exporter.plan(id)).changes.map((c) => c.virtualDj)).toEqual([[`${tracks[0].sections.length} section cues added`], ['place 2 in the list']]);
+  expect((await exporter.plan(id)).changes.map((c) => c.virtualDj)).toEqual([[`${tracks[0].sections.length} new cues`], ['place 2']]);
   await exporter.run(id);
 
   const { cues } = readCollection(virtualDjDir).get(paths[0])!;

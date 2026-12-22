@@ -1,9 +1,10 @@
 import { IconAlertTriangle, IconCheck } from '@tabler/icons-react';
 import { useState } from 'react';
 import { count } from '../../../core/session';
-import type { ExportRun } from '../../../core/types';
+import { VIRTUALDJ, type ExportRun } from '../../../core/types';
 import { Dialog } from '../../Dialog';
 import { firstInDialog } from '../../focus';
+import { useStore } from '../../store';
 import { describeWrite, type Summary } from './changes';
 import { check, write } from './exporter';
 
@@ -17,6 +18,7 @@ interface WritePanelProps {
 /** The one button that writes, with everything that the person must know before and after. */
 export function WritePanel({ summary, stale, busy, last }: WritePanelProps) {
   const [asking, setAsking] = useState(false);
+  const writesList = useStore((s) => s.session.state.targets.list);
   const { ready, blocked, waitsForVirtualDj } = summary;
   const label = ready ? `Write ${count(ready, 'track')}` : 'Nothing to write';
   const start = () => {
@@ -47,6 +49,7 @@ export function WritePanel({ summary, stale, busy, last }: WritePanelProps) {
           {last.failed.length ? <IconAlertTriangle size={18} stroke={1.75} aria-hidden /> : <IconCheck size={18} stroke={2} aria-hidden />}
           <span>
             {count(last.written, 'track')} written{last.failed.length > 0 && `, ${last.failed.length} failed. The history shows why`}.
+            {writesList && !last.failed.some(({ id }) => id === VIRTUALDJ) && ` Now open VirtualDJ. Your set is in the list “${last.list}”.`}
           </span>
         </p>
       ) : (

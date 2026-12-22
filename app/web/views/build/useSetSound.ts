@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Track, TrackId } from '../../../core/types';
 import { player, usePlaying } from '../../player';
+import { playOrStop } from '../../playOrStop';
 import { load } from '../../store';
 
 /** The cursor rests this long on a track before the deck and the sound follow, in milliseconds. */
@@ -26,13 +27,16 @@ export function useSetSound(byId: Map<TrackId, Track>) {
     load(id);
     player.play(track);
   };
-  const playOrStop = (id: TrackId) => (player.state().playing && player.state().mode === 'track' && player.state().id === id ? player.stop() : play(id));
+  const toggle = (id: TrackId) => {
+    const track = byId.get(id);
+    if (track) playOrStop(track);
+  };
 
   /** Hear how `from` goes into the track, or stop it. Without `from`, hear the track. */
   const hear = (id: TrackId, from: TrackId | undefined) => {
     const [before, track] = [byId.get(from ?? ''), byId.get(id)];
     if (heard === id) player.stop();
-    else if (!before) playOrStop(id);
+    else if (!before) toggle(id);
     else if (track) {
       setChangeInto(id);
       player.playTransition(before, track);
@@ -51,7 +55,7 @@ export function useSetSound(byId: Map<TrackId, Track>) {
     /** The person hears the change into this track. */
     heard,
     play,
-    playOrStop,
+    playOrStop: toggle,
     hear,
     follow,
   };

@@ -10,18 +10,16 @@
 
 .plan { table-layout: fixed; margin-top: 4px; }
 .plan th { position: sticky; top: -16px; z-index: 1; background: var(--panel); }
-.plan th:nth-child(1) { width: 40%; }
-.plan th:nth-child(4) { width: 17%; }
-.plan td { padding: 7px 14px 7px 0; line-height: 1.35; }
-.plan td:not(:first-child) { padding-top: 11px; }
-.plan [data-state='current'] td:not(:first-child) { color: var(--dim); }
+.plan th:nth-child(1) { width: 52%; }
+.plan td { height: 40px; padding: 0 14px 0 0; vertical-align: middle; line-height: 1.3; }
 .plan svg { vertical-align: -3px; }
+.plan [data-state='current'] td:last-child { color: var(--dim); }
 .plan [data-state='blocked'] svg { color: var(--bad); }
-.plan-track { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 4px; justify-content: stretch; width: 100%; padding: 4px 8px 4px 0; line-height: 1.3; text-align: left; white-space: normal; }
+.plan-track { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 4px; justify-content: stretch; width: 100%; padding: 4px 8px 4px 0; text-align: left; }
+.plan-track[aria-pressed='true'] { background: var(--raised); border-color: transparent; }
 .plan-track strong { font-weight: 600; }
-.plan-track[aria-pressed='true'] { background: var(--raised); color: var(--ink); border-color: transparent; }
+.plan-track small { margin-left: 6px; }
 .plan-place { color: var(--dim); text-align: right; padding-right: 6px; }
-.plan-reason { display: block; }
 
 .targets { display: grid; gap: 12px; margin: 0; padding: 0; border: 0; }
 .targets legend { padding: 0 0 6px; font: 800 24px/40px var(--title); }
@@ -41,6 +39,7 @@
 
 .history > ul > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); line-height: 1.3; }
 .history-failed { grid-column: 1 / -1; font-size: 14px; }
+.history-failed small { display: block; margin-bottom: 4px; }
 .history-failed li { padding: 3px 0 3px 12px; border-left: 2px solid var(--bad); }
 
 .hidden-tag summary { display: flex; align-items: center; gap: 6px; min-height: 40px; cursor: pointer; color: var(--dim); list-style: none; }
@@ -68,12 +67,11 @@
   .plan th { position: static; }
 }
 @media (max-width: 640px) {
-  .plan, .plan tbody, .plan tr, .plan td { display: block; }
+  /* Two lines for each track: the title, then the changes. */
+  .plan, .plan tbody { display: block; }
   .plan thead { display: none; }
-  .plan tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .plan td, .plan td:not(:first-child) { display: grid; grid-template-columns: 84px minmax(0, 1fr); padding: 2px 0 2px 32px; border: 0; }
-  .plan td:first-child { display: block; padding: 0; }
-  .plan td::before { content: attr(data-label); color: var(--dim); }
-  .plan td:first-child::before { content: none; }
-  .plan-reason { grid-column: 2; }
+  .plan tr { display: flex; flex-wrap: wrap; gap: 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .plan td { height: auto; padding: 0; border: 0; }
+  .plan td:first-child { flex: 0 0 100%; }
+  .plan td:nth-child(2) { padding-left: 32px; }
 }

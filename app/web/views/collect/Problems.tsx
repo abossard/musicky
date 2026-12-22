@@ -2,7 +2,8 @@ import { useMemo, type ReactNode } from 'react';
 import { clock } from '../../../core/bars';
 import { count } from '../../../core/session';
 import type { Track } from '../../../core/types';
-import { load, useStore } from '../../store';
+import { playOrStop } from '../../playOrStop';
+import { useStore } from '../../store';
 import { sameSongs } from './summary';
 
 /** Things that only the person can put in order. */
@@ -24,7 +25,7 @@ export function Problems() {
         </Problem>
       )}
       {same.length > 0 && (
-        <Problem title={same.length === 1 ? '1 song exists more than one time' : `${same.length} songs exist more than one time`} text="Select a copy to see it in the deck. Keep the best file and remove the others.">
+        <Problem title={same.length === 1 ? '1 song exists more than one time' : `${same.length} songs exist more than one time`} text="Click a copy to hear it. Keep the best file and remove the others.">
           {same.map((copies) => <Song key={copies[0].id} copies={copies} />)}
         </Problem>
       )}
@@ -50,7 +51,7 @@ function Song({ copies }: { copies: Track[] }) {
       <strong>{artist ? `${artist} - ${title}` : title}</strong>
       <span className="list">
         {copies.map((track) => (
-          <button key={track.id} aria-pressed={track.id === current} onClick={() => load(track.id)}>
+          <button key={track.id} aria-pressed={track.id === current} onClick={() => playOrStop(track)}>
             <span className="problem-file">{track.file}</span>
             <small>{track.folder}<br />{clock(track.duration)}</small>
           </button>

@@ -2,7 +2,7 @@ import { open, readFile, realpath, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { sessionGroups, sessionTracks } from '../core/session';
-import type { ExportPlan, ExportRun, ExportTargets, Track, TrackId } from '../core/types';
+import { VIRTUALDJ, type ExportPlan, type ExportRun, type ExportTargets, type Track, type TrackId } from '../core/types';
 import { putBack, readBackup, removeLeftovers, repair, writeWithBackup, type Entry } from './backup';
 import type { Config } from './config';
 import type { Database } from './database';
@@ -25,9 +25,6 @@ export interface Exporter {
   /** Resolves when no export writes. */
   idle(): Promise<void>;
 }
-
-/** Stands in `failed` for the files of VirtualDJ, which belong to no track. */
-const VIRTUALDJ = 'VirtualDJ';
 
 /** One track of the set, ready to write. */
 interface Item {

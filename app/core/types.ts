@@ -213,12 +213,15 @@ export interface ExportPlan {
   virtualDjOpen: boolean;
 }
 
+/** Stands in `failed` for the files of VirtualDJ, which belong to no track. */
+export const VIRTUALDJ = 'VirtualDJ';
+
 export interface ExportRun {
   id: number;
   at: string;
   list: string;
   written: number;
-  /** After an undo: the files that stay as they are. The id is "VirtualDJ" for the files of VirtualDJ. */
+  /** After an undo: the files that stay as they are. The id can be VIRTUALDJ. */
   failed: { id: TrackId; reason: string }[];
   /** Musicky or the computer stopped during the write, so `written` and `failed` are not known. */
   stopped: boolean;

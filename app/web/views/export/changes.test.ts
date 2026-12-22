@@ -3,7 +3,7 @@ import type { ExportPlan, ExportTargets, TrackChange } from '../../../core/types
 import { describePlan, describeWrite, inReadingOrder, summarize } from './changes';
 
 const ALL: ExportTargets = { hidden: true, visible: true, cues: true, list: true };
-const change = (id: string, part: Partial<TrackChange>): TrackChange => ({ id, file: `${id}.mp3`, mp3: ['hashtag #peak'], virtualDj: ['place 1 in the list'], blocked: null, upToDate: false, ...part });
+const change = (id: string, part: Partial<TrackChange>): TrackChange => ({ id, file: `${id}.mp3`, mp3: ['#peak'], virtualDj: ['place 1'], blocked: null, upToDate: false, ...part });
 const DONE = { mp3: [], virtualDj: [], upToDate: true };
 const plan = (changes: TrackChange[], virtualDjOpen = false): ExportPlan => ({ changes, list: 'Friday', virtualDjOpen });
 

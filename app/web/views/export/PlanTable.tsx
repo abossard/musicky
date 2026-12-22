@@ -1,13 +1,30 @@
 import { IconAlertTriangle, IconCheck } from '@tabler/icons-react';
-import type { ReactNode } from 'react';
-import type { TrackChange } from '../../../core/types';
-import { load, useStore } from '../../store';
-import { inReadingOrder, type ChangeState } from './changes';
+import type { KeyboardEvent } from 'react';
+import type { TrackChange, TrackId } from '../../../core/types';
+import { playOrStop } from '../../playOrStop';
+import { useStore } from '../../store';
+import { inReadingOrder } from './changes';
 
-/** All changes that a write makes, one row for each track. A click on a track loads it into the deck. */
+/** All changes that a write makes, one line for each track. A click on a track plays it. */
 export function PlanTable({ changes }: { changes: TrackChange[] }) {
   const byId = useStore((s) => s.byId);
   const current = useStore((s) => s.current);
+  const rows = inReadingOrder(changes);
+  const active = rows.find((row) => row.change.id === current) ?? rows[0];
+
+  const play = (id: TrackId) => {
+    const track = byId.get(id);
+    if (track) playOrStop(track);
+  };
+  /** The table is one stop for the Tab key. */
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const buttons = [...event.currentTarget.querySelectorAll('button')];
+    buttons[buttons.indexOf(event.target as HTMLButtonElement) + step]?.focus();
+  };
+
   return (
     <table className="plan">
       <thead>
@@ -15,26 +32,31 @@ export function PlanTable({ changes }: { changes: TrackChange[] }) {
           <th scope="col">Track</th>
           <th scope="col">MP3 file</th>
           <th scope="col">VirtualDJ</th>
-          <th scope="col">State</th>
         </tr>
       </thead>
-      <tbody>
-        {inReadingOrder(changes).map(({ change, state, place }) => {
+      <tbody onKeyDown={onKeyDown}>
+        {rows.map(({ change, state, place }) => {
           const track = byId.get(change.id);
           return (
             <tr key={change.id} data-state={state}>
               <td>
-                <button className="quiet plan-track" aria-pressed={current === change.id} onClick={() => load(change.id)} title={change.file}>
+                <button className="quiet plan-track" aria-pressed={current === change.id} tabIndex={change.id === active.change.id ? 0 : -1} onClick={() => play(change.id)} title={change.file}>
                   <span className="plan-place">{place}</span>
-                  <span>
-                    <strong className="cut">{track?.title ?? change.file}</strong>
-                    <small className="cut">{track?.artist}</small>
+                  <span className="cut">
+                    <strong>{track?.title ?? change.file}</strong> <small>{track?.artist}</small>
                   </span>
                 </button>
               </td>
-              <td data-label="MP3 file"><Words words={change.mp3} /></td>
-              <td data-label="VirtualDJ"><Words words={change.virtualDj} /></td>
-              <td data-label="State"><State state={state} reason={change.blocked} /></td>
+              {state === 'ready' ? (
+                <>
+                  <td>{change.mp3.join(', ')}</td>
+                  <td>{change.virtualDj.join(', ')}</td>
+                </>
+              ) : (
+                <td colSpan={2}>
+                  {state === 'blocked' ? <IconAlertTriangle size={16} stroke={2} aria-hidden /> : <IconCheck size={16} stroke={2} aria-hidden />} {change.blocked ?? 'Up to date'}
+                </td>
+              )}
             </tr>
           );
         })}
@@ -42,19 +64,3 @@ export function PlanTable({ changes }: { changes: TrackChange[] }) {
     </table>
   );
 }
-
-const Words = ({ words }: { words: string[] }) =>
-  words.length ? <ul>{words.map((word) => <li key={word}>{word}</li>)}</ul> : <span className="dim">No change</span>;
-
-const STATES: Record<ChangeState, ReactNode> = {
-  ready: 'Ready',
-  current: <span className="dim"><IconCheck size={16} stroke={2} aria-hidden /> Up to date</span>,
-  blocked: <strong><IconAlertTriangle size={16} stroke={2} aria-hidden /> Blocked</strong>,
-};
-
-const State = ({ state, reason }: { state: ChangeState; reason: string | null }) => (
-  <>
-    {STATES[state]}
-    {reason && <small className="plan-reason">{reason}</small>}
-  </>
-);

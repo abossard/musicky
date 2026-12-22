@@ -47,13 +47,13 @@ export function useSetEditor() {
     sound.follow(choice.cursor, next);
     reach(rowOf(choice.cursor));
   };
-  const run = (change: (state: SessionState, ids: TrackId[]) => Action | null, moved = [...choice.chosen]) => {
+  const run = (change: (state: SessionState, ids: TrackId[]) => Action | null, moved: TrackId[]) => {
     const action = change(getState().session.state, moved);
     if (action) act(action);
     const cursor = choice.cursor && moved.includes(choice.cursor) ? choice.cursor : moved[0];
     if (cursor) choose({ cursor, anchor: cursor, chosen: new Set(moved) });
   };
-  const remove = (removed = choice.chosen) => {
+  const remove = (removed: ReadonlySet<TrackId>) => {
     if (!removed.size) return;
     const next = afterRemoval(ids, removed);
     act({ type: 'remove', ids: [...removed] });
@@ -62,23 +62,24 @@ export function useSetEditor() {
 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
-    const here = target === document.body || list.current?.contains(target);
-    if (!here || event.defaultPrevented || event.altKey || target.matches('input')) return;
-    const command = commandFor(event, target.matches('button'));
+    const inside = list.current?.contains(target);
+    if (!(inside || target === document.body) || event.defaultPrevented || event.altKey || target.matches('input')) return;
+    // Before the first choice, the first row has the focus.
+    const command = commandFor(event, target.matches('button'), inside && !choice.cursor ? only(ids[0] ?? null) : choice);
     if (!command) return;
     event.preventDefault();
     command();
   });
-  const commandFor = ({ key, metaKey, ctrlKey, shiftKey }: KeyboardEvent, onButton: boolean): (() => void) | undefined => {
+  const commandFor = ({ key, metaKey, ctrlKey, shiftKey }: KeyboardEvent, onButton: boolean, from: Choice): (() => void) | undefined => {
     const withCommand = metaKey || ctrlKey;
     const upDown = ({ ArrowUp: -1, ArrowDown: 1 } as const)[key];
     const leftRight = ({ ArrowLeft: -1, ArrowRight: 1 } as const)[key];
-    if (upDown) return withCommand ? () => run((s, chosen) => moveOne(s, chosen, upDown)) : () => choose(step(choice, ids, upDown, shiftKey), player.state().mode === 'transition' ? hear : sound.play);
-    if (leftRight && withCommand) return () => run((s, chosen) => moveToPhase(s, chosen, leftRight));
-    if (withCommand) return key === 'a' ? () => choose({ cursor: choice.cursor ?? ids[0], anchor: ids[0], chosen: new Set(ids) }) : undefined;
-    if (key === 'Enter' && !onButton && choice.cursor) return () => hear(choice.cursor!);
-    if (key === 'Delete' || key === 'Backspace') return () => remove();
-    if (key === 'Escape' && choice.chosen.size > 1) return () => choose(only(choice.cursor));
+    if (upDown) return withCommand ? () => run((s, moved) => moveOne(s, moved, upDown), [...from.chosen]) : () => choose(step(from, ids, upDown, shiftKey), player.state().mode === 'transition' ? hear : sound.play);
+    if (leftRight && withCommand) return () => run((s, moved) => moveToPhase(s, moved, leftRight), [...from.chosen]);
+    if (withCommand) return key === 'a' ? () => choose({ cursor: from.cursor ?? ids[0], anchor: ids[0], chosen: new Set(ids) }) : undefined;
+    if (key === 'Enter' && !onButton && from.cursor) return () => hear(from.cursor!);
+    if (key === 'Delete' || key === 'Backspace') return () => remove(from.chosen);
+    if (key === 'Escape' && from.chosen.size > 1) return () => choose(only(from.cursor));
   };
   useEffect(() => {
     const listener = (event: KeyboardEvent) => onKey(event);
