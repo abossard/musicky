@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { describeFit, draftSet, energyCurve, fit, keyRelation, songName, suggest, tempoChange, withoutCopies } from './fit';
+import { EMPTY_SESSION } from './session';
 import type { Track } from './types';
 
 const track = (id: string, change: Partial<Track> & { bpm?: number } = {}): Track => ({
@@ -58,7 +59,7 @@ describe('suggest', () => {
 
 describe('draftSet', () => {
   const pool = Array.from({ length: 60 }, (_, i) => track(`t${i}`, { energy: 3 + (i % 7), bpm: 120 + (i % 9), key: `${1 + (i % 12)}A`, x: (i % 10) / 10 }));
-  const phases = ['starter', 'peak', 'release'];
+  const { phases } = EMPTY_SESSION;
 
   test('has the wanted length, no track two times, and all phases in their order', () => {
     const set = draftSet(pool, phases, 12);
@@ -67,10 +68,19 @@ describe('draftSet', () => {
     expect(set.map((s) => phases.indexOf(s.phase))).toEqual(set.map((s) => phases.indexOf(s.phase)).toSorted());
   });
 
-  test('starts calm and gets its peak in the second half', () => {
-    const energies = draftSet(pool, phases, 12).map((s) => pool.find((t) => t.id === s.id)!.energy!);
-    expect(energies[0]).toBe(4);
-    expect(energies.indexOf(Math.max(...energies))).toBeGreaterThan(5);
+  test.each([10, 17, 30])('a set of %d tracks starts calm, and the phase "peak" has the most energy', (count) => {
+    const set = draftSet(pool, phases, count);
+    const energy = (phase: string) => {
+      const values = set.filter((s) => s.phase === phase).map((s) => pool.find((t) => t.id === s.id)!.energy!);
+      return values.reduce((sum, e) => sum + e, 0) / values.length;
+    };
+    expect(pool.find((t) => t.id === set[0].id)!.energy).toBeLessThanOrEqual(5);
+    expect(phases.toSorted((a, b) => energy(b) - energy(a))[0]).toBe('peak');
+  });
+
+  test('a second draft is a different set', () => {
+    const [first, second] = [0, 0.9].map((chance) => draftSet(pool, phases, 12, chance).map((s) => s.id));
+    expect(first.filter((id) => second.includes(id)).length).toBeLessThan(9);
   });
 
   test.each([
@@ -81,11 +91,12 @@ describe('draftSet', () => {
   ])('%s', (_, tracks, wanted, expected) => expect(draftSet(tracks, phases, wanted)).toHaveLength(expected));
 });
 
-test.each([0, 1, 2, 10])('the energy curve has one goal for each of %d places, from 1 to 10', (count) => {
-  const curve = energyCurve(count);
-  expect(curve).toHaveLength(count);
-  expect(curve.every((e) => e >= 1 && e <= 10)).toBe(true);
-});
+test.each([
+  [0, ['starter', 'peak'], []],
+  [1, ['starter'], [7]],
+  [9, ['starter', 'buildup', 'peak', 'release', 'feature'], [5, 6, 7, 8, 9, 8, 7, 7, 6]],
+  [8, ['warm', 'late'], [4, 5, 6, 7, 7, 8, 8, 7]],
+])('the energy goals of %d tracks in %j', (count, phases, goals) => expect(energyCurve(count, phases)).toEqual(goals));
 
 describe('songs and copies', () => {
   test.each([

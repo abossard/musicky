@@ -109,24 +109,29 @@ export function suggest(from: Track, pool: Track[], used: Track[], wantedEnergy:
   return out;
 }
 
-/** Energy goal for each place in a set of `count` tracks: a slow rise, a peak at three quarters, a soft landing. */
-export function energyCurve(count: number): number[] {
+/** Energy goal for each place in a set of `count` tracks: a slow rise, the top in the middle of the phase "peak", a soft landing. Without this phase, the top is at three quarters. */
+export function energyCurve(count: number, phases: string[] = []): number[] {
+  const peak = phases.findIndex((phase) => /peak/i.test(phase));
+  const top = peak < 0 ? 0.75 : (peak + 0.5) / phases.length;
   return Array.from({ length: count }, (_, i) => {
-    const p = count === 1 ? 1 : i / (count - 1);
-    return Math.round(p <= 0.75 ? 4 + 4.5 * (p / 0.75) : 8.5 - 2.5 * ((p - 0.75) / 0.25));
+    const p = (i + 0.5) / count;
+    return Math.round(p <= top ? 4 + 4.5 * (p / top) : 8.5 - 2.5 * ((p - top) / (1 - top)));
   });
 }
 
 /** The phase of the track at place `i`, when the phases get equal parts of the set. */
 export const phaseAt = (phases: string[], i: number, count: number) => phases[Math.floor((i / count) * phases.length)] ?? '';
 
-/** A first set from the pool: start calm, if possible with a known key and energy, then follow the best fit along the energy curve. */
-export function draftSet(pool: Track[], phases: string[], count: number): { id: TrackId; phase: string }[] {
-  const goals = energyCurve(count);
+/**
+ * A first set from the pool: start calm, if possible with a known key and energy, then follow the best fit along the energy curve.
+ * `chance`, from 0 to 1, chooses one of the good first tracks, so that a second draft is a different set.
+ */
+export function draftSet(pool: Track[], phases: string[], count: number, chance = 0): { id: TrackId; phase: string }[] {
+  const goals = energyCurve(count, phases);
   const distance = (t: Track) => Math.abs(energyOf(t) - goals[0]) + (t.energy == null || !t.key ? 10 : 0);
-  const start = pool
-    .filter((t) => !t.missing)
-    .sort((a, b) => distance(a) - distance(b) || a.grid.bpm - b.grid.bpm || a.id.localeCompare(b.id))[0];
+  const known = pool.filter((t) => !t.missing).sort((a, b) => distance(a) - distance(b) || a.grid.bpm - b.grid.bpm || a.id.localeCompare(b.id));
+  const starts = known.filter((t) => distance(t) === distance(known[0]));
+  const start = starts[Math.floor(chance * starts.length)];
   if (!start || !count) return [];
   const picked = [start];
   while (picked.length < count) {

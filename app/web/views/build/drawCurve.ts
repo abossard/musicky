@@ -27,7 +27,7 @@ export function curvePoints(rows: Row[], seconds: number): TrackPoint[] {
 }
 
 /** The energy that a draft with so many tracks follows. */
-export const plannedPoints = (count: number): Point[] => energyCurve(count).map((energy, i) => ({ x: (i + 0.5) / count, energy, known: true }));
+export const plannedPoints = (count: number, phases: string[]): Point[] => energyCurve(count, phases).map((energy, i) => ({ x: (i + 0.5) / count, energy, known: true }));
 
 export const nearest = <P extends Point>(points: P[], x: number) => points.reduce((best, p) => (Math.abs(p.x - x) < Math.abs(best.x - x) ? p : best), points[0]);
 

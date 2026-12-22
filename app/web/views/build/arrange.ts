@@ -15,9 +15,9 @@ const LONGEST = 120;
  * The same tracks in a good order: small changes from track to track, and the energy rises to a peak and lands softly.
  * It starts with the best next track each time. Then it moves one to three tracks as long as the order gets better.
  */
-function arrange(tracks: Track[]): Track[] {
+function arrange(tracks: Track[], phases: string[]): Track[] {
   const count = tracks.length;
-  const goals = energyCurve(count);
+  const goals = energyCurve(count, phases);
   const names = tracks.map(songName);
   const away = tracks.map((track) => goals.map((goal) => Math.abs(energyOf(track) - goal) * ENERGY_STEP));
   const change = tracks.map((from, i) =>
@@ -77,7 +77,7 @@ export function changesToCheck(set: SetItem[], byId: Map<TrackId, Track>): numbe
 
 /** The set in a good order, in equal parts for the phases. A track that left the library goes to the end. */
 export function inGoodOrder({ set, phases }: SessionState, byId: Map<TrackId, Track>): SetItem[] {
-  const known = arrange(tracksOf(set, byId)).map((track) => track.id);
+  const known = arrange(tracksOf(set, byId), phases).map((track) => track.id);
   const lost = set.filter(({ id }) => !byId.has(id)).map(({ id }) => id);
   return [...known, ...lost].map((id, i) => ({ id, phase: phaseAt(phases, i, set.length) }));
 }

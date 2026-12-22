@@ -19,11 +19,11 @@ export function DraftForm({ onDone }: { onDone?: () => void }) {
   const { min, max } = LIMITS[goal.unit];
   const known = goal.amount >= min && goal.amount <= max;
   const planned = known ? Math.min(pool.length, estimateCount(goal, pool)) : 0;
-  const draw = useCallback((canvas: HTMLCanvasElement) => drawCurve(canvas, plannedPoints(planned), []), [planned]);
+  const draw = useCallback((canvas: HTMLCanvasElement) => drawCurve(canvas, plannedPoints(planned, phases), []), [planned, phases]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const set = draft(goal, pool, phases);
+    const set = draft(goal, pool, phases, Math.random());
     if (!set.length) return notify('Musicky found no tracks for a set. Add folders in Collect.', true);
     act({ type: 'replaceSet', set });
     load(set[0].id);

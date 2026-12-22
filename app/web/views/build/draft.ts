@@ -28,8 +28,9 @@ function nearUsualTempo(pool: Track[], count: number): Track[] {
   return near.length >= count * 2 ? near : pool;
 }
 
-export function draft(goal: Goal, pool: Track[], phases: string[]): SetItem[] {
-  const make = (count: number) => draftSet(nearUsualTempo(pool, count), phases, count);
+/** `chance`, from 0 to 1, makes a different draft. */
+export function draft(goal: Goal, pool: Track[], phases: string[], chance = 0): SetItem[] {
+  const make = (count: number) => draftSet(nearUsualTempo(pool, count), phases, count, chance);
   let best = make(estimateCount(goal, pool));
   if (goal.unit === 'tracks') return best;
   // The picked tracks can be longer or shorter than the average of the pool, so try again with more or fewer tracks.
