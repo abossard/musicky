@@ -37,7 +37,8 @@ function SetWork() {
   const counted = choice.chosen.size > 1 ? rows.filter((r) => choice.chosen.has(r.id)) : rows;
   const seconds = counted.reduce((sum, r) => sum + (r.track?.duration ?? 0), 0);
   const at = choice.cursor ? ids.indexOf(choice.cursor) : ids.length - 1;
-  const after = byId.get(ids[at]);
+  // A track that left the library tells nothing about its sound.
+  const after = rows.slice(0, at + 1).findLast((r) => r.track)?.track;
 
   const insert = (id: TrackId) => {
     addToSet([id], at + 1);

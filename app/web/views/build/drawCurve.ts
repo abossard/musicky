@@ -1,4 +1,5 @@
 import { energyCurve, energyOf } from '../../../core/fit';
+import type { Track } from '../../../core/types';
 import { DIM, INK, prepare } from '../../draw/strip';
 import type { Row } from './order';
 
@@ -12,15 +13,16 @@ export interface Point {
   known: boolean;
 }
 
-export type TrackPoint = Row & Point;
+export type TrackPoint = Point & { track: Track; place: number };
 
+/** Tracks that left the library have no point. */
 export function curvePoints(rows: Row[], seconds: number): TrackPoint[] {
   let before = 0;
-  return rows.map((row) => {
-    const own = row.track?.duration ?? 0;
-    const x = (before + own / 2) / seconds;
-    before += own;
-    return { ...row, x, energy: row.track ? energyOf(row.track) : 1, known: row.track?.energy != null };
+  return rows.flatMap(({ track, place }) => {
+    if (!track) return [];
+    const x = (before + track.duration / 2) / seconds;
+    before += track.duration;
+    return { track, place, x, energy: energyOf(track), known: track.energy != null };
   });
 }
 

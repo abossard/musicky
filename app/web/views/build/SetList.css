@@ -11,7 +11,7 @@
 .phase-head[data-block] { position: static; }
 .phase-head h3 { flex: 0 1 auto; padding-block: 2px; }
 .phase-head h3::first-letter { text-transform: uppercase; }
-.phase-head small { flex: none; }
+.phase-head small, .phase-head .push { flex: none; }
 .phase-field { display: flex; align-items: center; gap: 12px; flex: 1; }
 .phase-field input { max-width: 260px; min-height: 36px; font: 800 22px/1 var(--title); }
 
