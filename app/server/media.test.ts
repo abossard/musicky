@@ -93,12 +93,15 @@ test('an excerpt has the exact sound of the track, and the clicks are on the bea
   expect(clip.length).toBe(HEADER + 4 * RATE * FRAME);
   expect(clip.subarray(HEADER).equals(decode(library.pathOf(track.id)).subarray(start, start + 4 * RATE * FRAME))).toBe(true);
 
-  const clicks = await get('&clicks=1');
-  const difference = (frame: number) => Math.abs(clicks.readInt16LE(HEADER + frame * FRAME) - clip.readInt16LE(HEADER + frame * FRAME) * 0.7);
-  const loudest = (seconds: number) => Math.max(...Array.from({ length: 300 }, (_, i) => difference(Math.round(seconds * RATE) + i)));
-  const beats = Array.from({ length: 8 }, (_, beat) => loudest(beat * period));
-  expect(beats.map((level) => (level > 15000 ? 'accent' : level > 8000 ? 'click' : 'silent'))).toEqual(['accent', 'click', 'click', 'click', 'accent', 'click', 'click', 'click']);
-  expect(loudest(0.5 * period)).toBeLessThan(2);
+  /** What the clicks add at some places, in beats. */
+  const added = async (more: string, places: number[]) => {
+    const mixed = await get(`&clicks=1${more}`);
+    const difference = (frame: number) => Math.abs(mixed.readInt16LE(HEADER + frame * FRAME) - clip.readInt16LE(HEADER + frame * FRAME) * 0.7);
+    const loudest = (beat: number) => Math.max(...Array.from({ length: 300 }, (_, i) => difference(Math.round(beat * period * RATE) + i)));
+    return places.map(loudest).map((level) => (level > 15000 ? 'strong' : level > 8000 ? 'click' : level < 2 ? 'nothing' : 'noise'));
+  };
+  expect(await added('', [0, 1, 2, 3, 4, 5, 0.5])).toEqual(['strong', 'click', 'click', 'click', 'strong', 'click', 'nothing']);
+  expect(await added('&shift=1', [0, 1, 2, 3, 4, 5, 0.5])).toEqual(['click', 'strong', 'click', 'click', 'click', 'strong', 'nothing']);
 });
 
 test.each([

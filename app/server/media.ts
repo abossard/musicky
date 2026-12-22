@@ -1,7 +1,7 @@
 import { access } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import type { TrackId } from '../core/types';
+import type { Grid, TrackId } from '../core/types';
 import { createClips } from './clips';
 import type { Config } from './config';
 import { listFolder } from './folders';
@@ -32,11 +32,16 @@ export function registerMedia(server: FastifyInstance, library: LibraryStore, co
 
   server.get<OneTrack>('/api/tracks/:id/audio', async (request, reply) => sendFile(request, reply, await musicFile(request.params.id), 'audio/mpeg'));
 
-  server.get<OneTrack & { Querystring: { from: string; to: string; clicks?: string } }>('/api/tracks/:id/clip', async (request, reply) => {
-    const { from, to, clicks } = request.query;
-    const { id } = request.params;
-    const path = await musicFile(id);
-    const grid = clicks === '1' ? library.read().tracks.find((track) => track.id === id)!.grid : null;
+  /** The beat grid for the clicks. `shift` moves the strong click by this number of beats, for a question about bar 1. */
+  function clickGrid(id: TrackId, shift: number): Grid {
+    const { grid } = library.read().tracks.find((track) => track.id === id)!;
+    return { ...grid, firstDownbeat: grid.firstDownbeat + shift * grid.period };
+  }
+
+  server.get<OneTrack & { Querystring: { from: string; to: string; clicks?: string; shift?: string } }>('/api/tracks/:id/clip', async (request, reply) => {
+    const { from, to, clicks, shift = '0' } = request.query;
+    const path = await musicFile(request.params.id);
+    const grid = clicks === '1' ? clickGrid(request.params.id, Number(shift)) : null;
     return sendFile(request, reply, await clips.get(path, Number(from), Number(to), grid), 'audio/wav');
   });
 
