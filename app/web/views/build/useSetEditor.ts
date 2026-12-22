@@ -38,6 +38,11 @@ export function useSetEditor() {
   const choice = useMemo(() => keepPresent(wanted.cursor === song ? wanted : only(song), ids), [wanted, song, ids]);
   const reach = useReach(list, choice.cursor ? rowOf(choice.cursor) : '[data-id]');
   const sound = useSetSound(byId);
+  // The ways, the changes to hear and the live mode go to a different song, and the list follows.
+  useEffect(() => {
+    if (song && song !== wanted.cursor) reach(rowOf(song), false, 'center');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [song]);
   const hear = (id: TrackId) => sound.hear(id, ids[ids.indexOf(id) - 1]);
 
   /** `next` starts the sound of the new track when a different track sounds now. */
