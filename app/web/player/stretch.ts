@@ -29,27 +29,28 @@ export function stretch(channels: Float32Array[], rate: number, beat: number, sa
   let source = 0;
   for (let at = 0, n = 1; at < length; n++) {
     const next = Math.min(length, Math.round((n * beat) / rate) - early);
+    const nextSource = Math.round(n * beat) - early;
     while (at < next) {
-      const end = next - at < 2 * piece ? next : at + piece;
+      const end = next - at < 1.5 * piece ? next : at + piece;
+      // A piece that reads past the next beat would play its attack two times.
+      const last = nextSource - (end - at);
       const exact = Math.round(at * rate);
-      const isLate = Math.abs(source - exact) > reach;
-      const best = isLate ? similar(input, source, exact, reach, fade) : source;
+      const jumps = Math.abs(source - exact) > reach || source > last;
+      const best = jumps ? similar(input, source, Math.min(exact + reach, last), 2 * reach, fade) : source;
       copy(at, end, best, source);
       source = best + end - at;
       at = end;
     }
-    if (at >= length) break;
-    const beatStart = Math.round(n * beat) - early;
     const end = Math.min(length, at + piece);
-    copy(at, end, beatStart, source);
-    source = beatStart + end - at;
+    copy(at, end, nextSource, source);
+    source = nextSource + end - at;
     at = end;
   }
   return output;
 }
 
-/** The place near `exact` where the wave is most similar to the wave at `old`. */
-function similar(wave: Float32Array, old: number, exact: number, reach: number, size: number): number {
+/** The place where the wave is most similar to the wave at `old`: at `last`, or less than `reach` before it. */
+function similar(wave: Float32Array, old: number, last: number, reach: number, size: number): number {
   const COARSE = 4;
   const score = (place: number, step: number) => {
     let product = 0;
@@ -70,6 +71,6 @@ function similar(wave: Float32Array, old: number, exact: number, reach: number, 
     }
     return best;
   };
-  const near = search(Math.max(0, exact - reach), exact + reach, COARSE);
-  return search(Math.max(0, near - COARSE), near + COARSE, 1);
+  const near = search(Math.max(0, last - reach), last, COARSE);
+  return search(Math.max(0, near - COARSE), Math.min(last, near + COARSE), 1);
 }
