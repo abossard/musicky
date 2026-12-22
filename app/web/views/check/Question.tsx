@@ -1,5 +1,5 @@
 import { IconArrowLeft, IconArrowRight, IconPlayerPlayFilled, IconPlayerStopFilled } from '@tabler/icons-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import type { Probe } from '../../../core/types';
 import { clipUrl } from '../../api';
 import { player, usePlaying } from '../../player';
@@ -72,14 +72,17 @@ export function Question({ round, index, goTo, answer }: OpenRound & { round: No
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [probe.id]);
 
+  /** After a click with the mouse, the next Space plays. It does not press the same control again. */
+  const releaseFocus = (event: MouseEvent) => event.detail > 0 && heading.current?.focus({ preventScroll: true });
+
   const press = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
-    if (event.metaKey || event.ctrlKey || event.altKey || event.repeat || target.closest('dialog, input, select, textarea')) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || event.repeat || target.closest('dialog, select, textarea, input:not([type="checkbox"])')) return;
     const key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
     const option = probe.options.find(({ value }) => keyOf(value) === key);
     const name = naming ? names[Number(key) - 1] : undefined;
     if (key === ' ') {
-      if (target.matches('button:focus-visible')) return;
+      if (target.closest('button, input')) return;
       if (isPlaying) player.stop();
       else playAll();
     } else if (target.role === 'slider' && ['ArrowLeft', 'ArrowRight', 'Enter'].includes(key)) return;
@@ -101,7 +104,7 @@ export function Question({ round, index, goTo, answer }: OpenRound & { round: No
   }, []);
 
   return (
-    <section className="question" aria-label="Question">
+    <section className="question" aria-label="Question" onClick={releaseFocus}>
       <div className="question-place">
         <button className="icon" aria-label="Question before" title="Question before (left key)" disabled={!index} onClick={() => goTo(index - 1)}>
           <IconArrowLeft size={18} stroke={1.75} />

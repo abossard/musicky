@@ -8,8 +8,9 @@ import { nextOpen, withAnswer } from './probe';
 const STAY = 450;
 const STAY_BAR = 900;
 
-/** The last known round. It shows at once when the person comes back to this step. */
+/** The last known round and place. They show at once when the person comes back to this step. */
 let known: Round | null | undefined;
+let place = 0;
 /** Answers go to the server one after the other, so the newest answer always wins. */
 let saving: Promise<unknown> = Promise.resolve();
 
@@ -26,7 +27,7 @@ export interface OpenRound {
 
 export function useRound(): OpenRound {
   const [round, setRound] = useState(known);
-  const [index, setIndex] = useState(known ? nextOpen(known, -1) : 0);
+  const [index, setIndex] = useState(place);
   const [error, setError] = useState<string | null>(null);
   const timer = useRef(0);
 
@@ -35,27 +36,34 @@ export function useRound(): OpenRound {
     setRound(next);
   }, []);
 
+  const goTo = useCallback((next: number) => {
+    clearTimeout(timer.current);
+    place = next;
+    setIndex(next);
+  }, []);
+
   const reload = useCallback(async () => {
     setError(null);
     try {
-      await saving;
-      const next = await api.round();
-      if (next && next.number !== known?.number) setIndex(nextOpen(next, -1));
+      let next: Round | null;
+      let saved: typeof saving;
+      // An answer that the person gives while the round loads is not in it yet. Then load it again.
+      do {
+        saved = saving;
+        await saved;
+        next = await api.round();
+      } while (saved !== saving);
+      if (next && next.number !== known?.number) goTo(nextOpen(next, -1));
       show(next);
     } catch (failure) {
       setError((failure as Error).message);
     }
-  }, [show]);
+  }, [show, goTo]);
 
   useEffect(() => {
     void reload();
     return () => clearTimeout(timer.current);
   }, [reload]);
-
-  const goTo = useCallback((next: number) => {
-    clearTimeout(timer.current);
-    setIndex(next);
-  }, []);
 
   const answer = (value: string) => {
     if (!round) return;
@@ -67,7 +75,7 @@ export function useRound(): OpenRound {
       notify(`Your answer for "${title}" is not saved. ${failure.message}`, true);
     });
     clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setIndex(nextOpen(answered, index)), value.startsWith('bar:') ? STAY_BAR : STAY);
+    timer.current = window.setTimeout(() => goTo(nextOpen(answered, index)), value.startsWith('bar:') ? STAY_BAR : STAY);
   };
 
   return { round, index, error, goTo, answer, reload };

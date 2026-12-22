@@ -35,12 +35,12 @@
 .excerpt[data-tap='true'] { cursor: pointer; }
 .excerpt-empty { display: grid; place-items: center; padding: 20px; text-align: center; }
 /* The same left edge as GUTTER in draw/strip.ts */
-.excerpt-bars { position: absolute; inset: 0 0 0 62px; pointer-events: none; overflow: hidden; }
+.excerpt-bars { position: absolute; inset: 0 0 0 62px; pointer-events: none; }
 .excerpt-pointed, .excerpt-chosen { position: absolute; top: 28px; bottom: 0; border: 2px solid var(--ink); border-radius: 4px; }
-.excerpt-chosen span { bottom: auto; top: 4px; }
 .excerpt-pointed { background: #f4efe32e; }
 .excerpt-pointed span, .excerpt-chosen span { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); padding: 2px 8px; border-radius: 4px; background: var(--ink); color: var(--on-ink); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .excerpt-chosen { border-width: 3px; }
+.excerpt-chosen span { top: 4px; bottom: auto; }
 .excerpt-playhead { position: absolute; inset: 28px 0 0; border-left: 2px solid var(--ink); }
 
 .question-choices { gap: 0 22px; }
