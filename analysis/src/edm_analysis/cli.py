@@ -31,16 +31,21 @@ def emit(jsonl, **msg):
 
 
 def update_index(out_dir, doc):
+    """One entry for each file: QLC+ finds a track by its path. An older analysis of the same file loses its entry."""
     from .analyze import write_atomic
 
     index_path = out_dir / "index.json"
     index = json.loads(index_path.read_text()) if index_path.exists() else {}
     t = doc["track"]
-    index[t["sha256"][:16]] = {"title": t["title"], "path": t["path"], "bpm": doc["grid"]["bpm"],
-                               "filename_bpm": t["filename_bpm"], "duration": t["duration"],
-                               "sections": [s["label"] for s in doc["sections"]],
-                               "drops": sum(e["kind"] == "drop" for e in doc["events"])}
-    write_atomic(index_path, json.dumps(index, indent=1))
+    tid = t["sha256"][:16]
+    entry = {"title": t["title"], "path": t["path"], "bpm": doc["grid"]["bpm"],
+             "filename_bpm": t["filename_bpm"], "duration": t["duration"],
+             "sections": [s["label"] for s in doc["sections"]],
+             "drops": sum(e["kind"] == "drop" for e in doc["events"])}
+    if index.get(tid) == entry:
+        return
+    others = {i: e for i, e in index.items() if i == tid or e.get("path") != t["path"]}
+    write_atomic(index_path, json.dumps({**others, tid: entry}, indent=1))
 
 
 def cmd_analyze(args):

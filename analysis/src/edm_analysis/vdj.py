@@ -1,11 +1,12 @@
 """VirtualDJ database.xml as a reference: beat grid, cue points, break regions."""
 
+import os
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import numpy as np
 
-DEFAULT_DB = Path.home() / "Library" / "Application Support" / "VirtualDJ" / "database.xml"
+DEFAULT_DB = Path(os.environ.get("MUSICKY_VIRTUALDJ_DIR") or Path.home() / "Library" / "Application Support" / "VirtualDJ") / "database.xml"
 
 
 def parse_database(path=DEFAULT_DB):

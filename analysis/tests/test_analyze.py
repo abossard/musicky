@@ -18,15 +18,16 @@ def test_filename_tags(name, expected):
 
 
 def test_renamed_track_reuses_features_and_updates_library_paths(tmp_path, monkeypatch):
-    from edm_analysis.analyze import DESCRIPTORS_VERSION, FEATURES_VERSION, STRUCTURE_VERSION, track_id
+    from edm_analysis.analyze import DESCRIPTORS_VERSION, FEATURES_VERSION, STRUCTURE_VERSION
     from edm_analysis.cli import main
     from edm_analysis.final import write_final
+    from edm_analysis.identity import file_sha
     from test_candidates import _doc
 
     monkeypatch.chdir(tmp_path)
     song = tmp_path / "New name [120 1A].mp3"
     song.write_bytes(b"unchanged track contents")
-    sha = track_id(song)
+    sha = file_sha(song)
     out = tmp_path / "library"
     out.mkdir()
     doc = _doc(sha[:16])
@@ -49,12 +50,12 @@ def test_older_descriptors_are_added_from_the_mix_alone(tmp_path, monkeypatch):
     """Current features with older descriptors: only the mix is decoded again, beats and stems are kept."""
     import numpy as np
 
-    from edm_analysis import analyze, audio
+    from edm_analysis import analyze, audio, identity
     from test_candidates import _doc
 
     song = tmp_path / "song.mp3"
     song.write_bytes(b"track")
-    sha = analyze.track_id(song)
+    sha = identity.file_sha(song)
     doc = _doc(sha[:16], n=8)
     doc["track"].update(sha256=sha, path=str(song.resolve()))
     doc["analyzer"].update(features=analyze.FEATURES_VERSION, structure=analyze.STRUCTURE_VERSION)

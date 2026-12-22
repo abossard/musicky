@@ -2,6 +2,7 @@
 
 import numpy as np
 
+SR = 22050              # samples per second of the mix and the stems
 STEM_RANGE_DB = 36.0   # stem level 0..1 spans this many dB below the mix's loud bars
 MIX_RANGE_DB = 24.0
 

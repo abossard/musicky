@@ -1,6 +1,5 @@
 """Analyze one track into a versioned JSON document."""
 
-import hashlib
 import json
 import re
 import tempfile
@@ -9,27 +8,19 @@ from pathlib import Path
 import numpy as np
 
 from . import audio
-from .features import bar_descriptors, bar_levels, mix_descriptors, peaks
 from .archive import preserve_analysis
+from .features import SR, bar_descriptors, bar_levels, mix_descriptors, peaks
 from .final import write_final
 from .fusion import bar_time as _bar_time
 from .grid import fit_grid
+from .identity import identify
 from .structure import find_events, label_sections
 
 SCHEMA = "qlcplus-edm-analysis/1"
 FEATURES_VERSION = 2   # bump when beats, grid, stem levels or peaks change: needs the audio again
 DESCRIPTORS_VERSION = 1  # bump when mix_descriptors change: only the mix is decoded again
 STRUCTURE_VERSION = 5  # bump when section/event rules change: recomputed from stored levels
-SR = 22050
 FILENAME_TAG = re.compile(r"\[(\d+(?:\.\d+)?)\s+([A-G][#b]?\s+(?:Major|Minor)|\d{1,2}[AB])\]")
-
-
-def track_id(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def filename_tags(path):
@@ -38,7 +29,7 @@ def filename_tags(path):
 
 
 def write_atomic(path, text):
-    """The review site reads these files while a library run rewrites them."""
+    """Musicky and QLC+ read these files while a job rewrites them."""
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(text)
     tmp.replace(path)
@@ -115,31 +106,49 @@ def with_mix_descriptors(path, doc):
     return doc
 
 
+def reuse(path, out_dir):
+    """The stored analysis when nothing about it is out of date for this file, else None. A moved file gets its new place."""
+    path, out_dir = Path(path).resolve(), Path(out_dir)
+    out = out_dir / f"{identify(path, out_dir)[:16]}.json"
+    if not out.exists():
+        return None
+    doc = json.loads(out.read_text())
+    versions = {"features": FEATURES_VERSION, "descriptors": DESCRIPTORS_VERSION, "structure": STRUCTURE_VERSION}
+    if any(doc["analyzer"].get(k) != v for k, v in versions.items()):
+        return None
+    moved = _moved_to(doc, path)
+    if moved or not (out_dir / "final" / out.name).exists():
+        write_final(out_dir, doc)
+    if moved:
+        preserve_analysis(out, out_dir)
+        write_atomic(out, json.dumps(doc, separators=(",", ":")))
+    return doc
+
+
+def _moved_to(doc, path):
+    """Puts the place of the file into doc; was it a different one?"""
+    if doc["track"]["path"] == str(path):
+        return False
+    bpm, key = filename_tags(path)
+    doc["track"].update(path=str(path), title=path.stem, filename_bpm=bpm, filename_key=key)
+    return True
+
+
 def analyze_track(path, out_dir, force=False, on_stage=lambda stage: None):
     """Returns (document, what was reused: "all", "features" or None)."""
-    path = Path(path).resolve()
-    out_dir = Path(out_dir)
+    path, out_dir = Path(path).resolve(), Path(out_dir)
     on_stage("hash")
-    sha = track_id(path)
+    if not force and (doc := reuse(path, out_dir)):
+        return doc, "all"
+    sha = identify(path, out_dir)
     out = out_dir / f"{sha[:16]}.json"
     doc = json.loads(out.read_text()) if out.exists() and not force else None
-    moved = doc and doc["track"]["path"] != str(path)
-    if moved:
-        bpm, key = filename_tags(path)
-        doc["track"].update(path=str(path), title=path.stem, filename_bpm=bpm, filename_key=key)
-    current = bool(doc) and doc["analyzer"].get("features") == FEATURES_VERSION
-    fresh = current and doc["analyzer"].get("descriptors") == DESCRIPTORS_VERSION
-    if fresh and doc["analyzer"].get("structure") == STRUCTURE_VERSION:
-        if moved or not (out_dir / "final" / out.name).exists():
-            write_final(out_dir, doc)
-        if moved:
-            preserve_analysis(out, out_dir)
-            write_atomic(out, json.dumps(doc, separators=(",", ":")))
-        return doc, "all"
-    reused = "features" if current else None
+    if doc:
+        _moved_to(doc, path)
+    reused = "features" if doc and doc["analyzer"].get("features") == FEATURES_VERSION else None
     if not reused:
         doc = _extract_features(path, sha, on_stage)
-    elif not fresh:
+    elif doc["analyzer"].get("descriptors") != DESCRIPTORS_VERSION:
         on_stage("descriptors")
         doc = with_mix_descriptors(path, doc)
     on_stage("structure")
