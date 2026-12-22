@@ -84,6 +84,8 @@ export interface Track {
   cover?: string;
   cues: number;
   inVirtualDj: boolean;
+  /** The beat grid in VirtualDJ. Missing when VirtualDJ has none. */
+  virtualDjGrid?: Omit<Grid, 'confidence'>;
   answers: number;
   /** The Candidates that analysed the track. */
   sources: string[];
