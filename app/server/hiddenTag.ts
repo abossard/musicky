@@ -33,7 +33,7 @@ export interface Knowledge {
 export function makeHiddenTag({ track, edit, final, links, phase, group }: Knowledge, written: string): HiddenTag {
   const { grid, bars } = track;
   const from: Grid = { ...grid, period: final.grid.period, firstDownbeat: final.grid.first_downbeat };
-  const isMoved = from.period !== grid.period || from.firstDownbeat !== grid.firstDownbeat;
+  const isMoved = edit?.grid != null;
   const move = (values: number[]) => (isMoved ? moveToGrid(values, from, grid, bars) : values);
   return {
     musicky: 2,
