@@ -56,10 +56,10 @@ function change(state: SessionState, action: Action): SessionState {
       // `to` is the place of the first moved song among the songs that stay on the route.
       const rest = state.set.filter((s) => !isChosen(s));
       const to = placeInSet(rest, action.to);
-      const moved = state.set.filter(isChosen).map((s) => ({ id: s.id, phase: action.phase ?? s.phase }));
+      const moved = state.set.filter(isChosen).map((s): SetItem => ({ id: s.id, phase: action.phase ?? s.phase, ...(action.aside && { aside: true }) }));
       const set = [...rest.slice(0, to), ...moved, ...rest.slice(to)];
       // Next to a song that is aside, one place on the route is two places in the set.
-      return sameData(routeOf(set), routeOf(state.set)) ? state : { ...state, set };
+      return !action.aside && sameData(routeOf(set), routeOf(state.set)) ? state : { ...state, set };
     }
     case 'route':
       return { ...state, set: withRoute(state, [...chosen]) };

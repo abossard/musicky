@@ -12,3 +12,13 @@ export function toCamelot(text: string | null | undefined): string | null {
   const major = PITCH[name[1].toUpperCase()] + sharp + (minor ? 3 : 0);
   return `${((((major * 7 + 7) % 12) + 12) % 12) + 1}${minor ? 'A' : 'B'}`;
 }
+
+/** The hue of each number of the Camelot circle, from 1 to 12. Neighbour keys have neighbour colours. */
+const HUE = [175, 145, 115, 90, 65, 40, 15, 345, 315, 285, 255, 215];
+
+/** The colour of a key as CSS. Minor keys (A) are darker than major keys (B). Dark text is easy to read on each of them. */
+export function keyColour(key: string | null): string {
+  const camelot = /^(\d+)([AB])$/.exec(key ?? '');
+  if (!camelot) return '#b5ae9c';
+  return `oklch(${camelot[2] === 'A' ? '0.7 0.12' : '0.82 0.115'} ${HUE[Number(camelot[1]) - 1]})`;
+}
