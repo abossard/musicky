@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest';
 import { barAt } from '../../core/bars';
 import { changeGrid, type GridChange } from '../../core/edits';
+import { differenceWords } from '../../core/gridDifference';
 import type { Grid, Person, Track } from '../../core/types';
-import { barStartsAt, differenceWords, gridQuestions, keepGrid, withTempo, type GridKind } from './grids';
+import { barStartsAt, gridQuestions, keepGrid, withTempo, type GridKind } from './grids';
 
 const grid: Grid = { bpm: 120, period: 0.5, firstDownbeat: 0.5, confidence: 97 };
 const changed = (...changes: GridChange[]) => changes.reduce<Grid>((g, change) => ({ ...changeGrid(g, change), confidence: null }), grid);

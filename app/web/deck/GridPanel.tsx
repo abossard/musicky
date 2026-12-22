@@ -1,12 +1,13 @@
 import { IconArrowBackUp, IconChevronLeft, IconChevronRight, IconX } from '@tabler/icons-react';
 import { useEffect, type ReactNode } from 'react';
 import { changeGrid, type GridChange } from '../../core/edits';
+import { differenceWords } from '../../core/gridDifference';
 import type { Track } from '../../core/types';
 import { player } from '../player';
 import { changedOf, sourceOf, useStore } from '../store';
 import { bringBack, setGrid } from './edit';
 import { editing, type Clicks } from './editing';
-import { barStartsAt, differenceWords, fromVirtualDj, withTempo } from './grids';
+import { barStartsAt, fromVirtualDj, withTempo } from './grids';
 import { positionOf } from './position';
 
 /** The row above the picture while the beat grid is open. Clicks on the beats tell the ear what the lines tell the eye. */

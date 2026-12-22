@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { barTime } from './bars';
-import { changeGrid, changeSections, compareGrids, otherGrids, tidy, withEdit, type SectionChange, type SectionStart } from './edits';
+import { changeGrid, changeSections, tidy, withEdit, type SectionChange, type SectionStart } from './edits';
+import { compareGrids, otherGrids } from './gridDifference';
 import type { Label, Section, Track } from './types';
 
 const section = (label: Label, start: number, end: number): Section => ({ label, start, end, energy: 5, confidence: 80, nominal: false });

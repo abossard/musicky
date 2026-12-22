@@ -2,6 +2,7 @@ import { IconArrowLeft, IconCheck, IconChevronRight } from '@tabler/icons-react'
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { bpmText } from '../../core/bars';
 import { count } from '../../core/session';
+import { differenceWords } from '../../core/gridDifference';
 import type { Track, TrackId } from '../../core/types';
 import { Cover } from '../Cover';
 import { registerKeys } from '../Help';
@@ -11,7 +12,7 @@ import { load, sourceOf, useStore } from '../store';
 import { decideGrids } from './edit';
 import { editing } from './editing';
 import './GridList.css';
-import { decisionOf, differenceWords, fromVirtualDj, gridQuestions, keepGrid, type GridKind, type GridQuestion } from './grids';
+import { decisionOf, fromVirtualDj, gridQuestions, keepGrid, type GridKind, type GridQuestion } from './grids';
 
 registerKeys('collect', [
   { keys: 'Up, Down', text: 'In the list of beat grids: go to the track before or after' },

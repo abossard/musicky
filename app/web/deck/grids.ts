@@ -1,5 +1,6 @@
 import { barAt, barTime } from '../../core/bars';
-import { changeGrid, compareGrids, otherGrids, type GridDifference, type GridEdit, type TrackEdit } from '../../core/edits';
+import { changeGrid, type GridEdit, type TrackEdit } from '../../core/edits';
+import { otherGrids, type GridDifference } from '../../core/gridDifference';
 import type { Grid, Person, Track } from '../../core/types';
 
 type Beats = Omit<Grid, 'confidence'>;
@@ -9,27 +10,6 @@ export type GridKind = 'bar 1' | 'beats' | 'tempo';
 
 const SAME_BEATS = 20;
 const kindOf = ({ bar1, offset }: GridDifference): GridKind => (bar1 === null ? 'tempo' : Math.abs(offset) < SAME_BEATS ? 'bar 1' : 'beats');
-
-const about = (ratio: number, wanted: number) => Math.abs(ratio / wanted - 1) < 0.01;
-
-/** What changes when the track takes the other beat grid, such as "bar 1 is 2 beats later, all beats 24 ms earlier". */
-export function differenceWords(grid: Grid, other: Beats, duration: number): string {
-  const { tempo, offset, bar1, same } = compareGrids(grid, other, duration);
-  if (same) return 'the same beats';
-  if (bar1 === null) {
-    const ratio = other.bpm / grid.bpm;
-    if (about(ratio, 0.5)) return 'half the tempo';
-    if (about(ratio, 2)) return 'double the tempo';
-    const by = Math.abs(tempo);
-    return `${by < 1 ? by.toFixed(2) : by.toFixed(1)} BPM ${tempo > 0 ? 'faster' : 'slower'}`;
-  }
-  const ms = Math.round(offset);
-  return [
-    bar1 === 3 ? 'bar 1 is 1 beat earlier' : bar1 ? `bar 1 is ${bar1} beat${bar1 > 1 ? 's' : ''} later` : '',
-    // Next to a different bar 1, some milliseconds are not worth a word.
-    Math.abs(ms) >= (bar1 ? 5 : 1) ? `all beats ${Math.abs(ms)} ms ${ms > 0 ? 'later' : 'earlier'}` : '',
-  ].filter(Boolean).join(', ');
-}
 
 export interface GridQuestion {
   track: Track;

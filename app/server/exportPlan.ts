@@ -1,6 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { bpmText } from '../core/bars';
-import { compareGrids } from '../core/edits';
+import { compareGrids, differenceWords } from '../core/gridDifference';
 import { count } from '../core/session';
 import type { HiddenTag, Section, Track, TrackChange } from '../core/types';
 import { toHashtag, type TagPreview } from './mp3';
@@ -93,15 +92,8 @@ function virtualDjWords({ added, cues, place, grid }: SongNews, cueCount: number
   ].filter((word): word is string => Boolean(word));
 }
 
-const EARLIER = ['', '1 beat later', '2 beats later', '1 beat earlier'];
-
 /** How the new beat grid is different from the old one. */
 function gridWords({ old, fresh }: NonNullable<SongNews['grid']>, duration: number): string {
   const [from, to] = [old, fresh].map(({ period, phase }) => ({ bpm: 60 / period, period, firstDownbeat: phase, confidence: null }));
-  const { tempo, offset, bar1 } = compareGrids(from, to, duration);
-  const [was, now] = [from, to].map((grid) => bpmText({ grid } as Track));
-  if (bar1 == null) return `${now} BPM, before ${was}`;
-  const ms = Math.round(Math.abs(offset));
-  const words = [bar1 > 0 && `bar 1 is ${EARLIER[bar1]}`, ms > 0 && `beats ${ms} ms ${offset > 0 ? 'later' : 'earlier'}`, Math.abs(tempo) >= 0.005 && `${to.bpm.toFixed(2)} BPM`].filter((word) => word !== false);
-  return words.join(', ') || 'more exact';
+  return compareGrids(from, to, duration).same ? 'more exact' : differenceWords(from, to, duration);
 }
