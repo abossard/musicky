@@ -54,7 +54,7 @@ interface RunRow {
   undone: number;
 }
 
-const BATCH = 8;
+const AT_ONCE = 4;
 const NO_CHANGE = { added: false, cues: false, place: false };
 
 const REASONS: Record<string, string> = {
@@ -64,6 +64,22 @@ const REASONS: Record<string, string> = {
   ENOSPC: 'The disk is full.',
 };
 const reasonOf = (error: unknown) => REASONS[(error as NodeJS.ErrnoException).code ?? ''] ?? (error as Error).message;
+
+/** Runs `work` for all items, a few at a time. The results are in the order of the items. */
+async function forEach<T, R>(items: T[], work: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await work(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, worker));
+  return results;
+}
+
+type Failure = ExportRun['failed'][number];
 
 export function createExporter(db: Database, config: Config, library: LibraryStore, sessions: Sessions): Exporter {
   const ownCues = db.prepare<[TrackId], { name: string; time: number }>('SELECT name, time FROM own_cues WHERE track = ?');
@@ -115,14 +131,10 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
     const shown = sessionTracks(known.tracks, state);
     const tracks = new Map(shown.map((t) => [t.id, t]));
     const groups = new Map(sessionGroups(known.groups, state, shown).map((g) => [g.id, g.name]));
-    const items: Item[] = [];
-    for (let i = 0; i < set.length; i += BATCH) {
-      const batch = set.slice(i, i + BATCH).map(({ id, phase }) => {
-        const track = tracks.get(id);
-        return prepareTrack(id, track, { phase, group: groups.get(track?.group ?? NaN) || null }, targets, at);
-      });
-      items.push(...(await Promise.all(batch)));
-    }
+    const items = await forEach(set, ({ id, phase }) => {
+      const track = tracks.get(id);
+      return prepareTrack(id, track, { phase, group: groups.get(track?.group ?? NaN) || null }, targets, at);
+    });
 
     const list = chooseListName(config.virtualDjDir, name, (n) => ownList.get(n, session) != null);
     const files = targets.cues || targets.list ? readVirtualDj(config.virtualDjDir, list) : null;
@@ -136,9 +148,11 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
     return { plan: { changes, list, virtualDjOpen: await isVirtualDjOpen() }, targets, items, virtualDj };
   }
 
-  async function writeTrack(folder: string, { id, change, song }: Item): Promise<void> {
-    const { before, after, changed } = await previewMp3(song!.path, change);
-    if (changed.length) await writeWithBackup(folder, { id, path: song!.path, part: 'tag', before, after });
+  async function writeTrack(folder: string, { id, change, changed, blocked, song }: Item): Promise<void> {
+    if (blocked) throw new Error(blocked);
+    if (!changed.length) return;
+    const { before, after } = await previewMp3(song!.path, change);
+    await writeWithBackup(folder, { id, path: song!.path, part: 'tag', before, after });
   }
 
   /** Remembers the cues and the list first. So Musicky knows them again, also when the write stops in the middle. */
@@ -158,14 +172,10 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
     const folder = join(config.home, 'backups', at.toISOString().replace(/\W/g, '-'));
     const started: Omit<ExportRun, 'id'> = { at: at.toISOString(), list: plan.list, written: 0, failed: [], undone: false };
     const id = Number(addRun.run(session, started.at, plan.list, JSON.stringify(started), folder).lastInsertRowid);
-    const failed: ExportRun['failed'] = [];
-    const attempt = (owner: string, work: Promise<void>) => work.catch((error) => void failed.push({ id: owner, reason: reasonOf(error) }));
+    const attempt = (owner: string, work: Promise<void>) => work.then(() => [], (error): Failure[] => [{ id: owner, reason: reasonOf(error) }]);
 
-    for (const item of items) {
-      if (item.blocked) failed.push({ id: item.id, reason: item.blocked });
-      else if (item.changed.length) await attempt(item.id, writeTrack(folder, item));
-    }
-    if (virtualDj?.files.length) await attempt(VIRTUALDJ, writeVirtualDj(folder, session, prepared));
+    const failed = (await forEach(items, (item) => attempt(item.id, writeTrack(folder, item)))).flat();
+    if (virtualDj?.files.length) failed.push(...(await attempt(VIRTUALDJ, writeVirtualDj(folder, session, prepared))));
 
     const isFailed = (owner: string) => failed.some((f) => f.id === owner);
     const written = plan.changes.filter((c) => !c.upToDate && !isFailed(c.id) && (c.mp3.length > 0 || !isFailed(VIRTUALDJ))).length;
@@ -175,17 +185,18 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
   }
 
   async function takeBack(row: RunRow): Promise<ExportRun> {
-    const entries = (await readBackup(row.backup)).reverse();
+    const entries = await readBackup(row.backup);
     if (entries.some((e) => e.part === 'file') && (await isVirtualDjOpen())) throw new UserError('VirtualDJ is open. Close it, then undo the export.', 409);
-    const failed: ExportRun['failed'] = [];
-    for (const entry of entries) {
+    const results = await forEach(entries, async (entry): Promise<Failure[]> => {
       try {
         await putBack(row.backup, entry);
+        return [];
       } catch (error) {
         const name = entry.part === 'file' ? `"${basename(entry.path)}"` : 'The file';
-        failed.push({ id: entry.id, reason: error instanceof ChangedError ? `${name} changed after the export, so it stays as it is.` : reasonOf(error) });
+        return [{ id: entry.id, reason: error instanceof ChangedError ? `${name} changed after the export, so it stays as it is.` : reasonOf(error) }];
       }
-    }
+    });
+    const failed = results.flat();
     const undone = !entries.length || failed.length < entries.length;
     const run = { ...toRun(row), failed, undone };
     setResult.run(JSON.stringify(run), undone ? 1 : 0, row.id);
