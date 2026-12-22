@@ -1,7 +1,9 @@
+import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { constants, type Stats } from 'node:fs';
-import { copyFile, mkdir, open, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import type { Stats } from 'node:fs';
+import { mkdir, open, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { promisify } from 'node:util';
 
 /** The file is not as Musicky expects it, so Musicky did not touch it. */
 export class ChangedError extends Error {
@@ -11,6 +13,11 @@ export class ChangedError extends Error {
 }
 
 export const hashOf = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
+
+const run = promisify(execFile);
+
+/** The copy of macOS, because the one of Node loses the extended attributes, such as the tags of the Finder. */
+const cloneFile = (from: string, to: string) => run('/bin/cp', ['-c', '-p', from, to]);
 
 const temporaryNear = (path: string) => join(dirname(path), `.musicky-${randomUUID()}.tmp`);
 const differs = (a: Stats, b: Stats) => a.size !== b.size || a.mtimeMs !== b.mtimeMs || a.ino !== b.ino;
@@ -24,7 +31,7 @@ export async function changeFile(path: string, change: (clone: string) => Promis
   const clone = temporaryNear(target);
   const before = await stat(target);
   try {
-    await copyFile(target, clone, constants.COPYFILE_FICLONE);
+    await cloneFile(target, clone);
     await change(clone);
     if (differs(before, await stat(target))) throw new ChangedError();
     await rename(clone, target);
