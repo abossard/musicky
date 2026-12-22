@@ -24,21 +24,50 @@ Musicky asks short questions about places where it is not sure. You listen, and 
 
 ### 4. Build
 
-Start with a draft, or with your own tracks. Each change between two tracks shows how key, tempo, and sound fit. Click the headphones to hear the change. Undo works for each step, also after a restart. Snapshots keep the versions of your set.
+A set does not have to be one straight list. Musicky shows it as a river: the phases go from left to right, and the energy goes up. Each cover is a song.
 
-![A set with its phases, the energy curve, and good next tracks](docs/pictures/build.jpg)
+- **Link** two songs that go well together: drag one cover onto the other. The link stays for all your sets.
+- The strong line is the **route**: the songs that you play, in this order. Drag the line to a different song, and the route goes there. The other songs stay aside, and they can come back.
+- For each song, a list shows the **ways on**: your links first, then other songs that fit, with the reasons (key, tempo, sound, energy, voices).
+- Press **Find a route** and draw the energy of the evening. The route follows your line.
+- Dead ends and thin places show in the picture, so you see where you need one more song.
+- Press **Play live** and listen to the set. At each phrase, you can take a different way out.
+
+![The set as a river, with the links and the route](docs/pictures/build.jpg)
 
 ### 5. Export
 
-You see each change before Musicky writes it. The analysis goes into a hidden tag, so it stays with the file. VirtualDJ gets a cue for each important section and a list with your set.
+You see each change before Musicky writes it, also what you changed yourself. VirtualDJ gets a cue for each important section, a list with your route, and a second list with the songs that are aside. When you corrected a beat grid, Musicky can write it to VirtualDJ too.
+
+The analysis, your edits and your links go into a hidden tag in each MP3 file. So they stay with the file, and Musicky on a different computer can read them.
 
 ![The list of all changes, before the write](docs/pictures/export.jpg)
+
+## See the song
+
+One picture shows all parts of a track. The upper half is the song: the voice is in front of the melody. The lower half is the beat: hats, bass and kick. The colour of the ground is the section. So you see at once where somebody sings, where the bass goes out, and where the drop starts.
+
+The detail moves with the sound, and the full track is always in view below it.
+
+![The deck with the detail, the full track and the sections](docs/pictures/deck.jpg)
+
+## Change what is wrong
+
+- Drag the border of a section, or give the section a different name.
+- Move bar 1, or take the beat grid of VirtualDJ. Clicks on each beat let you hear which one is correct.
+- Nothing gets lost. Your changes are a layer on top of the analysis, and one click brings the original back. Each change has undo, also after a restart.
+
+## Know the artist
+
+Click a name, and you see all tracks of this artist in your library, the usual tempo and keys, and who works together. When you permit it, Musicky gets pictures and a short text from Deezer and Wikipedia. It sends only the names of artists and songs, and the public number of a recording.
+
+![The page of an artist](docs/pictures/artist.jpg)
 
 ## Made for the touchpad
 
 | Gesture | What it does |
 |---|---|
-| Two fingers | move the map or the waveform |
+| Two fingers | move the map, the river or the waveform |
 | Pinch | zoom around your fingers |
 | Click or tap | play the drop |
 | Space | play or stop |
@@ -70,7 +99,8 @@ npm start                # http://localhost:3000
 - Musicky changes your MP3 files and VirtualDJ only when you press **Write**.
 - It makes a backup first. **Undo this write** puts the old bytes back.
 - It changes only its own hidden tag and the hashtags in the comment. The sound, the cover, and all other tags stay the same, byte for byte.
-- VirtualDJ must be closed during a write. Your own cues stay.
+- VirtualDJ must be closed during a write. Your own cues and lists stay. Musicky writes a beat grid only when you select it.
+- Musicky asks other computers only after you permit it.
 
 ## Under the hood
 
@@ -88,4 +118,4 @@ npm run test:e2e         # browser tests
 npm run test:analysis    # Python tests
 ```
 
-The pictures show real analysis data with invented artists, titles, and covers. `npx tsx app/test/pictures.ts` makes them again.
+The pictures show real analysis data. The artists, titles, covers and texts are invented. `npx tsx app/test/pictures.ts` makes them again.
