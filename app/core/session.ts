@@ -16,8 +16,17 @@ const moveItem = <T>(items: T[], from: number, to: number): T[] => {
 
 const clamp = (n: number, max: number) => Math.max(0, Math.min(max, n));
 
+/** The set follows the order of the phases. In a phase, the tracks keep their order. */
+function inPhaseOrder(state: SessionState): SessionState {
+  const place = (item: SetItem) => state.phases.indexOf(item.phase);
+  const sorted = state.set.every((item, i) => i === 0 || place(state.set[i - 1]) <= place(item));
+  return sorted ? state : { ...state, set: state.set.toSorted((a, b) => place(a) - place(b)) };
+}
+
 /** The one place where a session changes. The browser and the server both use it, so they always agree. */
-export function apply(state: SessionState, action: Action): SessionState {
+export const apply = (state: SessionState, action: Action): SessionState => inPhaseOrder(change(state, action));
+
+function change(state: SessionState, action: Action): SessionState {
   const chosen = new Set('ids' in action ? action.ids : []);
   const isChosen = (item: SetItem) => chosen.has(item.id);
   switch (action.type) {
@@ -36,7 +45,8 @@ export function apply(state: SessionState, action: Action): SessionState {
       // `to` is the place of the first moved track among the tracks that stay.
       const rest = state.set.filter((s) => !isChosen(s));
       const to = clamp(action.to, rest.length);
-      return { ...state, set: [...rest.slice(0, to), ...state.set.filter(isChosen), ...rest.slice(to)] };
+      const moved = state.set.filter(isChosen).map((s) => (action.phase == null ? s : { ...s, phase: action.phase }));
+      return { ...state, set: [...rest.slice(0, to), ...moved, ...rest.slice(to)] };
     }
     case 'phase':
       return { ...state, set: state.set.map((s) => (isChosen(s) ? { ...s, phase: action.phase } : s)) };
