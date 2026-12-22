@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from edm_analysis.features import bar_descriptors
+from edm_analysis.features import bar_descriptors, bar_levels, sound_span
 
 SR = 22050
 
@@ -70,3 +70,18 @@ def test_mix_descriptors_noise_rises_with_a_white_noise_riser():
 
     assert len(d["noise"]) == 8 and all(0.0 <= v <= 1.0 for v in d["noise"])
     assert np.mean(d["noise"][4:]) > np.mean(d["noise"][:4]) + 0.5
+
+
+def test_a_first_beat_some_ms_before_the_file_gives_levels():
+    mix = tone(200.0, 8.0)
+    starts = np.arange(5) * 2.0 - 0.004
+
+    levels = bar_levels(mix, {"bass": mix}, starts, SR)
+    descriptors = bar_descriptors(mix, {}, starts, SR)
+
+    assert all(np.isfinite(values).all() and len(values) == 4 for values in (*levels.values(), *descriptors.values()))
+
+
+def test_the_sound_has_no_silence_around_it():
+    mix = np.concatenate([np.zeros(SR), tone(200.0, 3.0), tone(200.0, 1.0, amp=0.001)])
+    assert sound_span(mix, SR) == pytest.approx((1.0, 4.0), abs=0.01)

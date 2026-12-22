@@ -10,12 +10,13 @@ import numpy as np
 
 from . import audio
 from .archive import preserve_analysis
-from .features import SR, bar_descriptors, bar_levels, mix_descriptors, peaks
+from .features import SR, bar_descriptors, bar_levels, mix_descriptors, peaks, sound_span
 from .final import write_final
 from .fusion import bar_time as _bar_time
 from .grid import fit_grid
 from .identity import identify
 from .structure import find_events, label_sections
+from .waves import write_wave
 
 SCHEMA = "qlcplus-edm-analysis/1"
 FEATURES_VERSION = 2   # bump when beats, grid, stem levels or peaks change: needs the audio again
@@ -74,28 +75,23 @@ def with_structure(doc):
 
 
 def _extract_features(path, sha, on_stage):
+    """(document, stems)"""
     with tempfile.TemporaryDirectory() as tmp:
         wav = Path(tmp) / "track.wav"
         on_stage("decode")
         audio.decode(path, 44100, mono=False, out=wav)
         on_stage("beats")
         beats, downbeats = audio.track_beats(wav)
-        grid = fit_grid(beats, downbeats)
-        on_stage("stems")
         mix = audio.decode(wav, SR)
-        stems_file = audio.vdj_stems_path(path)
-        stems = audio.load_vdj_stems(stems_file, SR) if stems_file else {}
-        complete = len(stems) == len(audio.STEMS) and all(len(x) >= 0.98 * len(mix) for x in stems.values())
-        if complete:
-            stem_source = "vdjstems"
-        else:
-            stems, stem_source = audio.separate_demucs(wav, SR), "htdemucs"
+    grid = fit_grid(beats, downbeats, *sound_span(mix, SR))
+    on_stage("stems")
+    stems = audio.load_stems(path, SR, len(mix))
     on_stage("levels")
     bar_starts = np.append(grid.downbeats, grid.downbeats[-1] + 4 * grid.period)
     bar_starts = bar_starts[bar_starts * SR <= len(mix)]
-    levels = bar_levels(mix, stems, bar_starts, SR)
-    descriptors = bar_descriptors(mix, stems, bar_starts, SR)
-    return features_document(path, sha, len(mix) / SR, beats, downbeats, grid, levels, descriptors, peaks(mix, SR), stem_source)
+    levels = bar_levels(mix, stems.sounds, bar_starts, SR)
+    descriptors = bar_descriptors(mix, stems.sounds, bar_starts, SR)
+    return features_document(path, sha, len(mix) / SR, beats, downbeats, grid, levels, descriptors, peaks(mix, SR), stems.source), stems
 
 
 def with_mix_descriptors(path, doc):
@@ -148,7 +144,8 @@ def analyze_track(path, out_dir, force=False, on_stage=lambda stage: None):
         _moved_to(doc, path)
     reused = "features" if doc and doc["analyzer"].get("features") == FEATURES_VERSION else None
     if not reused:
-        doc = _extract_features(path, sha, on_stage)
+        doc, stems = _extract_features(path, sha, on_stage)
+        write_wave(out_dir, doc, stems)
     elif doc["analyzer"].get("descriptors") != DESCRIPTORS_VERSION:
         on_stage("descriptors")
         doc = with_mix_descriptors(path, doc)

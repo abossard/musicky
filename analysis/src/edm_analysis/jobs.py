@@ -31,6 +31,18 @@ def job_command(name, out_dir, folders):
     return [sys.executable, "-m", "edm_analysis.cli", "job", name, "--out", str(out_dir), "--", *folders]
 
 
+def run_now(name, out_dir, arguments, command=job_command):
+    """Runs a short job beside all others and waits for its end. Returns (did it fail, its last message)."""
+    message = "The analysis part of Musicky had an error."
+    with subprocess.Popen(command(name, out_dir, arguments), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, errors="replace") as process:
+        for line in process.stdout:
+            try:
+                message = json.loads(line).get("message", message)
+            except ValueError:
+                pass
+    return process.returncode != 0, message
+
+
 def _is_ours(pid):
     """Is this a running process of the analysis? The system gives the number of a dead process to a new one."""
     shown = subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True, check=False).stdout

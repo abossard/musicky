@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { changeSpan } from './span';
+import { changeSpan, inside } from './span';
 
 const still = { dx: 0, zoom: 1, at: { x: 250, y: 0 } };
 
@@ -13,3 +13,10 @@ it.each([
   const [from, to] = changeSpan([100, 200], 1000, { ...still, ...change }, { least: 10, most: 200 });
   expect([from, to].map((value) => Math.round(value * 10) / 10)).toEqual(wanted);
 });
+
+it.each([
+  [[-5, 15], [0, 20]],
+  [[90, 110], [80, 100]],
+  [[10, 30], [10, 30]],
+  [[-20, 130], [0, 150]],
+] as const)('keeps %j inside a track of 100 bars', (span, wanted) => expect(inside(span, 100)).toEqual(wanted));

@@ -27,10 +27,21 @@
 .question-ask { display: grid; gap: 4px; }
 .question-ask h2:focus-visible { outline: none; }
 
-.excerpt { height: 100%; cursor: grab; }
+.excerpt { position: relative; height: 100%; }
 .excerpt canvas { width: 100%; height: 100%; }
+.excerpt { cursor: grab; }
 .excerpt[data-tap='true'] { cursor: pointer; }
 .excerpt-empty { display: grid; place-items: center; padding: 20px; text-align: center; }
+/* The same left edge as GUTTER in draw/strip.ts */
+.excerpt-bars { position: absolute; inset: 0 0 0 62px; overflow: clip; overflow-clip-margin: 8px; pointer-events: none; }
+/* `--from` and `--size` are the bars in view. */
+.excerpt-pointed, .excerpt-chosen { position: absolute; left: calc((var(--bar) - var(--from)) / var(--size) * 100%); width: calc(100% / var(--size)); top: 28px; bottom: 0; border: 2px solid var(--ink); border-radius: 4px; }
+.excerpt-pointed { background: #f4efe32e; }
+.excerpt-pointed span, .excerpt-chosen span { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); padding: 2px 8px; border-radius: 4px; background: var(--ink); color: var(--on-ink); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.excerpt-chosen { border-width: 3px; }
+.excerpt-chosen span { top: 4px; bottom: auto; }
+.excerpt-playhead { position: absolute; inset: 28px 0 0; border-left: 2px solid var(--ink); transform: translateX(calc((var(--bar) - var(--from)) / var(--size) * 100%)); }
+
 .question-sound .check { margin-left: 14px; }
 .question-play { min-width: 122px; }
 .question-answers { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }

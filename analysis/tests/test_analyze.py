@@ -70,3 +70,24 @@ def test_older_descriptors_are_added_from_the_mix_alone(tmp_path, monkeypatch):
     assert out["bars"]["levels"] == doc["bars"]["levels"]
     for key in ("onset_rate", "noise"):
         assert len(out["bars"]["descriptors"][key]) == 8
+
+
+def test_a_new_track_gets_bars_to_its_end_and_its_curves(tmp_path, monkeypatch):
+    """The tracker hears no beat in the second half of a track of 60 seconds. VirtualDJ has no stems of it."""
+    import numpy as np
+
+    from edm_analysis import analyze, audio, waves
+
+    song = tmp_path / "song.mp3"
+    song.write_bytes(b"track")
+    beats = 0.2 + np.arange(60) * 0.5
+    sound = lambda sr, seconds=60: np.random.default_rng(0).normal(0, 0.1, seconds * sr).astype(np.float32)
+    monkeypatch.setattr(audio, "decode", lambda path, sr, **kw: sound(sr))
+    monkeypatch.setattr(audio, "track_beats", lambda wav: (beats, beats[::4]))
+    monkeypatch.setattr(audio, "separate_demucs", lambda path, sr: audio.Stems({name: sound(sr) for name in audio.STEMS}, sound(sr), "htdemucs"))
+
+    doc, reused = analyze.analyze_track(song, tmp_path)
+
+    assert (reused, doc["analyzer"]["stems"]) == (None, "htdemucs")
+    assert len(doc["bars"]["levels"]["loud"]) == 29 and doc["sections"][-1]["end_bar"] == 29
+    assert waves.has_wave(tmp_path, doc["track"]["sha256"][:16])

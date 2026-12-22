@@ -13,10 +13,11 @@ import threading
 import traceback
 from pathlib import Path
 
-from . import candidates, pipeline
+from . import audio, candidates, pipeline
 from .candidates import EXIT_BUSY, Guard
 from .confidence import load_model
 from .tags import read_tags
+from .waves import has_wave, make_wave
 
 # where a track is in its analysis when a stage starts: the stems take most of the time
 STAGES = {"hash": 0.0, "decode": 0.0, "beats": 0.05, "stems": 0.15, "descriptors": 0.2, "levels": 0.9, "structure": 0.98}
@@ -129,9 +130,13 @@ def _draw_map(out_dir):
     return write_map(out_dir)
 
 
-def analyze(out_dir, folders):
+def _need_ffmpeg():
     if shutil.which("ffmpeg") is None:
         raise JobError("Musicky needs the program ffmpeg. Install it with: brew install ffmpeg")
+
+
+def analyze(out_dir, folders):
+    _need_ffmpeg()
     files = pipeline.collect(folders)
     if not files:
         raise JobError("There are no MP3 files in this folder.")
@@ -171,6 +176,46 @@ def _library_candidate(name, label):
     return work
 
 
+SEPARATE_COST = 6    # times the work of a track that has a stem file of VirtualDJ
+
+
+def waves(out_dir, folders):
+    """The curves that are missing. First the tracks with stems of VirtualDJ, because they are ready in seconds."""
+    _need_ffmpeg()
+    index = pipeline.read_index(out_dir)
+    missing = [track_id for track_id in index if not has_wave(out_dir, track_id)]
+    quick = [track_id for track_id in missing if audio.has_vdj_stems(index[track_id]["path"])]
+    slow = [track_id for track_id in missing if track_id not in set(quick)]
+    made, failed, done = 0, 0, 0
+    while quick or slow:
+        separate = not quick
+        track_id = (quick or slow).pop(0)
+        left = len(quick) + len(slow) + 1
+        tell(message=f"{'Musicky separates the stems' if separate else 'Musicky draws the waveforms'}: {_count(left)} to go", progress=done / (done + len(quick) + SEPARATE_COST * len(slow) + 1))
+        done += SEPARATE_COST if separate else 1
+        try:
+            if has_wave(out_dir, track_id) or make_wave(out_dir, track_id, index[track_id]["path"], separate):   # the track in the deck can be ready already
+                made += 1
+            else:
+                slow.append(track_id)
+        except Exception as e:
+            failed += 1
+            tell(log=f"{index[track_id]['title']}: Musicky cannot draw this waveform. {_reason(e)}")
+    parts = [f"{_are(made, 'new waveform')} ready." if made else None, f"{_count(failed, 'file')} failed. The log shows why." if failed else None]
+    return " ".join(filter(None, parts)) or "All tracks have a waveform."
+
+
+def wave(out_dir, track_ids):
+    """The curves of one track, now. Its argument is the id of the track."""
+    _need_ffmpeg()
+    [track_id] = track_ids
+    try:
+        make_wave(out_dir, track_id, pipeline.read_index(out_dir)[track_id]["path"])
+    except subprocess.CalledProcessError as e:
+        raise JobError(f"Musicky cannot draw this waveform. {_reason(e)}") from e
+    return "The waveform is ready."
+
+
 def tune(out_dir, folders):
     tell(message="Musicky learns from your answers")
     pipeline.fit_confidence(out_dir, lambda line: tell(log=line))
@@ -187,7 +232,7 @@ def next_round(out_dir, folders):
     return f"Round {made['round']} is ready with {_count(len(made['probes']), 'question')}."
 
 
-JOBS = {"analyze": analyze, "map": draw_map, "dropdetector": _library_candidate("dropdetector", "The drop detector"),
+JOBS = {"analyze": analyze, "waves": waves, "wave": wave, "map": draw_map, "dropdetector": _library_candidate("dropdetector", "The drop detector"),
         "allin1": _library_candidate("allin1", "allin1"), "tune": tune, "round": next_round}
 
 

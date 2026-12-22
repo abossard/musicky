@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { withEdit, changeSections, type SectionChange } from '../../core/edits';
 import type { Label, Track } from '../../core/types';
 import { differenceOf } from './compare';
-import { LEVELS, pyramidOf, readCurve, WIDTH, type Curve } from './curve';
+import { LEVELS, pyramidOf, WIDTH, type Curve } from './curve';
 import { phrasesOfBars, phrasesOfCurve } from './phrases';
 import { moveSpan, scaleOf, secondsAt, xOf } from './scale';
 
@@ -60,24 +60,6 @@ test('each level of the pyramid keeps the loudest value and the mean, also with 
     expect(value(level, counts[level] - 1, 0)).toBe(counts[level] === 1 ? 200 : 40);
   }
   expect(value(1, 2, layer)).toBe(Math.floor(Math.sqrt((30 ** 2 + 200 ** 2) / 2)));
-});
-
-/** A file as the Python side writes it: each curve is one value, the number of the curve. */
-function fileOf(kind: string, version: number, frames: number, size = 16 + frames * 10): ArrayBuffer {
-  const bytes = new Uint8Array(size);
-  bytes.set([...kind].map((c) => c.charCodeAt(0)).concat(version));
-  const head = new DataView(bytes.buffer);
-  head.setFloat32(4, 150, true);
-  head.setUint32(8, frames, true);
-  for (let i = 0; i < size - 16; i++) bytes[16 + i] = Math.floor(i / frames);
-  return bytes.buffer;
-}
-
-test('a curve comes from its file, and a file that is not complete or has another version is no curve', () => {
-  const { rate, frames, peak, body } = readCurve(fileOf('MWV', 1, 7))!;
-  expect([rate, frames]).toEqual([150, 7]);
-  expect((['vocal', 'instruments', 'bass', 'kick', 'hihat'] as const).flatMap((stem) => [peak[stem][6], body[stem][0]])).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
-  for (const wrong of [fileOf('MWV', 2, 7), fileOf('ABC', 1, 7), fileOf('MWV', 1, 7, 50), new ArrayBuffer(3)]) expect(readCurve(wrong)).toBeNull();
 });
 
 const box = { x: 50, y: 0, width: 1000, height: 100 };

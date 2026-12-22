@@ -2,6 +2,8 @@
 
 import json
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -23,9 +25,21 @@ def decode(path, sr, mono=True, stream=None, out=None):
     return data if mono else data.reshape(-1, 2).T
 
 
-def vdj_stems_path(track):
-    p = Path(str(track) + ".vdjstems")
-    return p if p.exists() else None
+@dataclass(frozen=True)
+class Stems:
+    sounds: dict             # samples for each name in STEMS
+    drums: np.ndarray        # has the first moment of each kick. The kick of htdemucs is only its low part, which rises 7 to 24 ms later
+    source: str              # "vdjstems" or "htdemucs"
+
+
+def _vdj_stems_file(track):
+    """The file that VirtualDJ keeps next to a track, or None. A file that is only in the cloud does not count, because reading it starts a download."""
+    path = Path(f"{track}.vdjstems")
+    return path if path.exists() and path.stat().st_blocks else None
+
+
+def has_vdj_stems(track):
+    return _vdj_stems_file(track) is not None
 
 
 def _stream_titles(path):
@@ -35,9 +49,24 @@ def _stream_titles(path):
     return [s.get("tags", {}).get("title", "") for s in json.loads(probe)["streams"]]
 
 
-def load_vdj_stems(path, sr):
-    titles = _stream_titles(path)
-    return {t: decode(path, sr, stream=i) for i, t in enumerate(titles) if t in STEMS}
+def load_vdj_stems(track, sr, length):
+    """The stems of VirtualDJ, or None: no file, a damaged one, or less than the `length` samples of the track."""
+    path = _vdj_stems_file(track)
+    if not path:
+        return None
+    try:
+        streams = {title: i for i, title in enumerate(_stream_titles(path)) if title in STEMS}
+        with ThreadPoolExecutor() as pool:
+            sounds = dict(zip(streams, pool.map(lambda i: decode(path, sr, stream=i), streams.values())))
+    except subprocess.CalledProcessError:
+        return None
+    complete = len(sounds) == len(STEMS) and all(len(x) >= 0.98 * length for x in sounds.values())
+    return Stems(sounds, sounds["kick"], "vdjstems") if complete else None
+
+
+def load_stems(track, sr, length):
+    """The stems of a track with `length` samples: from VirtualDJ in some seconds, else from htdemucs in half a minute."""
+    return load_vdj_stems(track, sr, length) or separate_demucs(track, sr)
 
 
 _demucs = None
@@ -53,26 +82,25 @@ def demucs_model():
     return _demucs
 
 
-def separate_demucs(wav_path, sr):
-    """Fallback for tracks without VirtualDJ stems: htdemucs, drums split into kick and hihat bands."""
-    import soundfile as sf
+def separate_demucs(track, sr):
+    """htdemucs, with the drums split into kick and hihat bands."""
     import torch
     from demucs.apply import apply_model
     from scipy.signal import butter, resample_poly, sosfiltfilt
 
     demucs = demucs_model()
     device = "mps" if torch.backends.mps.is_available() else "cpu"
-    x, in_sr = sf.read(wav_path, dtype="float32", always_2d=True)
+    x = decode(track, demucs.samplerate, mono=False)
     with torch.no_grad():
-        out = apply_model(demucs.to(device), torch.from_numpy(x.T)[None].to(device), device=device,
+        out = apply_model(demucs.to(device), torch.from_numpy(x.copy())[None].to(device), device=device,
                           split=True, overlap=0.25, progress=False)[0].mean(dim=1).cpu().numpy()
-    stems = {name: resample_poly(out[i], sr, in_sr).astype(np.float32) for i, name in enumerate(demucs.sources)}
+    stems = {name: resample_poly(out[i], sr, demucs.samplerate).astype(np.float32) for i, name in enumerate(demucs.sources)}
     drums = stems.pop("drums")
     stems["kick"] = sosfiltfilt(butter(4, 150, "low", fs=sr, output="sos"), drums).astype(np.float32)
     stems["hihat"] = sosfiltfilt(butter(4, 6000, "high", fs=sr, output="sos"), drums).astype(np.float32)
     stems["instruments"] = stems.pop("other")
     stems["vocal"] = stems.pop("vocals")
-    return stems
+    return Stems(stems, drums, "htdemucs")
 
 
 _beat_model = None

@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { barAt, barTime } from '../../../core/bars';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { barAt } from '../../../core/bars';
 import type { Grid, Probe, Track } from '../../../core/types';
-import type { Span } from '../../draw/span';
-import { watchGestures, type Point } from '../../gestures';
+import { Canvas } from '../../Canvas';
+import { changeSpan, inside, type Span } from '../../draw/span';
+import { barUnder, GUTTER } from '../../draw/strip';
+import { watchGestures } from '../../gestures';
 import { player } from '../../player';
-import { useCurve } from '../../trackCurve';
-import { createWave, type Wave } from '../../wave';
+import { useTrackDetail } from '../../trackDetail';
+import { drawExcerpt } from './drawExcerpt';
 import { answeredBar, excerptBars, markBar, shownBars, visibleSections } from './probe';
 
 interface PictureProps {
@@ -16,65 +18,57 @@ interface PictureProps {
   onBar: (bar: number) => void;
 }
 
+const LEAST_BARS = 4;
+
 /**
  * The bars around the question. The person can move the picture and zoom it as the map.
  * When the question takes a bar as its answer, each bar is a target for the pointer and the keyboard.
  */
 export function Picture({ probe, track, playing, onBar }: PictureProps) {
-  const { grid } = track;
-  const curve = useCurve(track.id);
+  const detail = useTrackDetail(track);
   const [pointed, setPointed] = useState<number | null>(null);
   const [from, to] = shownBars(probe, track);
   const box = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const wave = useRef<Wave>(null);
-  /** The seconds in view. A gesture changes them without React. */
-  const view = useRef<Span>([barTime(grid, from), barTime(grid, to)]);
+  /** The bars in view. A gesture changes them without React. */
+  const view = useRef<Span>([from, to]);
   const chosen = answeredBar(probe.answer);
-  const cursor = pointed ?? chosen ?? markBar(grid, probe.plays[0].mark) ?? from;
+  const cursor = pointed ?? chosen ?? markBar(track.grid, probe.plays[0].mark) ?? from;
 
-  const picture = useMemo(() => {
-    const plays = playing == null ? probe.plays : [probe.plays[playing]];
-    const heard = plays.map((play): Span => {
-      const [start, end] = excerptBars(grid, play);
-      return [barTime(grid, start), barTime(grid, end)];
-    });
-    return { track: { ...track, sections: visibleSections(probe, track) }, curve, question: { places: placesOf(probe, grid), heard, answer: chosen } };
-  }, [probe, track, grid, curve, playing, chosen]);
-  const look = useCallback(() => {
-    const [start, end] = view.current;
-    wave.current!.look({ from: start, to: end, playhead: playing == null ? null : player.time(), touch: pointed == null || pointed === chosen ? null : { on: 'bar', bar: pointed } });
-  }, [playing, pointed, chosen]);
-  const barUnder = (at: Point) => Math.max(0, Math.min(track.bars - 1, Math.floor(barAt(grid, wave.current!.at(at).seconds))));
+  const draw = useCallback(
+    (canvas: HTMLCanvasElement) => {
+      const plays = playing == null ? probe.plays : [probe.plays[playing]];
+      drawExcerpt(canvas, {
+        grid: track.grid,
+        detail,
+        sections: visibleSections(probe, track),
+        bars: track.bars,
+        range: view.current,
+        heard: plays.map((play) => excerptBars(track.grid, play)),
+        marks: marksOf(probe, track.grid),
+      });
+    },
+    [probe, track, detail, playing],
+  );
 
-  const newest = useRef({ look, answer: onBar });
-  useEffect(() => void (newest.current = { look, answer: onBar }));
+  const under = (event: { clientX: number }) => Math.min(track.bars - 1, Math.floor(barUnder(box.current!, event.clientX, view.current)));
+  const newest = useRef({ draw, answer: onBar });
+  useEffect(() => void (newest.current = { draw, answer: onBar }));
   useEffect(() => {
-    const drawn = (wave.current = createWave(canvas.current!, 'detail'));
-    const stopWatching = watchGestures(box.current!, {
-      onChange(change) {
-        view.current = drawn.move(view.current, change);
-        newest.current.look();
+    const element = box.current!;
+    const canvas = element.querySelector('canvas')!;
+    return watchGestures(element, {
+      onChange({ dx, zoom, at }) {
+        const limits = { least: LEAST_BARS, most: track.bars };
+        view.current = inside(changeSpan(view.current, element.clientWidth - GUTTER, { dx, zoom, at: { x: at.x - GUTTER, y: 0 } }, limits), track.bars);
+        element.style.setProperty('--from', String(view.current[0]));
+        element.style.setProperty('--size', String(view.current[1] - view.current[0]));
+        newest.current.draw(canvas);
       },
-      onTap: (at) => probe.tap && newest.current.answer(barUnder(at)),
+      onTap: ({ x }) => probe.tap && newest.current.answer(under({ clientX: element.getBoundingClientRect().left + x })),
     });
-    return () => {
-      stopWatching();
-      drawn.dispose();
-    };
     // The picture has the question as its key, so the question and the track stay the same.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => wave.current!.show(picture), [picture]);
-  useEffect(() => {
-    look();
-    if (playing == null) return;
-    let frame = requestAnimationFrame(function follow() {
-      look();
-      frame = requestAnimationFrame(follow);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [look, playing]);
 
   const keys = (event: KeyboardEvent) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
@@ -82,11 +76,6 @@ export function Picture({ probe, track, playing, onBar }: PictureProps) {
     else if (step) setPointed(Math.max(from, Math.min(to - 1, cursor + step)));
     else return;
     event.preventDefault();
-  };
-  const point = (event: PointerEvent) => {
-    if (event.pointerType !== 'mouse') return;
-    const { left, top } = box.current!.getBoundingClientRect();
-    setPointed(event.buttons ? null : barUnder({ x: event.clientX - left, y: event.clientY - top }));
   };
   const target = probe.tap && {
     role: 'slider',
@@ -98,21 +87,42 @@ export function Picture({ probe, track, playing, onBar }: PictureProps) {
     'aria-valuetext': `Bar ${cursor + 1}`,
     onKeyDown: keys,
     onBlur: () => setPointed(null),
-    onPointerMove: point,
+    onPointerMove: (event: PointerEvent) => event.pointerType === 'mouse' && setPointed(event.buttons ? null : under(event)),
     onPointerLeave: () => setPointed(null),
   };
+
+  const place = (bar: number) => ({ '--bar': bar }) as CSSProperties;
   return (
-    <div ref={box} className="excerpt" data-tap={probe.tap} {...target}>
-      <canvas ref={canvas} role="img" aria-label={`Bars ${from + 1} to ${to} of ${track.title}`} />
+    <div ref={box} className="excerpt well" data-tap={probe.tap} style={{ '--from': from, '--size': to - from } as CSSProperties} {...target}>
+      <Canvas draw={draw} role="img" aria-label={`Bars ${from + 1} to ${to} of ${track.title}`} />
+      <div className="excerpt-bars">
+        {chosen != null && <div className="excerpt-chosen" style={place(chosen)}><span>your bar</span></div>}
+        {pointed != null && pointed !== chosen && <div className="excerpt-pointed" style={place(pointed)}><span>bar {pointed + 1}</span></div>}
+        {playing != null && <Playhead grid={track.grid} />}
+      </div>
     </div>
   );
 }
 
-function placesOf(probe: Probe, grid: Grid) {
-  const places = probe.plays.flatMap((play) => {
-    const bar = markBar(grid, play.mark);
-    return bar == null ? [] : [{ seconds: barTime(grid, bar), name: probe.question === 'ab' ? play.id.toUpperCase() : '' }];
-  });
+function marksOf(probe: Probe, grid: Grid) {
+  const marks = probe.plays.map((play) => ({ bar: markBar(grid, play.mark), name: probe.question === 'ab' ? play.id.toUpperCase() : '' }));
+  const shown = marks.filter((mark): mark is { bar: number; name: string } => mark.bar != null);
   // Two excerpts of the same bars differ only in the sound, so one plain marker is enough.
-  return places.length === 2 && places[0].seconds === places[1].seconds ? [{ ...places[0], name: '' }] : places;
+  return shown.length === 2 && shown[0].bar === shown[1].bar ? [{ bar: shown[0].bar, name: '' }] : shown;
+}
+
+/** A line that follows the sound. It moves without a new render. */
+function Playhead({ grid }: { grid: Grid }) {
+  const line = useRef<HTMLDivElement>(null);
+  // A layout effect ends together with the line, so no frame comes after it.
+  useLayoutEffect(() => {
+    let frame = 0;
+    const move = () => {
+      line.current!.style.setProperty('--bar', String(barAt(grid, player.time())));
+      frame = requestAnimationFrame(move);
+    };
+    move();
+    return () => cancelAnimationFrame(frame);
+  }, [grid]);
+  return <div ref={line} className="excerpt-playhead" />;
 }

@@ -5,6 +5,7 @@ import numpy as np
 SR = 22050              # samples per second of the mix and the stems
 STEM_RANGE_DB = 36.0   # stem level 0..1 spans this many dB below the mix's loud bars
 MIX_RANGE_DB = 24.0
+SILENCE = 0.01         # share of the loudest moment: 40 dB below it
 
 
 def _rms_db(x):
@@ -13,7 +14,7 @@ def _rms_db(x):
 
 def bar_levels(mix, stems, bar_starts, sr):
     """0..1 level per bar for the mix ("loud") and each stem, relative to the mix's loud bars."""
-    edges = np.round(np.asarray(bar_starts) * sr).astype(int)
+    edges = np.maximum(np.round(np.asarray(bar_starts) * sr).astype(int), 0)   # the first beat can be some ms before the file
     spans = [(a, b) for a, b in zip(edges[:-1], edges[1:]) if b > a]
     mix_db = np.array([_rms_db(mix[a:b]) for a, b in spans])
     ref = np.percentile(mix_db, 95)
@@ -31,12 +32,18 @@ def peaks(mix, sr, rate=20):
     return np.round(frames.max(axis=1), 3)
 
 
+def sound_span(mix, sr):
+    """(start, end) of the sound in seconds, without the silence around it."""
+    heard = np.flatnonzero(np.abs(mix) > SILENCE * np.abs(mix).max(initial=0))
+    return (heard[0] / sr, heard[-1] / sr) if len(heard) else (0.0, 0.0)
+
+
 HOP = 512
 
 
 def _per_bar(frames, bar_starts, sr):
     """Mean of a frame-rate feature (last axis) within each bar."""
-    edges = np.round(np.asarray(bar_starts) * sr / HOP).astype(int)
+    edges = np.maximum(np.round(np.asarray(bar_starts) * sr / HOP).astype(int), 0)
     n = frames.shape[-1]
     return np.stack([frames[..., min(a, n - 1):max(min(b, n), min(a, n - 1) + 1)].mean(axis=-1)
                      for a, b in zip(edges[:-1], edges[1:])], axis=-1)

@@ -1,7 +1,7 @@
 """The analysis as a small HTTP service for the server of Musicky, on this computer only.
 
-GET /round, POST /answers/<probe> {"answer"}, GET /report, GET /job, POST /job {"job", "folders"}, POST /job/stop. Every body is
-JSON; an error is {"message": text for the person}. The first line on stdout is {"port": N}. The service stops when its stdin closes.
+GET /round, POST /answers/<probe> {"answer"}, GET /report, GET /job, POST /job {"job", "folders"}, POST /job/stop, and
+POST /wave {"id"}, which answers when the curves of this one track are ready, also while a job runs. Every body is JSON; an error is {"message": text for the person}. The first line on stdout is {"port": N}. The service stops when its stdin closes.
 """
 
 import json
@@ -12,7 +12,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import rounds
-from .jobs import JobRefused, Jobs
+from .jobs import JobRefused, Jobs, run_now
+from .pipeline import read_index
 from .report import LibraryReport
 
 HERE = ("127.0.0.1", "localhost")
@@ -57,8 +58,16 @@ def make_handler(out_dir, jobs, report):
         except JobRefused as e:
             raise Refused(409, str(e)) from e
 
+    def wave(body):
+        track_id = _field(body, "id", str)
+        if track_id not in read_index(out_dir):
+            raise Refused(404, "Musicky has no analysis of this track.")
+        failed, message = run_now("wave", out_dir, [track_id])
+        if failed:
+            raise Refused(422, message)
+
     reads = {"/round": lambda: present_round(out_dir), "/report": report.get, "/job": jobs.status}
-    writes = {"/job": start, "/job/stop": lambda body: jobs.stop()}
+    writes = {"/job": start, "/job/stop": lambda body: jobs.stop(), "/wave": wave}
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
