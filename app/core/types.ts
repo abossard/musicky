@@ -281,5 +281,11 @@ export interface FolderListing {
   folders: { name: string; path: string; mp3s: number }[];
 }
 
+/** MP3 files beside the known tracks that Musicky does not know yet. */
+export interface NewFiles {
+  files: number;
+  folders: { name: string; path: string; files: number }[];
+}
+
 /** The server sends these over /api/events when something changes. */
 export type ServerEvent = { type: 'library'; version: string } | { type: 'job'; job: JobStatus } | { type: 'session'; id: number; step: number };

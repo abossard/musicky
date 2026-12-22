@@ -44,6 +44,7 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 | `GET /api/check/round`, `POST /api/check/answers/:probe` `{answer}`, `GET /api/check/accuracy` | `Round`, empty, `Accuracy` |
 | `GET, POST /api/jobs` `{job, folders}`, `POST /api/jobs/stop` | `JobStatus` |
 | `GET /api/folders?path` | `FolderListing` |
+| `GET /api/folders/new` | `NewFiles` |
 | `GET /api/events` | server-sent `ServerEvent` |
 
 An error has the form `{message}`. The message is for the person.

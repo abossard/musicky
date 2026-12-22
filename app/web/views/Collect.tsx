@@ -1,7 +1,9 @@
 import { IconFolderPlus, IconX } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { count } from '../../core/session';
-import { useStore } from '../store';
+import type { JobStatus, NewFiles } from '../../core/types';
+import { api } from '../api';
+import { attempt, useStore } from '../store';
 import './Collect.css';
 import { Coverage } from './collect/Coverage';
 import { FolderBrowser } from './collect/FolderBrowser';
@@ -15,9 +17,10 @@ export function Collect() {
   const total = useStore((s) => s.library.tracks.length);
   const busy = useStore((s) => s.job?.running ?? false);
   const [adding, setAdding] = useState(false);
+  const fresh = useNewFiles();
   const browser = adding && <FolderBrowser onClose={() => setAdding(false)} />;
-  const add = (text: string) => (
-    <button className="go" disabled={busy} onClick={() => setAdding(true)}>
+  const add = (text: string, isMain: boolean) => (
+    <button className={isMain ? 'go' : undefined} disabled={busy} onClick={() => setAdding(true)}>
       <IconFolderPlus size={18} stroke={1.75} />
       {text}
     </button>
@@ -36,7 +39,7 @@ export function Collect() {
             <>
               <h2>Choose your music folder</h2>
               <p>Musicky listens to each MP3 file. It finds the beats, the drops, and the tracks that sound similar. Your files do not change.</p>
-              {add('Choose a folder')}
+              {add('Choose a folder', true)}
             </>
           )}
           <LastJob />
@@ -51,8 +54,15 @@ export function Collect() {
       <section className="stack" aria-labelledby="folders-title">
         <div className="row collect-head">
           <h2 id="folders-title">Your music</h2>
-          <span className="push">{add('Add music')}</span>
+          <span className="push" />
+          {add('Add a folder', false)}
+          {fresh && fresh.files > 0 && (
+            <button className="go" disabled={busy} title={fresh.folders.map((folder) => `${folder.name}: ${folder.files}`).join('\n')} onClick={() => void attempt(() => api.startJob('analyze', fresh.folders.map((folder) => folder.path)))}>
+              Analyze {count(fresh.files, 'new file')}
+            </button>
+          )}
         </div>
+        <p className="dim" role="status">{fresh && describeNew(fresh)}</p>
         <Folders />
       </section>
       <div className="stack collect-side">
@@ -70,16 +80,48 @@ export function Collect() {
   );
 }
 
-/** The job that runs now, or the end of the last one until the person closes it. */
+/** The files that are new in the folders of the library. Null until Musicky looked there. */
+function useNewFiles() {
+  const version = useStore((s) => s.library.version);
+  const [fresh, setFresh] = useState<NewFiles | null>(null);
+  useEffect(() => {
+    const look = () => void api.newFiles().then(setFresh, () => undefined);
+    look();
+    // The person can put files there in a different program.
+    addEventListener('focus', look);
+    return () => removeEventListener('focus', look);
+  }, [version]);
+  return fresh;
+}
+
+const NAMED = 3;
+
+function describeNew({ files, folders }: NewFiles): string {
+  if (!files) return 'There are no new files in your folders.';
+  const names = folders.slice(0, NAMED).map((folder) => folder.name);
+  const others = folders.length - names.length;
+  return `New files are in ${new Intl.ListFormat('en').format(others ? [...names, count(others, 'other folder')] : names)}.`;
+}
+
+const CLOSED = 'musicky.collect.closed';
+/** The end of these jobs tells which files have a problem. The end of the others is only a short message. */
+const hasReport = ({ job, failed }: JobStatus) => failed || job === 'analyze';
+
+/** The job that runs now, or its report until the person closes it. */
 function LastJob() {
   const job = useStore((s) => s.job);
-  const [closed, setClosed] = useState<typeof job>(null);
-  if (!job?.job || job === closed) return null;
+  const [closed, setClosed] = useState(() => sessionStorage.getItem(CLOSED));
+  const report = JSON.stringify(job);
+  if (!job?.job || (!job.running && (!hasReport(job) || closed === report))) return null;
+  const close = () => {
+    sessionStorage.setItem(CLOSED, report);
+    setClosed(report);
+  };
   return (
     <div className="collect-job">
       <JobProgress job={job} title={JOB_TITLES[job.job]} />
       {!job.running && (
-        <button className="quiet icon" aria-label="Close" onClick={() => setClosed(job)}>
+        <button className="quiet icon" aria-label="Close" onClick={close}>
           <IconX size={18} stroke={1.75} />
         </button>
       )}

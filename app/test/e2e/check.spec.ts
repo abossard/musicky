@@ -1,0 +1,60 @@
+import { expect, test, type Page } from '@playwright/test';
+import type { Library, Probe, Round, Track } from '../../core/types';
+import { step } from './work';
+
+/** The questions of the Python service, without the service. The answers are in the returned list. */
+async function fakeRound(page: Page, tracks: Track[]): Promise<string[]> {
+  const answers: string[] = [];
+  const withDrop = tracks.filter((t) => t.sections.some((s) => s.label === 'drop')).slice(0, 3);
+  const probes = withDrop.map(({ id, title, grid, sections }, i): Probe => {
+    const { start: bar } = sections.find((s) => s.label === 'drop')!;
+    const at = (n: number) => grid.firstDownbeat + n * grid.period * 4;
+    const isLabel = i === 1;
+    return {
+      id: `p${i}`, track: id, title, bar, confidence: 50, answer: null, tap: !isLabel,
+      question: isLabel ? 'label' : 'yesno', kind: isLabel ? 'label' : 'drop', prompt: isLabel ? 'Is this part a drop?' : 'Does the drop start at the marker?',
+      options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }, { value: 'skip', label: "Can't tell" }],
+      plays: [{ id: 'main', start: at(bar - 2), end: at(bar + 2), mark: at(bar) }],
+    };
+  });
+  await page.route('**/api/check/round', (route) => route.fulfill({ json: { number: 1, probes } satisfies Round }));
+  await page.route('**/api/check/accuracy', (route) => route.fulfill({ status: 503, json: { message: 'No service in this test.' } }));
+  await page.route('**/api/check/answers/*', (route) => {
+    answers.push(`${route.request().url().split('/').at(-1)} ${route.request().postDataJSON().answer}`);
+    return route.fulfill({ status: 204 });
+  });
+  return answers;
+}
+
+test('answer the questions with the keys, hear each one, and go back to change an answer', async ({ page, request }) => {
+  const { tracks } = (await (await request.get('/api/library')).json()) as Library;
+  const answers = await fakeRound(page, tracks);
+  await page.goto('/#check');
+  const place = page.getByText(/^Question \d of 3$/);
+  const sounds = page.getByRole('button', { name: /^Stop/ });
+  await expect(place).toHaveText('Question 1 of 3');
+  await expect(page.getByRole('region', { name: 'Deck' })).toHaveCount(0);
+
+  // A press in the first moment of a question is the second press for the question before it.
+  const answer = async (key: string) => {
+    await page.waitForTimeout(400);
+    await page.keyboard.press(key);
+  };
+  await page.keyboard.press('Space');
+  await expect(sounds).toBeVisible();
+  await answer('y');
+  await expect(place).toHaveText('Question 2 of 3');
+  await expect(sounds).toBeVisible();
+  await answer('n');
+  await expect(page.getByRole('heading', { name: 'What is it then?' })).toBeVisible();
+  await page.keyboard.press('3');
+  await expect(place).toHaveText('Question 3 of 3');
+  await expect(sounds).toBeVisible();
+  expect(answers).toEqual(['p0 yes', 'p1 is:breakdown']);
+
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(place).toHaveText('Question 2 of 3');
+  await expect(page.getByRole('button', { name: 'No, breakdown' })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('4');
+  await expect(step(page, 'Build')).toHaveAttribute('aria-current', 'true');
+});

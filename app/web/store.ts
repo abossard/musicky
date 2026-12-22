@@ -106,8 +106,10 @@ function listen() {
   events.onopen = () => void saving.look();
   events.onmessage = (message) => {
     const event = JSON.parse(message.data) as ServerEvent;
-    if (event.type === 'job') update({ job: event.job });
-    else if (event.type === 'session') void saving.look(event);
+    if (event.type === 'job') {
+      if (state.job?.running && !event.job.running) notify(event.job.message, event.job.failed);
+      update({ job: event.job });
+    } else if (event.type === 'session') void saving.look(event);
     else if (event.version !== state.library.version) void attempt(async () => update({ library: await api.library() }));
   };
 }

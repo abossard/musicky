@@ -7,6 +7,7 @@ import type { Config } from './config';
 import { COVER_SIZES, createCovers } from './covers';
 import { isOnlyInCloud } from './files';
 import { listFolder } from './folders';
+import { findNewFiles, mainFolder } from './newFiles';
 import type { LibraryStore } from './library';
 import { readCover } from './mp3';
 import { sendFile } from './sendFile';
@@ -65,7 +66,8 @@ export function registerMedia(server: FastifyInstance, library: LibraryStore, co
     return reply.type(PICTURES.has(picture.mime) ? picture.mime : 'image/jpeg').send(picture.data);
   });
 
-  server.get<{ Querystring: { path?: string } }>('/api/folders', (request) => listFolder(request.query.path));
+  server.get<{ Querystring: { path?: string } }>('/api/folders', async (request) => listFolder(request.query.path ?? (await mainFolder(config.analysisDir))));
+  server.get('/api/folders/new', () => findNewFiles(config.analysisDir));
 
   /** One at a time, so that the computer stays free for the person. */
   async function prepareCovers() {

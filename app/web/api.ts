@@ -55,6 +55,7 @@ export const api = {
 
   startJob: (job: T.JobName, folders?: string[]) => post<T.JobStatus>('/jobs', { job, folders }),
   stopJob: () => post<T.JobStatus>('/jobs/stop'),
+  newFiles: () => get<T.NewFiles>('/folders/new'),
   folders: (path?: string) => get<T.FolderListing>(`/folders${path ? `?path=${encodeURIComponent(path)}` : ''}`),
 };
 

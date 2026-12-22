@@ -46,5 +46,6 @@ const server = createServer(async (request, response) => {
   response.statusCode = route ? 200 : 404;
   response.end(JSON.stringify(route ? (route(JSON.parse(text || '{}')) ?? null) : { message: 'This question does not exist.' }));
 });
+console.log('warning: a library can print a line first');
 server.listen(0, '127.0.0.1', () => console.log(JSON.stringify({ port: (server.address() as { port: number }).port })));
 process.stdin.on('end', () => process.exit(0)).resume();

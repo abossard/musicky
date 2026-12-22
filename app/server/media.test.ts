@@ -11,6 +11,7 @@ import { createClips } from './clips';
 import { openDatabase, type Database } from './database';
 import { createLibrary, type LibraryStore } from './library';
 import { registerMedia } from './media';
+import { musicFolders } from './newFiles';
 import { readRange } from './sendFile';
 
 const FOLDER = join(import.meta.dirname, '../../.work/tests/media', String(process.pid));
@@ -154,6 +155,24 @@ test('a cover in each size, no cover, and a file that is gone', async () => {
   const gone = await cover('Paper Moons');
   expect([gone.status, (await gone.json()).message]).toEqual([404, 'The file "Nova Lane - Paper Moons.mp3" is not at its known place.']);
 });
+
+test('new files beside the known tracks, without the copies that have a note', async () => {
+  const found = async () => (await fetch(url('/api/folders/new'))).json();
+  expect(await found()).toEqual({ files: 0, folders: [] });
+  const month = join(files.music, '2026-03/Club');
+  await mkdir(month, { recursive: true });
+  for (const name of ['Ålesund.mp3', 'copy.mp3', 'cover.jpg', '._x.mp3']) await writeFile(join(month, name), '');
+  await writeFile(join(files.analysisDir, 'files.json'), JSON.stringify({ [join(month, 'copy.mp3')]: [0, 0, `${track.id}00`], [join(month, 'Ålesund.mp3')]: [0, 0, 'no analysis yet'] }));
+  expect(await found()).toEqual({ files: 1, folders: [{ name: '2026-03/Club', path: month, files: 1 }] });
+  expect((await (await fetch(url('/api/folders'))).json()).path).toBe(files.music);
+});
+
+test.each([
+  ['only one folder', ['/Users/me/Music/House/a.mp3'], ['/Users/me/Music/House']],
+  ['a folder for each month', ['/Users/me/In/01/a.mp3', '/Users/me/In/02/b.mp3', '/Users/me/In/02/old/c.mp3'], ['/Users/me/In']],
+  ['two places at home', ['/Users/me/A/a.mp3', '/Users/me/B/b.mp3'], ['/Users/me/A', '/Users/me/B']],
+  ['two disks', ['/Volumes/One/a.mp3', '/Volumes/Two/b.mp3'], ['/Volumes/One', '/Volumes/Two']],
+])('music folders of %s', (_, tracks, folders) => expect(musicFolders(tracks, '/Users/me')).toEqual(folders));
 
 test('the folder browser lists folders and explains problems', async () => {
   const root = join(FOLDER, 'browse');

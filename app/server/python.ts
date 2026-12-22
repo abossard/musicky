@@ -24,7 +24,7 @@ interface Process {
   port: Promise<number>;
 }
 
-/** The first line that the service prints is {"port": n}. The service stops when its input closes, so it cannot outlive Musicky. */
+/** The service prints {"port": n} when it is ready. All other lines come from the libraries that it uses. The service stops when its input closes, so it cannot outlive Musicky. */
 function launch([program, ...args]: string[]): Process {
   const child = spawn(program, args, { stdio: ['pipe', 'pipe', 'inherit'] });
   child.stdin!.on('error', () => {});
@@ -39,9 +39,11 @@ function launch([program, ...args]: string[]): Process {
     };
     child.once('error', (error: NodeJS.ErrnoException) => refuse(error.code === 'ENOENT' ? NO_PROGRAM : NOT_READY));
     child.once('exit', () => refuse(NOT_READY));
-    createInterface({ input: child.stdout! }).once('line', (line) => {
+    createInterface({ input: child.stdout! }).on('line', (line) => {
+      const found = /^\{"port": *(\d+)\}$/.exec(line);
+      if (!found) return;
       clearTimeout(timer);
-      resolve(JSON.parse(line).port);
+      resolve(Number(found[1]));
     });
   });
   return { child, port };
