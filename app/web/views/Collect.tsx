@@ -50,7 +50,7 @@ export function Collect() {
           <Coverage />
         </section>
         <section className="stack" aria-labelledby="problems-title">
-          <h3 id="problems-title">For you to put in order</h3>
+          <h3 id="problems-title">For you to do</h3>
           <Problems />
         </section>
       </div>

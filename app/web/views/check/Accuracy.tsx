@@ -38,7 +38,7 @@ export function Accuracy({ moment }: { moment: string }) {
   return (
     <aside className="accuracy scroll" aria-labelledby="accuracy-title">
       <h3 id="accuracy-title">When Musicky is sure, is it right?</h3>
-      {accuracy ? <Numbers accuracy={accuracy} /> : <p className="dim" role="status">{error ?? 'Musicky counts your answers.'}</p>}
+      {accuracy ? <Numbers accuracy={accuracy} /> : <p className="dim" role="status">{error ?? 'Musicky compares your answers with the analysis. After a start, this can take a minute.'}</p>}
     </aside>
   );
 }

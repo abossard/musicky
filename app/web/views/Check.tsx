@@ -1,6 +1,6 @@
 import { registerKeys } from '../Help';
 import { api } from '../api';
-import { attempt, useStore } from '../store';
+import { attempt, goTo as goToStep, useStore } from '../store';
 import { Accuracy } from './check/Accuracy';
 import { Question } from './check/Question';
 import { countAnswers } from './check/probe';
@@ -34,7 +34,7 @@ export function Check() {
             <button className="go" onClick={() => void reload()}>Try again</button>
           </>
         ) : (
-          <p className="dim" role="status">Musicky gets the questions. The first time takes some seconds.</p>
+          <p className="dim" role="status">Musicky gets the questions. After a start, this can take a minute.</p>
         )}
       </div>
     );
@@ -56,7 +56,7 @@ function NoRound() {
       <h2>Help Musicky to hear like you</h2>
       <p>Musicky plays short parts of your tracks and asks a question about each. Your answers show how often it is right, and they make it better.</p>
       {empty ? (
-        <p className="dim">Add music in the step Collect first.</p>
+        <button className="go" onClick={() => goToStep('collect')}>Add music first</button>
       ) : job?.job === 'round' && job.running ? (
         <JobProgress job={job} title="Musicky makes the first round" />
       ) : (

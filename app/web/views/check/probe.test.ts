@@ -1,0 +1,64 @@
+import { expect, test } from 'vitest';
+import type { Probe, Round, Section, Track } from '../../../core/types';
+import { barAnswer, nextOpen, otherLabels, shownBars, visibleSections } from './probe';
+
+/** 120 BPM: one bar is 2 seconds. Bar 0 starts at 1 second. */
+const at = (bar: number) => 1 + bar * 2;
+const section = (label: Section['label'], start: number, end: number): Section => ({ label, start, end, energy: 5, confidence: 80, nominal: false });
+const track = {
+  grid: { bpm: 120, period: 0.5, firstDownbeat: 1, confidence: null },
+  bars: 64,
+  sections: [section('intro', 0, 16), section('breakdown', 16, 24), section('drop', 24, 56), section('outro', 56, 64)],
+} as Track;
+
+const probe = (change: Partial<Probe>, from = 22, to = 26, mark: number | null = 24): Probe => ({
+  id: 'r1', track: 'a', title: '', prompt: 'Does the drop start at the marker?', question: 'yesno', kind: 'drop', bar: 24, confidence: 50, tap: true, answer: null,
+  options: [{ value: 'yes', label: 'Yes' }, { value: 'none', label: 'Not in this clip' }, { value: 'skip', label: "Can't tell" }],
+  plays: [{ id: 'main', start: at(from), end: at(to), mark: mark == null ? null : at(mark) }],
+  ...change,
+});
+const locate = { question: 'locate', prompt: 'Tap the bar where the drop starts' } as const;
+
+test.each([
+  { name: 'the section that the question names', given: probe({}), seen: ['drop'] },
+  { name: 'only the drop when the buildup before it is the question', given: probe({ prompt: 'Is there a buildup before this drop?' }), seen: ['drop'] },
+  { name: 'nothing when the person looks for the bar', given: probe(locate, 20, 26, null), seen: [] },
+  { name: 'nothing when two places compete', given: probe({ question: 'ab', prompt: 'Which marker is where the drop starts?' }), seen: [] },
+  { name: 'nothing for a new part without a name', given: probe({ prompt: 'Does a new part start at the marker?' }), seen: [] },
+  { name: 'all after the answer', given: probe({ ...locate, answer: 'bar:23' }, 20, 26, null), seen: ['intro', 'breakdown', 'drop', 'outro'] },
+])('the picture shows $name', ({ given, seen }) => {
+  const sections = visibleSections(given, track);
+  expect(sections.map((s) => s.label)).toEqual(seen);
+  if (given.answer == null) expect(sections.every((s) => s.confidence == null)).toBe(true);
+});
+
+test.each([
+  { name: 'around a short excerpt', from: 22, to: 26, shown: [16, 32] },
+  { name: 'at the start of the track', from: 0, to: 4, shown: [0, 16] },
+  { name: 'at the end of the track', from: 60, to: 64, shown: [48, 64] },
+  { name: 'of an excerpt that is longer', from: 10, to: 30, shown: [10, 30] },
+])('the picture has the bars $name', ({ from, to, shown }) => {
+  expect(shownBars(probe({}, from, to), track)).toEqual(shown);
+});
+
+test('the bar at the marker is the same answer as yes, but only when yes is a choice', () => {
+  expect(barAnswer(probe({}), track.grid, 24)).toBe('yes');
+  expect(barAnswer(probe({}), track.grid, 25)).toBe('bar:25');
+  expect(barAnswer(probe({ ...locate, options: [{ value: 'none', label: '' }] }), track.grid, 24)).toBe('bar:24');
+});
+
+test('the answer no to a name asks for the correct name, not to a question about the beat', () => {
+  const label = { question: 'label', kind: 'label', prompt: 'Is this part an outro?' } as const;
+  expect(otherLabels(probe(label))).toEqual(['intro', 'buildup', 'drop', 'breakdown']);
+  expect(otherLabels(probe({ ...label, kind: 'grid', prompt: 'Are the clicks on the beat?' }))).toEqual([]);
+});
+
+test.each([
+  { answers: [null, null, null], after: -1, next: 0 },
+  { answers: ['yes', null, null], after: 0, next: 1 },
+  { answers: [null, 'yes', 'no'], after: 2, next: 0 },
+  { answers: ['yes', 'yes', 'no'], after: 1, next: 3 },
+])('after question $after with $answers comes question $next', ({ answers, after, next }) => {
+  const round: Round = { number: 1, probes: answers.map((answer) => probe({ answer })) };
+  expect(nextOpen(round, after)).toBe(next);
+});

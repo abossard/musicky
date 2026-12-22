@@ -9,12 +9,12 @@ export interface PythonService {
   close(): Promise<void>;
 }
 
-const START_LIMIT = 60_000;
+const START_LIMIT = 120_000;
 const STOP_LIMIT = 4_000;
 
 const NOT_READY = 'The analysis part of Musicky is not ready. Run npm run setup:analysis, then try again.';
 const NO_PROGRAM = 'Musicky needs the program uv for the analysis. Install uv. Run npm run setup:analysis, then try again.';
-const SLOW = 'The analysis part of Musicky did not start in one minute. Try again.';
+const SLOW = 'The analysis part of Musicky did not start in two minutes. Try again.';
 const DEAD = 'The analysis part of Musicky stopped. Try again.';
 
 const failure = (message: string) => new UserError(message, 503);

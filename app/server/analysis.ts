@@ -20,6 +20,8 @@ export interface Analysis {
 
 const JOBS: JobName[] = ['analyze', 'map', 'dropdetector', 'allin1', 'tune', 'round'];
 const POLL = 500;
+/** A long job shows its first results in the library after this time, and then again and again. */
+const READ_AGAIN = 60_000;
 /** The point where the review rounds stop. TARGET_EXACT and TARGET_COVERAGE in analysis/src/edm_analysis/rounds.py. */
 const TARGET = { sureExact: 0.95, coverage: 0.7 };
 
@@ -106,12 +108,16 @@ export function createAnalysis(config: Config, events: Events, onChange: () => P
 
   /** Follow the job to its end. A job that failed or stopped also leaves results, so the library reads them each time. */
   async function follow(job: JobName) {
+    let read = Date.now();
     for (;;) {
       await wait(POLL);
       const now = await look(job);
       if (closed) return;
       if (now.running) {
         publish(now);
+        if (Date.now() - read < READ_AGAIN) continue;
+        await onChange().catch(() => {});
+        read = Date.now();
         continue;
       }
       publish({ ...now, running: true, message: 'Musicky reads the results' });

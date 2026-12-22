@@ -3,6 +3,7 @@
 @media (hover: none) { .check kbd { display: none; } }
 
 .check-start { display: grid; gap: 14px; align-content: center; justify-items: center; text-align: center; }
+.check-start p { text-wrap: balance; }
 .check-start .job { width: min(560px, 100%); text-align: left; }
 
 /* The question: everything fits on the screen, and the picture takes the space that is left. */
