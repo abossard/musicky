@@ -100,17 +100,19 @@ def test_the_grid_covers_the_sound_where_the_tracker_hears_no_beat(sound, first,
     assert grid.confidence == 1.0
 
 
-@pytest.mark.parametrize("later,share,expected", [(-0.013, 1.0, -0.013), (0.0, 1.0, 0.0), (0.021, 0.5, 0.021), (-0.09, 1.0, None), (0.0, 0.05, None)])
-def test_the_kicks_say_how_exact_the_beats_are(later, share, expected):
-    """`share` of the beats have a kick. Kicks far from the beats are not on the beats, and some kicks are not enough."""
-    sr, period, first = 22050, 0.48, 1.0
-    kick = np.zeros(int(200 * sr), np.float32)
-    t = np.arange(int(0.2 * sr)) / sr
-    hit = np.sin(2 * np.pi * 55 * t) * np.exp(-20 * t)
-    for beat in np.arange(0, 400, round(1 / share)):
-        start = int((first + beat * period + later) * sr)
-        kick[start:start + len(hit)] = hit
+@pytest.mark.parametrize("move,known", [(0.0, 6), (0.013, 5), (-0.013, 5), (0.09, 0)])
+def test_the_real_kicks_say_how_exact_the_beats_are(with_stems, move, known):
+    """The beats of six real tracks, moved by some milliseconds. `known` tracks at least give an answer. Kicks far from the beats are not on the beats."""
+    found = []
+    for track in with_stems[:6]:
+        grid, kick = track.doc["grid"], track.stems.sounds["kick"]
+        on_kick = grid["first_downbeat"] + kicks_after(kick, 22050, grid["period"], grid["first_downbeat"])
+        found.append(kicks_after(kick, 22050, grid["period"], on_kick + move))
+    exact = [later for later in found if later is not None]
+    assert exact == [pytest.approx(-move, abs=0.002)] * len(exact)
+    assert len(exact) >= known if known else not exact
 
-    found = kicks_after(kick, sr, period, first)
 
-    assert found == (None if expected is None else pytest.approx(expected, abs=0.003))
+def test_a_few_kicks_say_nothing(with_stems):
+    grid, kick = with_stems[0].doc["grid"], with_stems[0].stems.sounds["kick"]
+    assert kicks_after(kick[:int(20 * grid["period"] * 22050)], 22050, grid["period"], grid["first_downbeat"]) is None

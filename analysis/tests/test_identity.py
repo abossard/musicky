@@ -2,7 +2,6 @@
 
 import gzip
 import json
-import subprocess
 
 import pytest
 
@@ -38,29 +37,24 @@ def hidden(track_id=OTHER, description="Musicky", encoding=0):
     ([], None),
 ])
 @pytest.mark.parametrize("version,unsync", [(3, False), (3, True), (4, False), (4, True)])
-def test_the_id_comes_from_the_hidden_frame(tmp_path, version, unsync, frames, found):
+def test_the_id_comes_from_the_hidden_frame(tmp_path, sounds, version, unsync, frames, found):
     song = tmp_path / "song.mp3"
-    song.write_bytes(id3(version, [("TPE1", b"\1" + "Björk".encode("utf-16")), *frames], unsync) + b"\xff\xfbaudio")
+    song.write_bytes(id3(version, [("TPE1", b"\1" + "Björk".encode("utf-16")), *frames], unsync) + sounds["song"])
     tags = read_tags(song)
     assert (tags.id, tags.artist) == (found, "Björk")
 
 
 @pytest.fixture(scope="module")
-def tones(tmp_path_factory):
-    """Two songs of the same length: {frequency: MP3 bytes without a tag}."""
-    folder, out = tmp_path_factory.mktemp("tones"), {}
-    for hz, beat in ((220, 1), (330, 2)):
-        path = folder / f"{hz}.mp3"
-        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"sine=frequency={hz}:beep_factor={beat}:duration=5", "-id3v2_version", "0", "-write_xing", "0", str(path)], check=True)
-        out[hz] = path.read_bytes()
-    return out
+def sounds(real):
+    """The first seconds of two real tracks, without their tags."""
+    return {"song": real[0].sound, "other": real[1].sound}
 
 
 @pytest.fixture
-def analysed(tmp_path, tones):
+def analysed(tmp_path, sounds):
     """An analysed song: (its file, the results folder, its sha256)."""
     song, out = tmp_path / "song.mp3", tmp_path / "out"
-    song.write_bytes(id3(3, [("TIT2", b"\0Song")]) + tones[220])
+    song.write_bytes(id3(3, [("TIT2", b"\0Song")]) + sounds["song"])
     out.mkdir()
     sha, wav = file_sha(song), tmp_path / "song.wav"
     audio.decode(song, 44100, mono=False, out=wav)
@@ -69,24 +63,24 @@ def analysed(tmp_path, tones):
     return song, out, sha
 
 
-@pytest.mark.parametrize("name,frames,hz,known", [
-    ("song.mp3", [("COMM", b"\0eng\0#peak")], 220, True),   # a program wrote a comment
-    ("song.mp3", [], 330, False),                             # another song has the same file name
-    ("moved.mp3", [("TIT2", b"\0Song")], 220, True),
-    ("moved.mp3", ["own"], 220, True),                        # Musicky wrote its frame, then the file moved
-    ("moved.mp3", [("COMM", b"\0eng\0#peak")], 220, False),
+@pytest.mark.parametrize("name,frames,sound,known", [
+    ("song.mp3", [("COMM", b"\0eng\0#peak")], "song", True),   # a program wrote a comment
+    ("song.mp3", [], "other", False),                             # another song has the same file name
+    ("moved.mp3", [("TIT2", b"\0Song")], "song", True),
+    ("moved.mp3", ["own"], "song", True),                        # Musicky wrote its frame, then the file moved
+    ("moved.mp3", [("COMM", b"\0eng\0#peak")], "song", False),
 ])
-def test_a_known_sound_keeps_its_analysis(analysed, tones, name, frames, hz, known):
+def test_a_known_sound_keeps_its_analysis(analysed, sounds, name, frames, sound, known):
     song, out, sha = analysed
     song.unlink()
     song = song.with_name(name)
-    song.write_bytes(id3(3, [hidden(sha[:16]) if f == "own" else f for f in frames]) + tones[hz])
+    song.write_bytes(id3(3, [hidden(sha[:16]) if f == "own" else f for f in frames]) + sounds[sound])
     assert (identify(song, out) == sha) == known
 
 
-def test_a_file_from_another_computer_keeps_the_id_in_its_frame(tmp_path, tones):
+def test_a_file_from_another_computer_keeps_the_id_in_its_frame(tmp_path, sounds):
     song = tmp_path / "song.mp3"
-    song.write_bytes(id3(4, [hidden()]) + tones[220])
+    song.write_bytes(id3(4, [hidden()]) + sounds["song"])
     sha = identify(song, tmp_path / "out")
     assert sha[:16] == OTHER and len(sha) == 64
 
