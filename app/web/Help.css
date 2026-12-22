@@ -1,0 +1,8 @@
+.help section { margin-top: 18px; }
+.help h3 { margin-bottom: 4px; }
+.help dl { margin: 0; }
+.help dl > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 4px 16px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.help dt { display: flex; flex-wrap: wrap; gap: 4px; }
+.help dd { margin: 0; }
+kbd { min-width: 28px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); font: 600 14px/1.4 var(--body); text-align: center; }
+@media (max-width: 500px) { .help dl > div { grid-template-columns: 116px minmax(0, 1fr); } }
