@@ -29,7 +29,7 @@ test.each<[string, MakingEvent[], Partial<Making>]>([
 let folder: string;
 let server: FastifyInstance;
 let sent: ServerEvent[];
-let version: string;
+let wave: string;
 const answers: Record<TrackId, () => Promise<void>> = {
   good: async () => writeCurves(waveFile(folder, 'good'), { seconds: 2 }),
   damaged: () => Promise.reject(new UserError('Musicky cannot draw this waveform.', 422)),
@@ -37,9 +37,9 @@ const answers: Record<TrackId, () => Promise<void>> = {
 
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'musicky-waves-'));
-  [sent, version] = [[], 'v1'];
-  const tracks = [{ id: 'gone', missing: true }] as Library['tracks'];
-  const library = { read: () => ({ tracks, version }), pathOf: (id) => `/m/${id}.mp3`, refresh: async () => void (version = 'v2') } as Partial<LibraryStore> as LibraryStore;
+  [sent, wave] = [[], ''];
+  const tracks = () => [{ id: 'gone', missing: true }, { id: 'good', wave }] as Library['tracks'];
+  const library = { read: () => ({ tracks: tracks() }), pathOf: (id) => `/m/${id}.mp3`, refresh: async () => void (wave = 'v2') } as Partial<LibraryStore> as LibraryStore;
   server = Fastify();
   registerWaves(server, library, { makeWave: (id) => answers[id]() }, { send: (event) => sent.push(event) }, { ...readConfig({}), analysisDir: folder });
 });
@@ -48,7 +48,7 @@ afterEach(async () => {
   rmSync(folder, { recursive: true });
 });
 
-const ask = (id: TrackId, v = version) => server.inject(`/api/tracks/${id}/wave?v=${v}`);
+const ask = (id: TrackId, v = wave) => server.inject(`/api/tracks/${id}/wave?v=${v}`);
 
 test('the first question starts the work, a message says that it is ready, and the browser keeps the answer', async () => {
   const early = await ask('good');

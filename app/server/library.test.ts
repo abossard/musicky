@@ -89,7 +89,7 @@ const changes: [string, Change, object | null][] = [
     const file = join(analysisDir, `${id}.json`);
     await writeFile(file, (await readFile(file, 'utf8')).replace(/"loud":\[[^,]+,/, '"loud":[NaN,'));
   }, { loud: expect.stringMatching(/^0\d{47}$/) }],
-  ['new curves of the stems say that the kicks are earlier', async ({ analysisDir }, id) => writeCurves(waveFile(analysisDir, id), { seconds: 95, kicks: -0.021 }), { grid: expect.objectContaining({ firstDownbeat: expect.closeTo(-0.001, 6) }) }],
+  ['new curves of the stems say that the kicks are earlier', async ({ analysisDir }, id) => writeCurves(waveFile(analysisDir, id), { seconds: 95, kicks: -0.021 }), { grid: expect.objectContaining({ firstDownbeat: expect.closeTo(-0.001, 6) }), wave: expect.stringMatching(/^[0-9a-f]{8}$/) }],
   ['an older analysis stops before the end of the sound', async ({ analysisDir }, id) => {
     const file = join(analysisDir, `${id}.json`);
     const raw = JSON.parse(await readFile(file, 'utf8'));

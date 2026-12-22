@@ -65,11 +65,11 @@ export const api = {
 };
 
 /**
- * The fine curves of the stems, for `createWave`. Null: there are none yet. Then Musicky makes them now, and the event "wave" and a new version of the library say that they are ready.
- * `version` is the one of the library.
+ * The fine curves of the stems, for `createWave`. `version` is Track.wave.
+ * Null: there are none yet. Then Musicky makes them now, and a new library with Track.wave says that they are ready.
  */
-export async function fetchCurves(id: T.TrackId, version: string): Promise<ArrayBuffer | null> {
-  const answer = await fetch(`/api/tracks/${id}/wave?v=${encodeURIComponent(version)}`).catch(() => null);
+export async function fetchCurves(id: T.TrackId, version?: string): Promise<ArrayBuffer | null> {
+  const answer = await fetch(`/api/tracks/${id}/wave${version ? `?v=${version}` : ''}`).catch(() => null);
   return answer?.ok ? answer.arrayBuffer().catch(() => null) : null;
 }
 

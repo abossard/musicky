@@ -15,18 +15,17 @@ export interface Surroundings {
   /** The tracks that each Candidate analysed. */
   candidates: Map<string, Set<TrackId>>;
   songs: Map<TrackId, VirtualDjSong>;
-  /** The tracks with fine curves of the stems. */
-  waves: Set<TrackId>;
 }
 
 export interface KnownFile {
   path: string;
   row: TrackRow;
   missing: boolean;
+  wave?: string;
 }
 
 export function composeLibrary(files: KnownFile[], around: Surroundings): Omit<Library, 'version'> {
-  const tracks = files.map(({ path, row, missing }): Track => {
+  const tracks = files.map(({ path, row, missing, wave }): Track => {
     const song = around.songs.get(row.id);
     const [x, y, group] = around.map.tracks[row.id] ?? [null, null, null];
     return {
@@ -40,6 +39,7 @@ export function composeLibrary(files: KnownFile[], around: Surroundings): Omit<L
       cues: song?.cues.length ?? 0,
       inVirtualDj: song != null,
       virtualDjGrid: song?.grid ? gridOfVirtualDj(song.grid) : undefined,
+      wave,
       sources: [...around.candidates.keys()].filter((name) => around.candidates.get(name)!.has(row.id)),
       missing,
     };
@@ -56,7 +56,7 @@ export function composeLibrary(files: KnownFile[], around: Surroundings): Omit<L
       withEnergy: count((t) => t.energy != null),
       inVirtualDj: count((t) => t.inVirtualDj),
       withAnswers: count((t) => t.answers > 0),
-      withWave: count((t) => around.waves.has(t.id)),
+      withWave: count((t) => t.wave != null),
     },
   };
 }

@@ -1,4 +1,4 @@
-import { open, readdir, readFile } from 'node:fs/promises';
+import { open, readFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import type { Grid, Lane, TrackId } from '../core/types';
@@ -17,14 +17,7 @@ const MARK = 'MWV\u0001';
 const NOT_MEASURED = -32768;
 const STEMS = ['vocal', 'instruments', 'bass', 'kick', 'hihat'] as const satisfies Lane[];
 
-const ENDING = '.bin';
-const waveFolder = (analysisDir: string) => join(analysisDir, 'waves');
-export const waveFile = (analysisDir: string, id: TrackId) => join(waveFolder(analysisDir), id + ENDING);
-
-export async function tracksWithWave(analysisDir: string): Promise<Set<TrackId>> {
-  const names = await readdir(waveFolder(analysisDir)).catch(() => []);
-  return new Set(names.filter((name) => name.endsWith(ENDING)).map((name) => basename(name, ENDING)));
-}
+export const waveFile = (analysisDir: string, id: TrackId) => join(analysisDir, 'waves', `${id}.bin`);
 
 /** Null when there are no curves, or when they have a different version. */
 async function readHead(file: string) {
@@ -105,17 +98,18 @@ export function registerWaves(server: FastifyInstance, library: LibraryStore, an
     }
   }
 
-  /** `v` is the version of the library. With it, the browser keeps the answer for ever. */
+  /** With `v`, which is `Track.wave`, the browser keeps the answer for ever. */
   server.get<{ Params: { id: TrackId }; Querystring: { v?: string } }>('/api/tracks/:id/wave', async (request, reply) => {
     const { id } = request.params;
     const path = library.pathOf(id);
+    const track = library.read().tracks.find((t) => t.id === id);
     const file = waveFile(config.analysisDir, id);
     if (!(await readHead(file))) {
       reply.header('cache-control', 'no-store');
-      if (library.read().tracks.find((track) => track.id === id)?.missing) throw new UserError(`The file "${basename(path)}" is not at its known place.`, 404);
+      if (track?.missing) throw new UserError(`The file "${basename(path)}" is not at its known place.`, 404);
       dispatch({ type: 'want', id });
       throw new UserError(making.failed[id] ?? 'Musicky makes the waveform of this track now. It is ready in some seconds.', 404);
     }
-    return sendFile(request, reply, file, 'application/octet-stream', request.query.v === library.read().version);
+    return sendFile(request, reply, file, 'application/octet-stream', request.query.v != null && request.query.v === track?.wave);
   });
 }

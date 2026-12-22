@@ -119,6 +119,8 @@ export interface Track {
   /** The beat grid in VirtualDJ. Missing when VirtualDJ has none. */
   virtualDjGrid?: Omit<Grid, 'confidence'>;
   answers: number;
+  /** Changes with the curves of the stems. Missing when Musicky has none yet. */
+  wave?: string;
   /** The Candidates that analysed the track. */
   sources: string[];
   /** The file is not at its known place. */

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile, readdir, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { Grid, TrackId } from '../core/types';
@@ -8,7 +9,7 @@ import { gridOfAnalysis } from './grids';
 import { readMp3Info } from './mp3';
 import { importTrack, type FinalFile, type RawFile, type StoredDetail, type TrackRow } from './trackImport';
 import { readCollection, type VirtualDjSong } from './virtualdj';
-import { kicksAfterBeats, stemsOfBars, tracksWithWave, waveFile } from './waves';
+import { kicksAfterBeats, stemsOfBars, waveFile } from './waves';
 import { barsToEnd, completeLevels, loudnessOfBars, type Levels } from './wholeTrack';
 
 /** One track as it is on the disk now. */
@@ -20,6 +21,8 @@ export interface TrackFile {
   missing: boolean;
   /** Only the name and the size are on this computer. Musicky does not read the file, because that starts a download. */
   inCloud: boolean;
+  /** Changes with the curves of the stems. Missing when there are none. */
+  wave?: string;
   /** State of the analysis files and the MP3 file. A file that is gone keeps its last state. */
   stamp: string;
 }
@@ -113,7 +116,8 @@ export function createLibrarySources(config: Config, readers = { readMp3Info, re
           const last = known.get(id)?.stamp;
           const [, oldAnalysis = '', oldMp3 = ''] = last?.split(' ') ?? [];
           const results = await stampOf(rawFile(id), finalFile(id));
-          const analysis = results && `${results}|${await stampOf(waves(id))}`;
+          const curves = await stampOf(waves(id));
+          const analysis = results && `${results}|${curves}`;
           const mp3 = await stampOf(path);
           const inCloud = await stat(path).then(isOnlyInCloud, () => false);
           const stamp = [IMPORT_RULES, analysis ?? oldAnalysis, mp3 ?? oldMp3].join(' ');
@@ -122,6 +126,7 @@ export function createLibrarySources(config: Config, readers = { readMp3Info, re
             path,
             realPath: await realpath(path).catch(() => path),
             missing: mp3 == null,
+            wave: curves ? createHash('sha1').update(curves).digest('hex').slice(0, 8) : undefined,
             inCloud,
             // An import without the tag gets its own stamp, so Musicky reads the tag after the download.
             stamp: inCloud && stamp !== last ? `${stamp} cloud` : stamp,
@@ -151,7 +156,6 @@ export function createLibrarySources(config: Config, readers = { readMp3Info, re
         map: await parseFile<Surroundings['map']>(mapFile).catch(() => ({ tracks: {}, groups: [] })),
         answers: countEach(Object.values(answers).map((a) => a.track)),
         candidates: await candidates(),
-        waves: await tracksWithWave(config.analysisDir),
         songs: new Map(files.flatMap((f) => { const song = songs.get(f.realPath); return song ? [[f.id, song]] : []; })),
       };
     },
