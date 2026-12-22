@@ -35,7 +35,7 @@ export function DraftForm({ onDone }: { onDone?: () => void }) {
   return (
     <div className="draft">
       <LengthSlider planning={planning} />
-      <Evening state={drafted} byId={byId} graph={graph} focus={null} planning={planning} onSong={() => undefined} onPhase={() => undefined} />
+      <Evening state={drafted} byId={byId} graph={graph} focus={null} pool={pool} planning={planning} onSong={() => undefined} onPhase={() => undefined} />
       <small aria-live="polite">
         {!pool.length ? 'There are no songs in your folders. Choose different folders in Collect.' : route ? `${count(route.length, 'song')}, ${clock(length)}, from ${count(pool.length, 'song')} in ${state.scope.length ? count(state.scope.length, 'folder') : 'all folders'}.` : 'Musicky looks for songs.'}
       </small>

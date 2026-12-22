@@ -14,6 +14,8 @@ interface EveningProps {
   byId: ReadonlyMap<TrackId, Track>;
   graph: Graph;
   focus: TrackId | null;
+  /** The songs that the route comes from, between calm and strong. Without it, the songs of the set. */
+  pool?: Track[];
   /** With this, the energy line shows, and the person can drag it. The route follows. */
   planning: Planning | null;
   onSong(id: TrackId): void;
@@ -21,11 +23,11 @@ interface EveningProps {
 }
 
 /** The route over the time of the evening. */
-export function Evening({ state, byId, graph, focus, planning, onSong, onPhase }: EveningProps) {
+export function Evening({ state, byId, graph, focus, pool, planning, onSong, onPhase }: EveningProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<Stage | null>(null);
   const [under, setUnder] = useState<{ song: EveningSong; part: number } | null>(null);
-  const places = useMemo(() => energyPlaces(state.set.flatMap((s) => byId.get(s.id) ?? [])), [state.set, byId]);
+  const places = useMemo(() => energyPlaces(pool ?? state.set.flatMap((s) => byId.get(s.id) ?? [])), [pool, state.set, byId]);
   const line = planning?.now().wish.energy;
 
   const onSongNow = useEffectEvent(onSong);
