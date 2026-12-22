@@ -25,8 +25,9 @@ test('draft a set, link songs, move the bars of a change, find a route, and take
   const drafted = await order(page);
 
   // The key 1 plays the change into the first way out. Enter links the songs and goes on.
+  await rows(page).first().focus();
   await page.keyboard.press('ArrowDown');
-  const [first] = drafted;
+  const [, first] = drafted;
   await page.keyboard.press('Digit1');
   await expect(deck(page).getByText(/^goes out at bar/).or(deck(page).getByText(/goes out at bar \d+/)).first()).toBeVisible();
   await expect(deck(page).getByRole('button', { name: 'Stop' })).toBeVisible();
@@ -69,6 +70,8 @@ test('draft a set, link songs, move the bars of a change, find a route, and take
 
   // The route follows the energy line. One step back brings the route and the wish of before.
   const route = await routeIds(request, id);
+  const stepNow = async () => (await sessionOf(request, id)).step;
+  const step = await stepNow();
   await page.keyboard.press('w');
   const evening = (await page.locator('.evening canvas').boundingBox())!;
   const point = { x: evening.x + evening.width - 18, y: evening.y + evening.height * 0.4 };
@@ -76,10 +79,13 @@ test('draft a set, link songs, move the bars of a change, find a route, and take
   await page.mouse.down();
   await page.mouse.move(point.x, evening.y + 20, { steps: 8 });
   await page.mouse.up();
-  await expect.poll(async () => (await sessionOf(request, id)).state.wish.energy.at(-1)).toBeGreaterThan(8);
+  await expect.poll(stepNow).toBe(step + 1);
+  expect((await sessionOf(request, id)).state.wish.energy.at(-1)).toBeGreaterThan(8);
+  const followed = await routeIds(request, id);
   await page.getByRole('button', { name: 'Another one' }).click();
-  await expect.poll(() => routeIds(request, id)).not.toEqual(route);
+  await expect.poll(stepNow).toBe(step + 2);
   const found = await routeIds(request, id);
+  expect(found).not.toEqual(followed);
   await page.reload();
   await expect.poll(() => order(page)).toEqual(found);
   await page.keyboard.press('ControlOrMeta+z');
