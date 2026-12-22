@@ -1,4 +1,5 @@
-/* A name in a line of text. It looks like text until the pointer is on it. */
-button.artist-name { display: inline; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; line-height: inherit; text-align: inherit; }
+/* A name in a line of text. It looks like text until the pointer is on it. The class is there two times, because a view makes its buttons high for fingers. */
+button.artist-name.artist-name { display: inline; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; line-height: inherit; text-align: inherit; }
 button.artist-name:hover:not(:disabled) { color: var(--ink); background: none; text-decoration: underline; text-underline-offset: 3px; }
 button.artist-name:active:not(:disabled) { transform: none; }
+@media (pointer: coarse) { button.artist-name.artist-name { padding-block: 6px; margin-block: -6px; } }

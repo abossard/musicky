@@ -129,12 +129,14 @@ function Page({ artist, artists, onClose }: { artist: Artist; artists: Artists; 
         </button>
         <button disabled={!fresh.length} onClick={() => addTracks(fresh)}>{fresh.length ? <><IconPlus {...ICON} /> Add {fresh.length} to the set</> : 'All are in the set'}</button>
         <button
+          className="artist-map"
+          title="Show these tracks on the map"
           onClick={() => {
             showArtist(artist.name);
             onClose();
           }}
         >
-          <IconMap2 {...ICON} /> Show on the map
+          <IconMap2 {...ICON} /> <span>Show on the map</span>
         </button>
       </div>
       {info?.text && <Text key={artist.key} {...info.text} />}
@@ -220,7 +222,7 @@ const MOST_WORDS = 5;
 function Facts({ summary: { keys, genres, labels, albums } }: { summary: ArtistSummary }) {
   const words = (list: Counted[]) => {
     const more = list.length - MOST_WORDS;
-    return `${list.slice(0, MOST_WORDS).map((entry) => entry.name).join(', ')}${more > 0 ? ` and ${more} more` : ''}`;
+    return `${list.slice(0, MOST_WORDS).map((entry) => entry.name).join(' · ')}${more > 0 ? ` and ${more} more` : ''}`;
   };
   const lists: [string, Counted[]][] = [['Genres', genres], ['Labels', labels], ['Albums', albums]];
   return (

@@ -1,5 +1,5 @@
 /* Beside the view and above the deck. It covers the list of tracks, and the map stays in view. */
-.app > .artist-page { grid-row: 2; justify-self: end; z-index: 20; width: min(600px, 100%); height: 100%; padding: 0 24px 24px; display: flex; flex-direction: column; gap: 22px; border-left: 1px solid var(--line); background: var(--panel); box-shadow: -12px 0 40px #0007; animation: artist-in 0.18s ease-out; }
+.app > .artist-page { grid-row: 2; justify-self: end; z-index: 20; width: min(600px, 100%); height: 100%; padding: 0 24px 24px; display: flex; flex-direction: column; gap: 22px; border-left: 1px solid var(--line); background: var(--panel); box-shadow: -12px 0 40px #0007; clip-path: inset(0 0 0 -60px); animation: artist-in 0.18s ease-out; }
 .artist-page:focus { outline: none; }
 @keyframes artist-in { from { transform: translateX(28px); opacity: 0; } }
 .artist-page > * { flex: none; }
@@ -66,9 +66,11 @@ button.artist-song-play { position: relative; min-height: 44px; width: 44px; pad
 @media (max-width: 500px) {
   .app > .artist-page { padding-inline: 14px; }
   .artist-top { margin-inline: -14px; padding-inline: 4px; }
-  .artist-head { grid-template-columns: 104px minmax(0, 1fr); gap: 14px; }
+  .artist-head { grid-template-columns: 104px minmax(0, 1fr); gap: 14px; align-items: start; }
   .artist-head h2 { font-size: 34px; }
   .artist-portrait { width: 104px; height: 104px; }
   .artist-portrait .cover { zoom: 0.7027; }
   .artist-actions button { flex: 1 0 auto; }
+  .artist-actions .artist-map { flex: none; width: 44px; padding: 6px; }
+  .artist-map span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }

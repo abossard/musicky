@@ -3,5 +3,6 @@
 .track-info dt { flex: none; color: var(--dim); }
 .track-info dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .track-info a { color: inherit; text-underline-offset: 3px; }
-button.track-info-act { min-height: 0; padding: 0 7px; margin-left: 6px; font-size: 14px; line-height: 1.4; }
-@media (pointer: coarse) { button.track-info-act { min-height: 44px; } }
+/* An action in a line of text. */
+button.track-info-act { min-height: 0; padding: 0 4px; margin-left: 6px; border: 0; background: none; color: var(--ink); font-size: 14px; line-height: 1.4; text-decoration: underline; text-underline-offset: 3px; }
+@media (pointer: coarse) { button.track-info-act { padding-block: 12px; margin-block: -12px; } }
