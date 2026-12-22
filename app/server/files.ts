@@ -49,6 +49,7 @@ const readOrNull = (path: string) =>
 /** Give a whole file new content. `expected` is the hash of the content now. Null stands for "no file" on both sides. */
 export async function replaceFile(path: string, expected: string | null, content: Buffer | null): Promise<void> {
   const now = await readOrNull(path);
+  if (now === content || (now && content?.equals(now))) return;
   if ((now && hashOf(now)) !== expected) throw new ChangedError();
   if (!content) return rm(path, { force: true });
   if (now) {

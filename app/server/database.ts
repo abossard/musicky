@@ -45,6 +45,11 @@ const MIGRATIONS = [
     undone INTEGER NOT NULL DEFAULT 0
   );
   `,
+  `
+  -- What Musicky wrote to VirtualDJ. All other cues and lists belong to the person.
+  CREATE TABLE own_cues (track TEXT NOT NULL, name TEXT NOT NULL, time REAL NOT NULL, PRIMARY KEY (track, name, time)) WITHOUT ROWID;
+  CREATE TABLE own_lists (name TEXT PRIMARY KEY COLLATE NOCASE, session INTEGER NOT NULL);
+  `,
 ];
 
 export function openDatabase(file: string): Database {

@@ -70,11 +70,11 @@ export async function previewMp3(path: string, change: Mp3Change): Promise<TagPr
   return { before, after, changed };
 }
 
-/** Put these tag bytes in front of the audio. `expected` is the hash of the tag that the file must have now. */
-export async function replaceTag(path: string, expected: string, tag: Buffer): Promise<void> {
+/** Put these tag bytes in front of the audio. `expected` is the hash of the tag that the file has now. */
+export async function replaceTag(path: string, expected: string | null, tag: Buffer): Promise<void> {
   const old = await readTag(path);
-  if (hashOf(old) !== expected) throw new ChangedError();
   if (old.equals(tag)) return;
+  if (hashOf(old) !== expected) throw new ChangedError();
   await changeFile(path, async (clone) => {
     const [source, target] = await Promise.all([open(path), open(clone, 'r+')]);
     try {
