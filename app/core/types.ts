@@ -209,6 +209,7 @@ export interface ExportRun {
   at: string;
   list: string;
   written: number;
+  /** After an undo: the files that stay as they are. The id is "VirtualDJ" for the files of VirtualDJ. */
   failed: { id: TrackId; reason: string }[];
   undone: boolean;
 }

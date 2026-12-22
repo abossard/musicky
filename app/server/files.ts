@@ -17,7 +17,10 @@ export const hashOf = (bytes: Buffer) => createHash('sha256').update(bytes).dige
 const run = promisify(execFile);
 
 /** The copy of macOS, because the one of Node loses the extended attributes, such as the tags of the Finder. */
-const cloneFile = (from: string, to: string) => run('/bin/cp', ['-c', '-p', from, to]);
+const cloneFile = (from: string, to: string) =>
+  run('/bin/cp', ['-c', '-p', from, to]).catch(() => {
+    throw new Error('Musicky cannot make a copy next to this file. Look at the free space and the rights of its folder.');
+  });
 
 const temporaryNear = (path: string) => join(dirname(path), `.musicky-${randomUUID()}.tmp`);
 const differs = (a: Stats, b: Stats) => a.size !== b.size || a.mtimeMs !== b.mtimeMs || a.ino !== b.ino;

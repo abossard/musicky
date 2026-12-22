@@ -26,7 +26,7 @@ export interface Exporter {
 }
 
 /** Stands in `failed` for the files of VirtualDJ, which belong to no track. */
-export const VIRTUALDJ = 'VirtualDJ';
+const VIRTUALDJ = 'VirtualDJ';
 
 /** One track of the set, ready to write. */
 interface Item {
@@ -36,7 +36,7 @@ interface Item {
   change: Mp3Change;
   changed: (keyof Mp3Change)[];
   blocked: string | null;
-  /** Null when there is no file. */
+  /** Null when the track is blocked. */
   song: SongWish | null;
 }
 
@@ -62,6 +62,8 @@ const REASONS: Record<string, string> = {
   EACCES: 'macOS does not let Musicky change this file.',
   EPERM: 'macOS does not let Musicky change this file.',
   ENOSPC: 'The disk is full.',
+  ETIMEDOUT: 'The file is only in the cloud. Download it first.',
+  EDEADLK: 'The file is only in the cloud. Download it first.',
 };
 const reasonOf = (error: unknown) => REASONS[(error as NodeJS.ErrnoException).code ?? ''] ?? (error as Error).message;
 
@@ -103,6 +105,13 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
     }
   }
 
+  const readFinal = (id: TrackId): Promise<FinalAnalysis> =>
+    readFile(join(config.analysisDir, 'final', `${id}.json`), 'utf8')
+      .then((text) => JSON.parse(text))
+      .catch(() => {
+        throw new Error('The analysis of this track is not complete. Analyse it again.');
+      });
+
   async function prepareTrack(id: TrackId, track: Track | undefined, place: PlaceInSet, targets: ExportTargets, at: Date): Promise<Item> {
     const hashtags = hashtagsOf(place.phase, track?.tags ?? []);
     const item: Item = { id, file: track?.file ?? id, hashtags, change: {}, changed: [], blocked: null, song: null };
@@ -114,13 +123,12 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
       item.song = { path, size, artist, title, duration, cues: sectionCues(grid, sections), ours: ownCues.all(id) };
       if (targets.visible) item.change.tags = hashtags;
       if (targets.hidden) {
-        const final = JSON.parse(await readFile(join(config.analysisDir, 'final', `${id}.json`), 'utf8')) as FinalAnalysis;
-        item.change.hidden = hiddenTag(track, final, place, at.toISOString());
+        item.change.hidden = hiddenTag(track, await readFinal(id), place, at.toISOString());
       }
       item.changed = (await previewMp3(path, item.change)).changed;
       return item;
     } catch (error) {
-      return { ...item, blocked: reasonOf(error) };
+      return { ...item, blocked: reasonOf(error), song: null };
     }
   }
 
