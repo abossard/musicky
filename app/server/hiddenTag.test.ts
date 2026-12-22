@@ -11,9 +11,10 @@ const TRACK = {
   sections: [{ label: 'intro', start: 0, end: 4, energy: 1, confidence: 80, nominal: false }, { label: 'drop', start: 4, end: 16, energy: 10, confidence: 90, nominal: false }],
   tags: ['peak', 'dark'], x: null, y: null, group: null, cues: 0, inVirtualDj: false, answers: 0, sources: [], missing: false,
 } satisfies Track;
-const FINAL = { analyzer: '2.5.3', grid: { period: 0.5, first_downbeat: 0.25 }, events: [{ kind: 'drop', bar: 4, time: 8.25 }], bars: { energy: Array(16).fill(0.5), ramp: Array(16).fill(0) } };
+const EVENTS = [{ kind: 'drop', bar: 4, time: 8.25, confidence: 90 }];
+const FINAL = { analyzer: '2.5.3', bars: { energy: Array(16).fill(0.5), ramp: Array(16).fill(0) } };
 const LINKS = [{ ...newLink('a', 'c'), rating: 3 as const, out: 24.25, in: 0.5, note: 'on the voice' }, newLink('a', 'b')];
-const make = (edit?: TrackEdit, written = '2026-12-22T10:00:00.000Z') => makeHiddenTag({ track: withEdit(TRACK, edit), edit, final: FINAL, links: LINKS, phase: 'peak', group: null }, written);
+const make = (edit?: TrackEdit, written = '2026-12-22T10:00:00.000Z') => makeHiddenTag({ source: TRACK, final: FINAL, events: EVENTS, track: withEdit(TRACK, edit), edit, links: LINKS, phase: 'peak', group: null }, written);
 
 const VIRTUALDJ = { source: 'virtualdj', bpm: 120, period: 0.5, firstDownbeat: 0.75 } as const;
 const STARTS = [{ label: 'intro', at: 0.25 }, { label: 'buildup', at: 8.25 }, { label: 'drop', at: 16.25 }] as const;

@@ -191,13 +191,13 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
       const state = await stat(path);
       if (isOnlyInCloud(state)) throw new Error(IN_CLOUD);
       const edit = edits[id];
+      const original = source.get(id)!;
       const hashtags = hashtagsOf(phase, track.tags);
-      const hidden = targets.hidden ? makeHiddenTag({ track, edit, final: await readFinal(id), links: links.get(id) ?? [], phase, group: groups.get(track.group ?? NaN) || null }, at.toISOString()) : undefined;
+      const hidden = targets.hidden ? makeHiddenTag({ source: original, final: await readFinal(id), events: library.track(id).events, track, edit, links: links.get(id) ?? [], phase, group: groups.get(track.group ?? NaN) || null }, at.toISOString()) : undefined;
       const change = { ...(hidden && { hidden }), ...(targets.visible && { tags: hashtags }) };
       const { before, after, changed, hidden: old } = await previewMp3(path, change);
       if (changed.length) await open(path, 'r+').then((file) => file.close()); // Fails when Musicky cannot write the file.
       const { artist, title, duration, grid, sections } = track;
-      const original = source.get(id)!;
       return {
         track,
         aside,

@@ -3,7 +3,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { barAt, barTime } from '../core/bars';
 import { moveToGrid, tidy, type TrackEdit } from '../core/edits';
 import type { Link } from '../core/graph';
-import type { Grid, HiddenTag, Section, Track } from '../core/types';
+import type { HiddenTag, Section, Track, TrackDetail } from '../core/types';
 
 /* The form of the hidden tag. The knowledge of Musicky and of the person travels in it with the file. */
 
@@ -13,16 +13,17 @@ type FirstTag = Omit<HiddenTag, 'musicky' | 'from' | 'links'> & { musicky: 1 };
 /** The parts of final/<id>.json that the hidden tag needs and the library does not keep. */
 export interface FinalAnalysis {
   analyzer?: string;
-  grid: { period: number; first_downbeat: number };
-  events: { kind: string; bar: number; time: number }[];
   bars: { energy: number[]; ramp: number[] };
 }
 
 export interface Knowledge {
+  /** The track of the library, without the layer of the person. The bars of `final` and `events` are the bars of its beat grid. */
+  source: Track;
+  final: FinalAnalysis;
+  events: TrackDetail['events'];
   /** The track as the person sees it. All bars in the tag are bars of its beat grid. */
   track: Track;
   edit: TrackEdit | undefined;
-  final: FinalAnalysis;
   /** From this track to other ones. */
   links: Link[];
   phase: string;
@@ -30,11 +31,10 @@ export interface Knowledge {
   group: string | null;
 }
 
-export function makeHiddenTag({ track, edit, final, links, phase, group }: Knowledge, written: string): HiddenTag {
+export function makeHiddenTag({ source, final, events, track, edit, links, phase, group }: Knowledge, written: string): HiddenTag {
   const { grid, bars } = track;
-  const from: Grid = { ...grid, period: final.grid.period, firstDownbeat: final.grid.first_downbeat };
   const isMoved = edit?.grid != null;
-  const move = (values: number[]) => (isMoved ? moveToGrid(values, from, grid, bars) : values);
+  const move = (values: number[]) => (isMoved ? moveToGrid(values, source.grid, grid, bars) : values);
   return {
     musicky: 2,
     id: track.id,
@@ -45,7 +45,7 @@ export function makeHiddenTag({ track, edit, final, links, phase, group }: Knowl
     key: track.key,
     energy: track.energy,
     sections: track.sections.map(({ label, start, end, energy, confidence, nominal }): Section => ({ label, start, end, energy, confidence, nominal })),
-    events: final.events.map(({ kind, bar, time }) => ({ kind, bar: isMoved ? Math.max(0, Math.round(barAt(grid, time))) : bar, time })),
+    events: events.map(({ kind, bar, time }) => ({ kind, bar: isMoved ? Math.max(0, Math.round(barAt(grid, time))) : bar, time })),
     bars: { energy: move(final.bars.energy), ramp: move(final.bars.ramp) },
     phase: phase || null,
     group,

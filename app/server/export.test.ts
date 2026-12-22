@@ -102,9 +102,12 @@ test('the decisions of the person go to VirtualDJ and travel in the files to a d
   const database = join(virtualDjDir, 'database.xml');
   const gridIn = (path: string) => readCollection(virtualDjDir).get(path)!.grid!;
   // A beat grid that came from VirtualDJ, and one that the person moved by one beat.
-  const same: TrackEdit['grid'] = { source: 'virtualdj', bpm: 124, period: gridIn(paths[0]).period, firstDownbeat: gridIn(paths[0]).phase + 40 * gridIn(paths[0]).period };
+  const old = paths.slice(0, 2).map(gridIn);
+  const asGrid = ({ period, phase }: (typeof old)[number], beats: number) => ({ bpm: 60 / period, period, firstDownbeat: phase + beats * period });
+  const same: TrackEdit['grid'] = { source: 'virtualdj', ...asGrid(old[0], 40) };
+  const moved: TrackEdit['grid'] = { source: 'person', ...asGrid(old[1], 1) };
   const sections = changeSections(first, { type: 'split', bar: 2, label: 'breakdown' });
-  const edits = { [first.id]: { grid: same, sections }, [second.id]: { grid: changeGrid(second.grid, { beats: 1 }) }, [third.id]: { grid: changeGrid(third.grid, { beats: 0 }) } };
+  const edits = { [first.id]: { grid: same, sections }, [second.id]: { grid: moved }, [third.id]: { grid: changeGrid(third.grid, { beats: 0 }) } };
   const link = { ...newLink(first.id, second.id), rating: 3 as const, out: 40.5, note: 'on the voice' };
   act({ type: 'edit', edits });
   act({ type: 'link', link });
@@ -117,11 +120,10 @@ test('the decisions of the person go to VirtualDJ and travel in the files to a d
     [third.id, undefined, ['beat grid checked by you', 'analysis', '#peak'], ['place 2', '5 new cues', 'new in the collection'], expect.stringContaining('has no steady beat grid')],
     [first.id, true, ['1 section changed by you', 'beat grid of VirtualDJ', '1 link', 'analysis', '#peak #vocal #deep_house'], ['place 1', '8 new cues'], undefined],
   ]);
-  const old = gridIn(paths[0]);
   const run = await exporter.run(id);
   expect(run).toMatchObject({ state: { is: 'done', written: 3, failed: [] }, more: 'Night one two, more' });
   expect((await exporter.plan(id)).changes.map((c) => [c.mp3, c.virtualDj, c.upToDate])).toEqual(paths.map(() => [[], [], true]));
-  expect([gridIn(paths[0]), gridIn(paths[1]).phase]).toEqual([old, expect.closeTo(second.grid.firstDownbeat + second.grid.period, 5)]);
+  expect([gridIn(paths[0]), gridIn(paths[1]).phase]).toEqual([old[0], expect.closeTo(old[1].phase + old[1].period, 5)]);
   const listed = (name: string) => [...readFileSync(join(virtualDjDir, `MyLists/${name}.vdjfolder`), 'utf8').matchAll(/ path="([^"]*)"/g)].map(([, path]) => path);
   expect([listed('Night one two'), listed('Night one two, more')]).toEqual([[paths[1], paths[2]], [paths[0]]]);
 
