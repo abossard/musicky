@@ -6,7 +6,8 @@ export interface TagText {
   title: string;
   /** The match of two songs. */
   reasons?: Reason[];
-  more?: string;
+  /** Quiet lines below it. */
+  more?: string[];
 }
 
 /** The small text beside the pointer. Each frame can move it, and React does not know about it. */
@@ -32,7 +33,7 @@ export function createTag(element: HTMLElement): Tag {
       const now = JSON.stringify(text);
       if (now !== shown) {
         shown = now;
-        element.replaceChildren(line('strong', text.title), ...(text.reasons ?? []).map((r) => line('span', r.text, r.grade)), ...(text.more ? [line('small', text.more)] : []));
+        element.replaceChildren(line('strong', text.title), ...(text.reasons ?? []).map((r) => line('span', r.text, r.grade)), ...(text.more ?? []).map((m) => line('small', m)));
       }
       element.hidden = false;
       // The size of the text is not known here, because a gesture reads no layout. So the text is above or below the pointer by a part of its own height.

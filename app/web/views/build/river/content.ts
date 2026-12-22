@@ -1,4 +1,5 @@
 import { bpmText } from '../../../../core/bars';
+import { strengthOf } from '../../../../core/energy';
 import { energyOf } from '../../../../core/fit';
 import type { Graph, Link } from '../../../../core/graph';
 import { reasonsFor } from '../../../../core/reasons';
@@ -40,6 +41,8 @@ export interface Content {
   lines: RiverLine[];
   /** The number of links from the phases before this phase into this phase or a later one. */
   waysInto: number[];
+  /** The energies of all songs, from low to high. */
+  energies: number[];
   map: RiverMap;
 }
 
@@ -53,12 +56,28 @@ export interface SetData {
 /** "Losing It" is enough on a cover. The version is in the list and in the deck. */
 const shortTitle = (title: string) => title.replace(/\s*[([].*$/, '').trim() || title;
 
-/** Songs with the same energy stand higher when they are louder. This never changes the band. */
+/** Songs with the same energy stand higher when they are stronger. This never changes the band. */
 function fineEnergy(track: Track): number {
-  let sum = 0;
-  for (let i = 0; i < track.loud.length; i++) sum += track.loud.charCodeAt(i) - 48;
-  const loud = track.loud ? sum / track.loud.length : 5.5;
-  return Math.round(energyOf(track)) + Math.max(-0.45, Math.min(0.45, (loud - 5.5) / 5));
+  const band = Math.round(energyOf(track));
+  return band + Math.max(-0.45, Math.min(0.45, strengthOf(track) - band));
+}
+
+/**
+ * The energy line of the wish goes from the calmest song of the set (1) to the strongest one (10).
+ * These two functions say which energy in the river that is, and the other way.
+ */
+export function wishToEnergy({ energies }: Content, wish: number): number {
+  if (energies.length < 2) return wish;
+  const at = Math.max(0, Math.min(1, (wish - 1) / 9)) * (energies.length - 1);
+  const left = Math.min(energies.length - 2, Math.floor(at));
+  return energies[left] + (at - left) * (energies[left + 1] - energies[left]);
+}
+export function energyToWish({ energies }: Content, energy: number): number {
+  if (energies.length < 2) return Math.max(1, Math.min(10, energy));
+  const above = energies.findIndex((e) => e >= energy);
+  if (above < 1) return above === 0 ? 1 : 10;
+  const [a, b] = [energies[above - 1], energies[above]];
+  return 1 + (9 * (above - 1 + (energy - a) / (b - a))) / (energies.length - 1);
 }
 
 const songOf = (track: Track, phase: string): RiverSong => ({
@@ -96,7 +115,7 @@ export function contentOf({ phases, set, tracks, graph }: SetData): Content {
 
   const phaseOf = (id: TrackId) => phases.indexOf(byId.get(id)!.phase);
   const waysInto = phases.map((_, i) => links.filter((l) => phaseOf(l.from) < i && phaseOf(l.to) >= i).length);
-  return { phases, songs, byId, lines, waysInto, map: { phases, songs, links } };
+  return { phases, songs, byId, lines, waysInto, energies: songs.map((s) => s.energy).sort((a, b) => a - b), map: { phases, songs, links } };
 }
 
 /** A song that can come after the song in focus. It has one of the keys 1 to 9, in this order. */

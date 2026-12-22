@@ -63,7 +63,12 @@ export function focusOn(song: TrackId | null) {
 }
 
 export const setEnergy = (energy: Energy) => update({ energy });
-export const shape = (shaping: boolean) => update({ shaping });
+
+/** Open or close the wish for the route. The person looks at the full route then, not at one song. */
+export function shape(shaping: boolean) {
+  if (shaping) lookAt(null);
+  update({ shaping, ...(shaping && { song: null, tour: null }) });
+}
 
 /** Put the pair in focus and play how one song goes into the other one. In the live mode, the song that plays goes there at the next phrase. */
 export function hear(pair: Pair, song: TrackId | null = work.song) {

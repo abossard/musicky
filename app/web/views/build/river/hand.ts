@@ -1,7 +1,7 @@
 import type { TrackId } from '../../../../core/types';
 import type { Point } from '../../../gestures';
 import type { Content } from './content';
-import { energyAt, type Layout, type Place } from './layout';
+import type { Layout } from './layout';
 
 /** What a drag can move. */
 export type Thing =
@@ -29,8 +29,8 @@ export type Hand =
 
 export type HandEvent =
   | { type: 'take'; thing: Thing; at: Point }
-  /** `near`: the songs around the pointer with their distance to it in pixels, measured from the edge of the cover. The nearest one is first. */
-  | { type: 'move'; at: Point; place: Place; near: { song: TrackId; distance: number }[]; landing: Landing | null }
+  /** `near`: the songs around the pointer with their distance to it in pixels, measured from the edge of the cover. The nearest one is first. `wish` is the value of the energy line at this height. */
+  | { type: 'move'; at: Point; near: { song: TrackId; distance: number }[]; landing: Landing | null; wish: number }
   | { type: 'let go' };
 
 export const FREE: Hand = { is: 'free' };
@@ -47,7 +47,7 @@ function magnet(on: TrackId | null, near: { song: TrackId; distance: number }[])
 }
 
 /** Pure. An event that does not fit the state changes nothing. */
-export function nextHand(hand: Hand, event: HandEvent, bands: Layout['bands']): Hand {
+export function nextHand(hand: Hand, event: HandEvent): Hand {
   if (event.type === 'let go') return FREE;
   if (event.type === 'take') {
     if (hand.is !== 'free') return hand;
@@ -59,7 +59,7 @@ export function nextHand(hand: Hand, event: HandEvent, bands: Layout['bands']): 
       case 'frame': return { is: 'frame', start: at, at };
     }
   }
-  const { at, place, near, landing } = event;
+  const { at, near, landing, wish } = event;
   switch (hand.is) {
     case 'free': return hand;
     case 'song': {
@@ -69,7 +69,7 @@ export function nextHand(hand: Hand, event: HandEvent, bands: Layout['bands']): 
       return { ...hand, at, far, on, landing: on ? null : landing };
     }
     case 'route': return { ...hand, at, on: magnet(hand.on, near) };
-    case 'wish': return { ...hand, line: hand.line.map((energy, i) => (i === hand.point ? Math.round(Math.max(1, Math.min(10, energyAt(bands, place.e))) * 10) / 10 : energy)) };
+    case 'wish': return { ...hand, line: hand.line.map((energy, i) => (i === hand.point ? wish : energy)) };
     case 'frame': return { ...hand, at };
   }
 }

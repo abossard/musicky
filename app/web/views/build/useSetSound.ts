@@ -17,11 +17,6 @@ export function useSetSound(byId: Map<TrackId, Track>) {
   useEffect(() => () => clearTimeout(rest.current), []);
 
   const heard = playing.playing && playing.mode === 'transition' ? changeInto : null;
-  // First the track before the change, then the one after it.
-  const inDeck = heard && playing.id;
-  useEffect(() => {
-    if (inDeck) load(inDeck);
-  }, [inDeck]);
 
   const play = (id: TrackId) => {
     const track = byId.get(id);

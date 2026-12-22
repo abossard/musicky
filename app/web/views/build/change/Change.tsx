@@ -121,8 +121,8 @@ function Verdict({ from, to, link }: { from: Track; to: Track; link: Link | unde
         ) : (
           <button className="go" onClick={() => route(pair)} title="R"><IconRoute size={18} stroke={1.75} />The route goes here</button>
         )}
-        <button className="quiet icon" onClick={closeChange} aria-label="Close the change" title="Close (Esc)"><IconX size={18} stroke={1.75} /></button>
       </div>
+      <button className="quiet icon change-close" onClick={closeChange} aria-label="Close the change" title="Close (Esc)"><IconX size={18} stroke={1.75} /></button>
     </div>
   );
 }

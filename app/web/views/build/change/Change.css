@@ -1,12 +1,12 @@
 /* As high as the deck, so the view above it does not jump. */
-.change-panel { display: grid; grid-template-columns: 372px minmax(0, 1fr) 316px; gap: 20px; padding: 7px var(--gutter) 6px; height: 212px; }
+.change-panel { display: grid; grid-template: minmax(0, 1fr) / 372px minmax(0, 1fr) 330px; gap: 20px; padding: 7px var(--gutter) 6px; height: 212px; }
 .change-songs { display: grid; align-content: space-around; }
 .change-song { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; line-height: 1.3; }
 .change-song .cover { border-radius: 4px; overflow: hidden; }
 .change-song strong { font: 800 22px/1.1 var(--title); }
 .change-song b { font-weight: 800; }
 .change-picture { width: 100%; height: 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.change-side { display: grid; grid-template-rows: 1fr auto auto; gap: 6px; }
+.change-side { position: relative; display: grid; grid-template-rows: 1fr auto auto; gap: 6px; }
 .change-reasons { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 3px 12px; padding-top: 4px; font-size: 14px; line-height: 1.35; }
 .change-reasons li { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .change-reasons li::before { content: ''; flex: none; width: 7px; height: 14px; border-radius: 1px; background: var(--ink); }
@@ -22,10 +22,11 @@
 .change-actions button { min-height: 36px; padding: 3px 11px; }
 .change-actions button.icon { width: 36px; padding: 0; }
 .change-actions .go { flex: 1; }
+.change-side > .change-close { position: absolute; right: -8px; top: 0; width: 32px; min-height: 32px; padding: 0; }
 .change-on { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: 1; color: var(--dim); white-space: nowrap; }
 
 @media (max-width: 1240px) {
-  .change-panel { grid-template-columns: 240px minmax(0, 1fr) 306px; gap: 16px; }
+  .change-panel { grid-template-columns: 240px minmax(0, 1fr) 320px; gap: 16px; }
   .change-song { grid-template-columns: 48px minmax(0, 1fr); gap: 10px; }
   .change-song .cover, .change-song .cover > * { width: 48px !important; height: 48px !important; }
 }
@@ -35,10 +36,10 @@
   .change-opinion .icon { width: 44px; }
 }
 @media (max-width: 900px) {
-  .change-panel { grid-template-columns: minmax(0, 1fr); height: auto; gap: 8px; padding-top: 10px; }
+  .change-panel { grid-template: auto / minmax(0, 1fr); height: auto; gap: 8px; padding-top: 10px; }
   .change-songs { grid-template-columns: 1fr 1fr; gap: 10px; }
   .change-song { grid-template-columns: minmax(0, 1fr); }
   .change-song .cover { display: none; }
   .change-picture { height: 150px; }
-  .change-reasons { grid-template-columns: repeat(3, auto); justify-content: start; }
+  .change-reasons { grid-template-columns: repeat(2, auto); justify-content: start; }
 }

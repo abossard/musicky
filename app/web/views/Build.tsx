@@ -7,8 +7,9 @@ import type { SessionState, Track, TrackId } from '../../core/types';
 import { Dialog } from '../Dialog';
 import { registerKeys } from '../Help';
 import { attempt, notify } from '../notice';
+import { usePlaying } from '../player';
 import { playOrStop } from '../playOrStop';
-import { act, getState, useStore } from '../store';
+import { act, getState, load, useStore } from '../store';
 import './Build.css';
 import { changesToCheck, inGoodOrder } from './build/arrange';
 import { BuildHead, type Mode } from './build/BuildHead';
@@ -73,6 +74,13 @@ function SetWork() {
   const nextEnd = () => setFocus({ is: 'song', song: ends[(ends.indexOf(present ?? '') + 1) % ends.length] });
   useBuildKeys({ mode, after, ways, nextEnd });
   useEffect(() => registerKeys('build', [...BUILD_KEYS, ...(mode === 'river' ? RIVER_KEYS : LIST_KEYS)]), [mode]);
+
+  // The deck follows the sound from one song into the next one.
+  const sound = usePlaying();
+  const follows = sound.playing && (sound.mode === 'transition' || sound.mode === 'live') ? sound.id : null;
+  useEffect(() => {
+    if (follows) load(follows);
+  }, [follows]);
 
   const places = useMemo(() => new Map(route.map((id, i) => [id, i + 1])), [route]);
   const hasWays = mode === 'list' || present != null || page === 'after';

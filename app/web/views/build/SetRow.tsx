@@ -1,7 +1,7 @@
 import { IconAlertTriangle, IconDots, IconGripVertical, IconHeadphones, IconLink, IconPlayerPauseFilled, IconPlayerPlayFilled, IconPlayerStop } from '@tabler/icons-react';
 import { memo, useCallback } from 'react';
-import { describeFit, fit } from '../../../core/fit';
 import type { Link } from '../../../core/graph';
+import { reasonsFor } from '../../../core/reasons';
 import type { Track, TrackId } from '../../../core/types';
 import { Canvas } from '../../Canvas';
 import { Cover } from '../../Cover';
@@ -79,15 +79,17 @@ function Strip({ track }: { track: Track }) {
 
 /** The change from the track before. A click plays it and shows it. A full line is a link of the person. A line of points is a change that nobody heard yet. */
 function FitLine({ from, to, link, heard, tab }: { from: Track; to: Track; link: Link | undefined; heard: boolean; tab: number }) {
-  const how = fit(from, to, undefined, link);
-  const isWeak = !how.good && !link;
+  const reasons = reasonsFor(from, to, link);
+  const isWeak = !link && reasons.some((r) => r.grade === 'weak' && r.of !== 'energy');
+  // The energy is in the picture of the evening. Voices are only important when both sing.
+  const why = reasons.filter((r) => r.of !== 'energy' && (r.of !== 'voices' || r.grade !== 'good')).map((r) => r.text).join(', ');
   return (
     <span role="gridcell" className="fit-cell">
-      <button className="quiet fit" data-link={link ? '' : undefined} data-weak={isWeak || undefined} data-do="hear" tabIndex={tab} onPointerEnter={() => player.prepare(from, to, link)} onFocus={() => player.prepare(from, to, link)} aria-label={`${heard ? 'Stop' : 'Hear'} the change from ${from.title} to ${to.title}, ${link ? 'linked' : 'not linked'}, ${describeFit(how)}`}>
+      <button className="quiet fit" data-link={link ? '' : undefined} data-weak={isWeak || undefined} data-do="hear" tabIndex={tab} onPointerEnter={() => player.prepare(from, to, link)} onFocus={() => player.prepare(from, to, link)} aria-label={`${heard ? 'Stop' : 'Hear'} the change from ${from.title} to ${to.title}, ${link ? 'linked' : 'not linked'}, ${why}`}>
         <span className="cut">
           {isWeak && <><IconAlertTriangle size={16} stroke={2} aria-hidden /> <span className="fit-word">Check this change: </span></>}
-          {link && <><IconLink size={16} stroke={1.75} aria-hidden /> {link.note || describeFit(how)}</>}
-          {!link && describeFit(how)}
+          {link && <><IconLink size={16} stroke={1.75} aria-hidden /> {link.note || why}</>}
+          {!link && why}
         </span>
         <span className="fit-hear">
           {heard ? <IconPlayerStop size={16} stroke={1.75} /> : <IconHeadphones size={16} stroke={1.75} />} <span className="fit-word">{heard ? 'Stop' : 'Hear the change'}</span>

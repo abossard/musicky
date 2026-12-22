@@ -18,8 +18,8 @@ interface Words {
 export interface Pictures {
   /** The cover as a square, or the sections when the song has no cover. */
   cover(song: RiverSong): Bitmap;
-  /** Key and tempo, or only the key when there is less space than that. Null: there is no space. */
-  foot(song: RiverSong, width: number): Words | null;
+  /** Key and tempo. When the cover is small, each song shows only its key. */
+  foot(song: RiverSong, side: number): Words;
   /** Copy the title to the picture. It is not wider than `width`. */
   title(g: CanvasRenderingContext2D, song: RiverSong, middle: number, top: number, width: number): void;
   dispose(): void;
@@ -32,6 +32,8 @@ const COVER = 112;
 const MOST_TITLE = 220;
 const BODY = '"Sofia Sans Variable", sans-serif';
 const PAD = 3;
+/** On a cover of this size, key and tempo have space for all songs. */
+const BOTH = 50;
 
 interface Prepared {
   song: RiverSong;
@@ -140,12 +142,11 @@ export function createPictures(onChange: () => void): Pictures {
       const p = of(song);
       return (p.cover ??= drawCover(song));
     },
-    foot(song, width) {
+    foot(song, side) {
       const p = of(song);
       const key = { text: song.key ?? '?', weight: 800, colour: GROUND };
       p.foot ??= { key: words(FOOT, [key]), both: words(FOOT, [key, { text: song.tempo, weight: 600, colour: GROUND, before: 3 }]) };
-      const fits = (words: Words) => words.width - 2 * PAD <= width - 2;
-      return fits(p.foot.both) ? p.foot.both : fits(p.foot.key) ? p.foot.key : null;
+      return side >= BOTH ? p.foot.both : p.foot.key;
     },
     title(g, song, middle, top, width) {
       const p = of(song);

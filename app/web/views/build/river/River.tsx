@@ -54,7 +54,6 @@ const KEYS: Record<string, FocusEvent> = {
 /** The set as a river: time goes to the right, energy goes up, and the route is one strong line. On a phone, time goes down. */
 export function River(props: RiverProps) {
   const { phases, set, tracks, graph, focus, ways, chosen, wish, onWish, children } = props;
-  const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const tag = useRef<HTMLDivElement>(null);
   const stage = useRef<Stage | null>(null);
@@ -96,8 +95,8 @@ export function River(props: RiverProps) {
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
     if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
-    if (target !== document.body && !box.current!.contains(target)) return;
-    if (document.querySelector('dialog[open], [role="menu"]')) return;
+    // After a click on a button, the keys are for the river again.
+    if (target.closest('input, textarea, select, [role="listbox"], [role="grid"], [role="radiogroup"]') || document.querySelector('dialog[open], [role="menu"]')) return;
     const isUsed = event.key === 'Escape' && stage.current!.cancel() ? true
       : /^l$/i.test(event.key) ? link()
       : /^f$/i.test(event.key) ? (stage.current!.showAll(), true)
@@ -114,7 +113,7 @@ export function River(props: RiverProps) {
 
   const links = content.lines.filter((l) => l.rating).length;
   return (
-    <div className="river" ref={box}>
+    <div className="river">
       <canvas ref={canvas} role="img" aria-label={`River with ${count(content.songs.length, 'song')} and ${count(links, 'link')}. The list shows the same songs.`} />
       {!content.songs.length && (
         <div className="river-start">

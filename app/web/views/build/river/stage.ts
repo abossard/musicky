@@ -1,11 +1,12 @@
+import { bpmText } from '../../../../core/bars';
 import { reasonsFor } from '../../../../core/reasons';
 import type { TrackId } from '../../../../core/types';
 import { watchGestures, type Point } from '../../../gestures';
 import { bringIn, coverSize, curveBetween, distanceTo, fullView, moveBy, roomIn, toRiver, toScreen, towards, type Camera, type Size } from './camera';
-import { contentOf, waysFrom, type Content, type RiverSong, type SetData, type Way } from './content';
+import { contentOf, energyToWish, waysFrom, type Content, type RiverSong, type SetData, type Way } from './content';
 import { ALL, songIn, type Focus, type FocusEvent } from './focus';
 import { FREE, landingAt, nextHand, type Hand, type Landing, type Thing } from './hand';
-import { layoutRiver, placeNew, type Layout, type Place } from './layout';
+import { energyAt, layoutRiver, placeNew, type Layout, type Place } from './layout';
 import { paint, wishPlace } from './painter';
 import { createPictures } from './pictures';
 import { createTag, type TagText } from './tag';
@@ -62,7 +63,7 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
   const tag = createTag(tagElement);
 
   let data: RiverData | null = null;
-  let content: Content = { phases: [], songs: [], byId: new Map(), lines: [], waysInto: [], map: { phases: [], songs: [], links: [] } };
+  let content: Content = { phases: [], songs: [], byId: new Map(), lines: [], waysInto: [], energies: [], map: { phases: [], songs: [], links: [] } };
   let ways: Way[] = [];
   let size: Size = { width: canvas.clientWidth, height: canvas.clientHeight };
   /** The layout belongs to the largest view in this window. A panel beside the river does not move the songs. */
@@ -255,7 +256,7 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
     if (!data?.isShaping) return -1;
     const { wish } = data;
     return wish.findIndex((_, i) => {
-      const p = toScreen(camera, wishPlace(layout, wish, i / (wish.length - 1)));
+      const p = toScreen(camera, wishPlace(content, layout, wish, i / (wish.length - 1)));
       return Math.hypot(p.x - at.x, p.y - at.y) < reach;
     });
   }
@@ -280,7 +281,8 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
     const ends = content.lines.filter((l) => step != null && l.step === step).flatMap((l) => [l.from, l.to]);
     const near = hand.is === 'song' || hand.is === 'route' ? nearSongs(at, new Set(ends)).filter((n) => content.byId.has(n.song)) : [];
     const landing = hand.is === 'song' ? landingAt(content, layout, place.t, moving(hand.song)) : null;
-    hand = nextHand(hand, { type: 'move', at, place, near, landing }, layout.bands);
+    const wish = Math.round(energyToWish(content, energyAt(layout.bands, place.e)) * 10) / 10;
+    hand = nextHand(hand, { type: 'move', at, near, landing, wish });
     if (hand.is === 'song' && hand.far) match ??= matchesOf(hand.song);
     if (hand.is === 'wish') on.onWish(hand.line, false);
     showTag();
@@ -298,7 +300,7 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
 
   function letGo() {
     const last = hand;
-    hand = nextHand(hand, { type: 'let go' }, layout.bands);
+    hand = nextHand(hand, { type: 'let go' });
     [match, pointer] = [null, null];
     tag.hide();
     refresh();
@@ -356,7 +358,7 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
     else tag.hide();
   }
 
-  function pair(from: TrackId, to: TrackId, more?: string): TagText | null {
+  function pair(from: TrackId, to: TrackId, more?: string[]): TagText | null {
     const [a, b] = [data!.tracks.get(from), data!.tracks.get(to)];
     const name = (id: TrackId) => nameOf(content.byId.get(id) ?? ways.find((w) => w.song.id === id)?.song);
     return a && b ? { title: `${name(from)} into ${name(to)}`, reasons: reasonsFor(a, b, data!.graph.link(from, to)), more } : null;
@@ -365,24 +367,24 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
   function tagText(): TagText | null {
     if (hand.is === 'song') {
       if (!hand.far) return null;
-      if (hand.on) return pair(hand.song, hand.on, data!.graph.link(hand.song, hand.on) ? 'These songs have a link already.' : 'Let go to link them.');
+      if (hand.on) return pair(hand.song, hand.on, [data!.graph.link(hand.song, hand.on) ? 'These songs have a link already.' : 'Let go to link them.']);
       const { landing } = hand;
       if (!landing) return null;
       const songs = moving(hand.song);
       const last = content.songs.filter((s) => s.onRoute && !songs.has(s.id))[landing.to - 1];
       const where = last?.phase === landing.phase ? `after ${last.title}` : 'at the start';
-      return { title: `${landing.phase.charAt(0).toUpperCase()}${landing.phase.slice(1)}, ${where}`, more: 'Go to a song to link them.' };
+      return { title: `${landing.phase.charAt(0).toUpperCase()}${landing.phase.slice(1)}, ${where}`, more: ['Go to a song to link them.'] };
     }
     if (hand.is === 'route') return { title: hand.on ? `The route goes through ${nameOf(content.byId.get(hand.on))}.` : 'Pull the route to a song.' };
     if (hand.is !== 'free') return null;
     const present = songIn(data?.focus ?? ALL);
     if (over) {
-      if (present && present !== over) return pair(present, over, content.byId.has(over) && !data!.graph.link(present, over) ? 'The key L links them.' : undefined);
+      if (present && present !== over) return pair(present, over, content.byId.has(over) && !data!.graph.link(present, over) ? ['The key L links them.'] : undefined);
       const track = data!.tracks.get(over);
-      return track ? { title: track.title, more: track.missing ? 'The file is not at its place.' : track.artist || 'Artist unknown' } : null;
+      return track ? { title: track.title, more: [track.artist || 'Artist unknown', track.missing ? 'The file is not at its place.' : `${track.key ?? 'key unknown'}, ${bpmText(track)} BPM, ${track.energy == null ? 'energy unknown' : `energy ${track.energy}`}`] } : null;
     }
     const line = lineAt(pointer!.at, 'all');
-    return line && pair(line.from, line.to, line.rating ? undefined : 'There is no link yet.');
+    return line && pair(line.from, line.to, line.rating ? undefined : ['There is no link yet.']);
   }
 
   /* Listeners */
@@ -404,7 +406,7 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
         move(to) {
           pointer = { ...pointer!, at: to };
           if (hand.is === 'free') {
-            hand = nextHand(hand, { type: 'take', thing, at }, layout.bands);
+            hand = nextHand(hand, { type: 'take', thing, at });
             canvas.style.cursor = 'grabbing';
             // The finger feels that the song is in the hand.
             if (pointer.isFinger) navigator.vibrate?.(12);
