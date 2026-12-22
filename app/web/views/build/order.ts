@@ -26,7 +26,10 @@ export function parts({ phases, set }: SessionState, byId: Map<TrackId, Track>):
 
 const totalSeconds = (rows: Row[]) => rows.reduce((sum, r) => sum + (r.track?.duration ?? 0), 0);
 
-export const minutes = (seconds: number) => `${Math.round(seconds / 60)} min`;
+export function minutes(seconds: number): string {
+  const all = Math.round(seconds / 60);
+  return all < 100 ? `${all} min` : `${Math.floor(all / 60)} h ${all % 60} min`;
+}
 export const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** A place between two tracks. `gap` counts all tracks before it. */
