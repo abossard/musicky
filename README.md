@@ -1,348 +1,92 @@
-# 🎵 Musicky
+# Musicky
 
-> A modern, production-ready music library management application for local music collections.
+**From a music folder to a finished DJ set.** Musicky listens to your tracks, shows them as a map of sound, helps you build a set, and writes the result into your MP3 files and into VirtualDJ. It runs on your own computer.
 
-Musicky helps you organize, browse, and play your local MP3 files with advanced features like phase tagging, metadata editing, and a responsive audio player.
+![The sound map: similar tracks are near each other. The blue line is the set.](docs/pictures/explore.jpg)
 
-## ✨ Features
+## The five steps
 
-- **🗂️ Smart File Browsing** - Navigate your music collection with security-first folder access
-- **🎵 Audio Player** - Full-featured player with volume control, progress tracking, and playlist support  
-- **🏷️ Phase Tagging** - Organize tracks by phases (starter, buildup, peak, release, feature)
-- **✏️ Metadata Editing** - Edit MP3 tags and comments with pending edit management
-- **📱 Responsive Design** - Works seamlessly on desktop and mobile devices
-- **🔒 Security First** - Restricted file access and input validation
-- **⚡ High Performance** - Optimized data loading and caching
+### 1. Collect
 
-## 🏗️ Architecture
+Choose your music folders. Musicky finds the beats, the stems, and the sections of each track: intro, buildup, drop, breakdown, and outro.
 
-Musicky follows a **stratified design** with clear separation of concerns:
+![Folders, and what Musicky knows about the tracks](docs/pictures/collect.jpg)
 
-```mermaid
-graph TB
-    UI[User Interface Layer]
-    BL[Business Logic Layer]
-    DL[Data Service Layer]
-    DB[(SQLite Database)]
-    FS[File System]
+### 2. Explore
 
-    UI --> BL
-    BL --> DL
-    DL --> DB
-    DL --> FS
+Similar tracks are near each other on the map. Click a dot, and you hear its drop. Press **Play the drops** and listen to a full group, one drop after the other, on the beat. Draw a line around the tracks that you like, and add them to your set.
 
-    subgraph "UI Components"
-        MP3[MP3Library]
-        AP[Audio Player]
-        FB[File Browser]
-    end
+### 3. Check
 
-    subgraph "Business Logic"
-        PH[Phase Management]
-        MD[Metadata Operations]
-        ER[Error Handling]
-    end
+Musicky asks short questions about places where it is not sure. You listen, and you answer with one key. Your answers make the analysis better, and Musicky shows you how often it is right.
 
-    subgraph "Data Services"
-        MS[Music Data Service]
-        CS[Cache Management]
-        API[Telefunc API]
-    end
-```
+![A question about a drop, with the sound picture and the accuracy](docs/pictures/check.jpg)
 
-### 🎯 Key Design Principles
+### 4. Build
 
-- **Deep Modules**: Complex functionality hidden behind simple interfaces
-- **Information Hiding**: Implementation details abstracted from consumers  
-- **Single Responsibility**: Each module has one clear purpose
-- **Stratified Design**: Clear layers with minimal coupling
+Start with a draft, or with your own tracks. Each change between two tracks shows how key, tempo, and sound fit. Click the headphones to hear the change. Undo works for each step, also after a restart. Snapshots keep the versions of your set.
 
-## 🚀 Quick Start
+![A set with its phases, the energy curve, and good next tracks](docs/pictures/build.jpg)
 
-### 📋 Prerequisites
+### 5. Export
 
-- Node.js 18+ and npm
-- Local MP3 music collection
+You see each change before Musicky writes it. The analysis goes into a hidden tag, so it stays with the file. VirtualDJ gets a cue for each important section and a list with your set.
 
-### ⚙️ Installation
+![The list of all changes, before the write](docs/pictures/export.jpg)
 
-```bash
-# Clone and install dependencies
-git clone https://github.com/abossard/musicky.git
-cd musicky
+## Made for the touchpad
+
+| Gesture | What it does |
+|---|---|
+| Two fingers | move the map or the waveform |
+| Pinch | zoom around your fingers |
+| Click or tap | play the drop |
+| Space | play or stop |
+| Enter | add the track to the set |
+| 1 to 5 | change the step |
+| Cmd Z | undo |
+| ? | show all keys |
+
+It also works on a phone or a tablet screen.
+
+<p>
+  <img src="docs/pictures/phone-explore.jpg" width="250" alt="The map on a phone">
+  <img src="docs/pictures/phone-build.jpg" width="250" alt="The set on a phone">
+  <img src="docs/pictures/phone-check.jpg" width="250" alt="A question on a phone">
+</p>
+
+## Start
+
+You need a Mac, [Node.js](https://nodejs.org) 24 or later, [uv](https://docs.astral.sh/uv/), and [ffmpeg](https://ffmpeg.org).
+
+```sh
 npm install
-
-# Set up database
-echo "DATABASE_URL=./database.sqlite" > .env
-npm run sqlite:migrate
-
-# Start development server
-npm run dev
-
-# Open http://localhost:3000
-```
-
-### 🚀 Production Deployment
-
-```bash
-# Build for production
+npm run setup:analysis   # the Python part with the ML models, a large download
 npm run build
-
-# Start production server
-npm run preview
+npm start                # http://localhost:3000
 ```
 
-## 📱 User Guide
+## Your files are safe
 
-### 🎵 Setting Up Your Music Library
+- Musicky changes your MP3 files and VirtualDJ only when you press **Write**.
+- It makes a backup first. **Undo this write** puts the old bytes back.
+- It changes only its own hidden tag and the hashtags in the comment. The sound, the cover, and all other tags stay the same, byte for byte.
+- VirtualDJ must be closed during a write. Your own cues stay.
 
-1. Navigate to **Settings** page
-2. Set your **Base Folder** to your music directory
-3. The app will automatically scan for MP3 files
+## Under the hood
 
-### 🏷️ Phase Tagging System
+- **Web app**: React and WebGL, without a UI library. The map draws 10,000 tracks at 60 frames per second.
+- **Server**: Fastify and SQLite, on this computer only.
+- **Analysis**: Python with [Beat This!](https://github.com/CPJKU/beat_this), stem levels, a drop detector, and a confidence model that learns from your answers. [QLC+](https://www.qlcplus.org) can read the same results for light shows.
 
-Organize your tracks using hashtag-based phases:
+Read more: [how it is built](docs/architecture.md), [how it must feel](docs/interaction.md), [glossary](docs/glossary.md).
 
-- `#starter` - Opening tracks
-- `#buildup` - Building energy  
-- `#peak` - High energy moments
-- `#release` - Wind-down tracks
-- `#feature` - Special highlights
-
-### 🎧 Audio Player Features
-
-- **Play Control**: Click the play button next to any track
-- **Volume Control**: Adjust using the slider
-- **Progress Tracking**: Automatically saves your position
-- **Queue Management**: Add tracks to your play queue
-
-## 🔧 Technical Stack
-
-- **Frontend**: React 18, TypeScript, Mantine UI
-- **Backend**: Fastify server with Telefunc RPC
-- **Database**: SQLite with Better-SQLite3
-- **Build System**: Vite with Vike framework
-- **Audio**: HTML5 Audio API with metadata extraction
-
-## 📁 Project Structure
-
-```
-musicky/
-├── api/                    # Telefunc API endpoints
-│   └── file-browser.telefunc.ts
-├── assets/                 # Static assets
-│   └── logo.svg
-├── components/             # React UI components
-│   ├── AudioPlayer/        # Audio player components
-│   │   ├── AudioPlayer.tsx
-│   │   ├── PlayerControls.tsx
-│   │   ├── ProgressBar.tsx
-│   │   └── VolumeControl.tsx
-│   ├── FileBrowser.tsx     # File browser component
-│   ├── MP3Library.tsx      # Main library interface
-│   ├── Settings.tsx        # Settings management
-│   └── GlobalAudioPlayer.tsx # Global audio player
-├── contexts/               # React contexts
-│   └── StatusContext.tsx   # Global status management
-├── database/               # SQLite database
-│   ├── sqlite/             # Database configuration
-│   │   ├── db.ts          # Database connection
-│   │   ├── queries/       # SQL queries
-│   │   └── schema/        # Database schemas
-│   └── schema/            # Data schemas
-├── hooks/                  # Custom React hooks
-│   ├── use-music-library.ts # Music library hooks
-│   ├── useAudioQueue.ts    # Audio queue management
-│   └── useStatus.ts        # Status context hook
-├── layouts/                # Page layouts
-│   ├── LayoutDefault.tsx   # Main layout with sidebar
-│   └── theme.ts           # Mantine theme configuration
-├── lib/                    # Business logic and utilities
-│   ├── music-data-service.ts # Centralized data management
-│   ├── mp3-business-logic.ts # Pure business functions
-│   ├── error-manager.ts     # Error handling system
-│   ├── file-browser.ts      # File system operations
-│   └── audio-*.ts          # Audio-related utilities
-├── pages/                  # Vike page components
-│   ├── index/             # Homepage
-│   ├── mp3-library/       # MP3 library page
-│   ├── file-browser/      # File browser demo
-│   ├── audio-player/      # Audio player page
-│   ├── settings/          # Settings page
-│   ├── review-changes/    # Review changes page
-│   └── todo/             # Todo example
-├── scripts/               # Build and utility scripts
-│   └── capture-screenshots.js
-├── server/                # Server configuration
-│   ├── db-middleware.ts   # Database middleware
-│   ├── telefunc-handler.ts # Telefunc handler
-│   └── vike-handler.ts    # Page rendering
-├── screenshots/           # Application screenshots
-└── tests/                # Test files
-    └── mp3-metadata.test.ts
+```sh
+npm run dev              # start with live reload
+npm run check            # types and style
+npm test                 # unit and server tests
+npm run test:e2e         # browser tests
+npm run test:analysis    # Python tests
 ```
 
-## 🛡️ Security Features
-
-- **Path Restriction**: File access limited to user's home directory
-- **Input Validation**: All user inputs validated and sanitized
-- **XSS Prevention**: Proper escaping of user content
-- **CSRF Protection**: Built into Telefunc RPC system
-
-## 🔄 Data Flow
-
-1. **User Action** → UI Component
-2. **Business Logic** → Pure calculation functions  
-3. **Data Service** → Centralized data management
-4. **API Layer** → Telefunc handlers
-5. **Database/Files** → SQLite + File system
-
-## 🎯 Performance Optimizations
-
-- **Smart Caching**: Intelligent data caching with selective refresh
-- **Lazy Loading**: Components loaded on demand
-- **Bundle Optimization**: Code splitting and tree shaking
-- **Database Indexing**: Optimized queries for large libraries
-
-## 🧪 Development
-
-### ✅ Running Tests
-
-```bash
-npm run test          # Run unit tests
-npm run test:e2e      # Run end-to-end tests
-```
-
-### 🔍 Code Quality
-
-```bash
-npm run lint          # ESLint checking
-npm run build         # Production build validation
-```
-
-### 📐 Architecture Guidelines
-
-Follow these principles when contributing:
-
-1. **Keep modules deep** - Hide complexity behind simple interfaces
-2. **Separate calculations from actions** - Pure functions vs side effects
-3. **Use stratified design** - Clear layering with minimal coupling
-4. **Minimize state complexity** - Centralized, predictable state management
-
-## 📚 API Reference
-
-### 🎵 Music Data Service
-
-```typescript
-// Load all library data
-const data = await musicDataService.loadLibraryData();
-
-// Refresh specific data type
-await musicDataService.refresh('files');
-
-// Update single file
-musicDataService.updateFile(updatedFile);
-```
-
-### ⚙️ Business Logic Functions
-
-```typescript
-// Pure calculations
-const phases = extractPhases(comment);
-const newComment = togglePhaseInComment(comment, 'peak');
-
-// File operations  
-const updatedFile = await togglePhaseForFile(filePath, 'starter');
-```
-
-## 📖 Development Guidelines
-
-### For Contributors
-
-Musicky follows rigorous design principles to maintain code quality and reduce complexity:
-
-- **[Contributing Guide](CONTRIBUTING.md)**: Complete development practices, design principles, and contribution workflow
-- **[Copilot Usage Guide](COPILOT_GUIDE.md)**: Effective prompting strategies for test-first development and maintaining architecture
-- **[Architecture Documentation](docs/design/architecture.md)**: Four-layer architecture (Domain, Application, Infrastructure, Adapters)
-- **[Invariants Documentation](docs/design/invariants.md)**: System-wide and module-specific invariants
-- **[ADR-0001: Module Boundaries](docs/decisions/ADR-0001-module-boundaries.md)**: Architectural decisions and layer separation strategy
-
-### Key Principles
-
-1. **Deep Modules**: Hide complexity behind simple, intuitive interfaces
-2. **Actions vs Calculations**: Separate pure functions (domain) from side effects (infrastructure)
-3. **Stratified Design**: Clear layering with unidirectional dependencies
-4. **Invariants**: Document and maintain conditions that must always be true
-5. **Test-First Development**: Write tests before implementation (TDD)
-
-### Test Strategy
-
-- **Unit Tests** (`tests/unit/`): Pure business logic, 100% coverage goal
-- **Integration Tests** (`tests/integration/`): Module interactions with real dependencies
-- **E2E Tests** (`tests/e2e/`): Complete user workflows
-- **BDD Scenarios** (`features/`): Gherkin-style acceptance criteria
-
-## 🤝 Contributing
-
-1. **Read the Guidelines**: Start with [CONTRIBUTING.md](CONTRIBUTING.md) for detailed practices
-2. **Fork the Repository**: Create your own fork of the project
-3. **Create a Feature Branch**: `git checkout -b feat/your-feature-name`
-4. **Follow Architecture**: Respect the four-layer architecture (see [docs/design/architecture.md](docs/design/architecture.md))
-5. **Write Tests First**: TDD approach - tests before implementation
-6. **Run Quality Checks**:
-   ```bash
-   npm run lint          # Code style and quality
-   npm run test          # All tests
-   npm run build         # Production build
-   ```
-7. **Submit a Pull Request**: Use the PR template (see [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md))
-
-### Commit Message Convention
-
-Use conventional commit prefixes:
-- `feat:` - New features
-- `fix:` - Bug fixes
-- `refactor:` - Code restructuring
-- `test:` - Test additions/updates
-- `docs:` - Documentation changes
-- `chore:` - Maintenance tasks
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
----
-
-## 📸 Screenshots
-
-### 🏠 Homepage
-![Homepage](screenshots/homepage.png)
-
-### 📁 File Browser  
-![File Browser](screenshots/file-browser.png)
-
-### 🎵 MP3 Library
-![MP3 Library](screenshots/mp3-library.png)
-
-### 🎧 Audio Player
-![Audio Player](screenshots/audio-player.png)
-
-### ⚙️ Settings
-![Settings](screenshots/settings.png)
-
-### 📝 Review Changes
-![Review Changes](screenshots/review-changes.png)
-
-### 🎵 MP3 Demo
-![MP3 Demo](screenshots/mp3-demo.png)
-
-### ✅ Todo Example
-![Todo](screenshots/todo.png)
-
----
-
-Built with ❤️ for music lovers who want to organize and play their local music collections.
-
-**Technology Credits**: Generated with [vike.dev/new](https://vike.dev/new) and enhanced for production use.
-
+The pictures show real analysis data with invented artists, titles, and covers. `npx tsx app/test/pictures.ts` makes them again.
