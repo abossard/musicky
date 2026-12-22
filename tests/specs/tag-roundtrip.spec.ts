@@ -34,7 +34,7 @@ test.describe('Tag Round-Trip with Real MP3 Files', () => {
     await page.waitForTimeout(1000); // wait for DB write
 
     // 4. Open the export drawer
-    const exportButton = page.locator('.set-view-toolbar button').nth(1);
+    const exportButton = page.locator('[data-testid="export-tags-btn"]');
     await exportButton.click();
     const drawer = page.getByRole('dialog');
     await expect(drawer).toBeVisible({ timeout: 5000 });
@@ -147,7 +147,7 @@ test.describe('Tag Round-Trip with Real MP3 Files', () => {
 
   test('export panel shows scanning state then results', async ({ page }) => {
     // Open the export drawer
-    const exportButton = page.locator('.set-view-toolbar button').nth(1);
+    const exportButton = page.locator('[data-testid="export-tags-btn"]');
     await exportButton.click();
     const drawer = page.getByRole('dialog');
     await expect(drawer).toBeVisible({ timeout: 5000 });

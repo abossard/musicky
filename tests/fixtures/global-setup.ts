@@ -52,12 +52,13 @@ async function globalSetup() {
   if (!cols.includes('bpm')) db.exec('ALTER TABLE mp3_file_cache ADD COLUMN bpm REAL');
   if (!cols.includes('energy_level')) db.exec('ALTER TABLE mp3_file_cache ADD COLUMN energy_level INTEGER');
   if (!cols.includes('label')) db.exec('ALTER TABLE mp3_file_cache ADD COLUMN label TEXT');
+  if (!cols.includes('year')) db.exec('ALTER TABLE mp3_file_cache ADD COLUMN year INTEGER');
 
   // Pre-populate the MP3 cache by scanning test-music recursively
   db.prepare('DELETE FROM mp3_file_cache').run();
 
   const insertStmt = db.prepare(
-    'INSERT OR REPLACE INTO mp3_file_cache (file_path, filename, artist, title, album, duration, file_size, key, camelot_key, bpm, energy_level, label) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    'INSERT OR REPLACE INTO mp3_file_cache (file_path, filename, artist, title, album, duration, file_size, key, camelot_key, bpm, energy_level, label, year) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
   );
 
   // Recursively find all MP3 files
@@ -90,6 +91,7 @@ async function globalSetup() {
   const testKeys = ['Am', 'Cm', 'Gm', 'Dm', 'F', 'C', 'Em', 'Bm', 'F#m', 'A#m', 'Ebm', 'G#'];
   const testBpms = [120, 122, 124, 125, 126, 128, 130, 132, 118, 115, 127, 129];
   const testEnergies = [3, 4, 5, 6, 6, 7, 7, 8, 8, 9, 5, 6];
+  const testYears = [2020, 2021, 2022, 2023, 2024, 2019, 2023, 2022, 2021, 2024, 2020, 2023];
 
   // Write TKEY + TXXX:EnergyLevel + TBPM to test MP3s using node-id3
   let NodeID3: any;
@@ -109,10 +111,11 @@ async function globalSetup() {
       const camelotKey = testStandardToCamelot(key);
       const bpm = testBpms[i % testBpms.length];
       const energy = testEnergies[i % testEnergies.length];
+      const year = testYears[i % testYears.length];
 
       insertStmt.run(
         filePath, filename, parsed.artist || null, parsed.title || null,
-        null, null, fileSize, key, camelotKey, bpm, energy, null
+        null, null, fileSize, key, camelotKey, bpm, energy, null, year
       );
     }
   });
@@ -178,6 +181,35 @@ async function globalSetup() {
   db.exec('DELETE FROM song_connections');
   db.exec('DELETE FROM canvas_positions');
   db.exec('DELETE FROM canvas_state');
+
+  // Clean up DJ sets from previous test runs
+  try {
+    db.exec('DELETE FROM dj_set_items');
+    db.exec('DELETE FROM dj_sets');
+  } catch (_e) { /* tables may not exist yet */ }
+
+  // Ensure phase_order table exists
+  db.exec(`CREATE TABLE IF NOT EXISTS phase_order (
+    phase_name TEXT PRIMARY KEY,
+    sort_order INTEGER NOT NULL DEFAULT 0
+  )`);
+  db.exec('DELETE FROM phase_order');
+
+  // Ensure phase_song_order table exists
+  db.exec(`CREATE TABLE IF NOT EXISTS phase_song_order (
+    phase_name TEXT NOT NULL,
+    file_path TEXT NOT NULL,
+    position INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (phase_name, file_path)
+  )`);
+  db.exec('DELETE FROM phase_song_order');
+
+  // Reset persisted UI state (sort/filter/preview) for clean test runs
+  db.prepare(`UPDATE library_settings SET 
+    sort_field = 'date_added', sort_direction = 'desc',
+    genre_filter = '[]', mood_filter = '[]',
+    preview_start_offset = 25
+    WHERE id = 1`).run();
 
   // Seed default phase edges: opener → buildup → peak → cooldown → closer
   const defaultPhaseFlow: [string, string][] = [

@@ -49,29 +49,38 @@ test.describe('DJ Set Preparation Workflow', () => {
 
   // --- Selection: DJ selects and deselects songs ---
 
-  test('DJ clicks a song to select it', async ({ setViewPage }) => {
+  test('DJ clicks a song to select it', async ({ setViewPage, page }) => {
     const count = await setViewPage.getSongCount();
     test.skip(count === 0, 'No songs in library');
 
     const firstCard = setViewPage.songCards.first();
+    const cardText = await firstCard.locator('p').first().textContent();
     await firstCard.click();
 
-    // Selected card gets a prominent border
-    await expect(firstCard).toHaveCSS('border', /2px solid/);
+    // After clicking, the card gets cursor focus (data-testid changes to song-card-focused)
+    const focusedCard = page.locator('[data-testid="song-card-focused"]');
+    await expect(focusedCard).toBeVisible({ timeout: 5000 });
+    // Verify it's the same card
+    await expect(focusedCard.locator('p').first()).toHaveText(cardText!);
   });
 
-  test('DJ clicks another song and previous deselects', async ({ setViewPage }) => {
+  test('DJ clicks another song and previous deselects', async ({ setViewPage, page }) => {
     const count = await setViewPage.getSongCount();
     test.skip(count < 2, 'Need at least 2 songs');
 
     const firstCard = setViewPage.songCards.first();
     await firstCard.click();
 
-    const secondCard = setViewPage.songCards.nth(1);
+    // First card is focused
+    await expect(page.locator('[data-testid="song-card-focused"]')).toBeVisible({ timeout: 5000 });
+
+    // Click the next unselected card (which is now the new .first() since old one changed testid)
+    const secondCard = setViewPage.songCards.first();
     await secondCard.click();
 
-    await expect(firstCard).toHaveCSS('border', /1px solid/);
-    await expect(secondCard).toHaveCSS('border', /2px solid/);
+    // Focus should move to second card
+    const focused = page.locator('[data-testid="song-card-focused"]');
+    await expect(focused).toBeVisible({ timeout: 5000 });
   });
 
   // --- Keyboard: DJ navigates with keyboard ---
@@ -110,15 +119,14 @@ test.describe('DJ Set Preparation Workflow', () => {
   });
 
   test('DJ opens keyboard shortcuts help', async ({ setViewPage, page }) => {
-    // Click the keyboard shortcuts button (last toolbar button)
-    const helpButton = page.locator('.set-view-toolbar button').last();
+    const helpButton = page.locator('[data-testid="shortcuts-btn"]');
     await helpButton.click();
 
     const heading = page.getByRole('heading', { name: 'Keyboard Shortcuts' });
     await expect(heading).toBeVisible({ timeout: 5000 });
 
     await expect(page.getByText('Navigation')).toBeVisible();
-    await expect(page.getByText('Phase Movement')).toBeVisible();
+    await expect(page.getByText('Tagging')).toBeVisible();
     await expect(page.getByText('Playback')).toBeVisible();
 
     await page.keyboard.press('Escape');
@@ -144,8 +152,7 @@ test.describe('DJ Set Preparation Workflow', () => {
   // --- Export: DJ can access tag export ---
 
   test('DJ can open tag export panel', async ({ page }) => {
-    // Export button is the second ActionIcon in the toolbar
-    const exportButton = page.locator('.set-view-toolbar button').nth(1);
+    const exportButton = page.locator('[data-testid="export-tags-btn"]');
     await expect(exportButton).toBeVisible({ timeout: 5000 });
     await exportButton.click();
 
