@@ -1,7 +1,7 @@
 import type { TrackId } from '../../core/types';
 
-/** 'track': one track. 'drops': the drops of many tracks, one after the other. 'transition': the end of one track into the next. 'clip': an exact excerpt. */
-export type Mode = 'track' | 'drops' | 'transition' | 'clip';
+/** 'track': one track. 'drops': the drops of many tracks, one after the other. 'transition': the end of one track into the next. 'clip': an exact excerpt. 'live': song after song along the route. */
+export type Mode = 'track' | 'drops' | 'transition' | 'clip' | 'live';
 
 interface Place {
   /** The track that the person hears. */

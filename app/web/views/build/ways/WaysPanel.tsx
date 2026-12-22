@@ -76,7 +76,7 @@ const WayRow = memo(function WayRow({ after, way: { track, link, of, fit }, numb
   const pair = { from: after.id, to: track.id };
   const size = Math.abs(fit.tempo);
   return (
-    <li className="way" data-heard={isHeard || undefined} onPointerEnter={() => player.prepare(after, track)}>
+    <li className="way" data-heard={isHeard || undefined} onPointerEnter={() => player.prepare(after, track, link)}>
       <button className="quiet way-hear" onClick={() => hear(pair, after.id)} aria-label={`Hear ${track.title} by ${track.artist || 'an unknown artist'} after ${after.title}. ${reasons.map((r) => r.text).join(', ')}`} title={`${track.title}\n${track.artist}`} aria-keyshortcuts={number < 10 ? String(number) : undefined}>
         <kbd>{number < 10 ? number : ''}</kbd>
         <Cover id={track.id} size={44} />

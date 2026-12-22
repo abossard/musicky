@@ -42,7 +42,7 @@ export function Change({ from, to }: { from: Track; to: Track }) {
 
   const now = shaped ?? place;
   return (
-    <div className="change">
+    <div className="change-panel">
       <div className="change-songs">
         <Song track={from} text={`goes out at bar ${now.out + 1}`} />
         <Song track={to} text={`starts at bar ${now.in + 1}, ${count(now.bars, 'bar')} together`} />

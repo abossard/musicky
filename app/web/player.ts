@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { barTime } from '../core/bars';
 import type { Link } from '../core/graph';
 import type { Grid, Track, TrackId } from '../core/types';
 import { ApiError } from './api';
@@ -6,6 +7,7 @@ import { notify } from './notice';
 import { createClicks } from './player/clicks';
 import { playFile, prepareFile, type FileSound } from './player/files';
 import { next, SILENCE, type Event, type Mode } from './player/machine';
+import { playLive, type LiveEvents } from './player/live';
 import { dropParts, playClip, playMix, transition } from './player/mix';
 import type { Sound, SoundEvents } from './player/output';
 import { dropPart, startOf, transitionParts } from './player/plan';
@@ -19,6 +21,14 @@ export interface Playing {
   loading: boolean;
 }
 
+export interface LiveWishes {
+  way: LiveEvents['way'];
+  onTrack(track: Track): void;
+  onLost: LiveEvents['lost'];
+  /** The last song played to its end, or there is an error. */
+  onEnd(): void;
+}
+
 /**
  * The one sound output of the app. Starting a sound always stops the sound before it.
  * `time()` is exact enough to move a playhead on each frame. It is not part of the state, so nothing renders again.
@@ -29,7 +39,7 @@ export interface Player {
   subscribe(listener: () => void): () => void;
   time(): number;
   /** Load a track silently, so that a later `play` starts at once. With `into`, so that a later `playTransition` starts at once. */
-  prepare(track: Track, into?: Track): void;
+  prepare(track: Track, into?: Track, link?: Link | null): void;
   /** Play from a second. Without it, play from 4 bars before the highlight. */
   play(track: Track, from?: number): void;
   /** Stop the track, or play it from the place where it stopped. */
@@ -45,6 +55,8 @@ export interface Player {
   skipTo(goal: Track | 1 | -1): void;
   /** Play how `from` goes into `to`: matched tempo, aligned bars, crossfade. The link of the person says where. */
   playTransition(from: Track, to: Track, link?: Link | null): void;
+  /** Play song after song from this bar on. Before each phrase, `way` says where the song goes. `onTrack` runs when the next song takes over. */
+  playLive(track: Track, bar: number, live: LiveWishes): void;
   /** Play an exact excerpt from a URL. `onEnd` runs when it reaches its end. */
   playClip(id: TrackId, url: string, start: number, onEnd?: () => void): void;
 }
@@ -82,11 +94,12 @@ interface Wishes {
   onHeard?: () => void;
   onTrack?: (track: Track) => void;
   onEnd?: () => void;
+  onFail?: () => void;
   /** The place for the next start, when the sound reached its end. */
   startsAgainAt?: number;
 }
 
-function begin(id: TrackId, mode: Mode, at: number, make: (events: SoundEvents) => Sound, { onHeard, onTrack, onEnd, startsAgainAt }: Wishes = {}) {
+function begin(id: TrackId, mode: Mode, at: number, make: (events: SoundEvents) => Sound, { onHeard, onTrack, onEnd, onFail, startsAgainAt }: Wishes = {}) {
   if (navigator.userActivation && !navigator.userActivation.hasBeenActive) {
     notify('The browser allows sound after your first click.');
     return;
@@ -129,6 +142,7 @@ function begin(id: TrackId, mode: Mode, at: number, make: (events: SoundEvents) 
     failed(error) {
       if (!isNow()) return;
       end();
+      onFail?.();
       console.error(error);
       notify(error instanceof ApiError ? error.message : 'Musicky cannot play this sound. Make sure that the file is at its place.', true);
     },
@@ -164,11 +178,11 @@ export const player: Player = {
     return () => void listeners.delete(listener);
   },
   time,
-  prepare(track, into) {
+  prepare(track, into, link) {
     clearTimeout(prepareTimer);
     const isLast = state.id === track.id;
     if (track.missing || (isLast && state.is !== 'silent')) return;
-    const start = () => (into ? transitionParts(track, into)[0].from : isLast ? state.at : startOf(track));
+    const start = () => (into ? transitionParts(track, into, link)[0].from : isLast ? state.at : startOf(track));
     prepareTimer = window.setTimeout(() => prepareFile(track.id, start()), HOVER);
   },
   play(track, from = startOf(track)) {
@@ -210,6 +224,10 @@ export const player: Player = {
     if (!isPlayable(from) || !isPlayable(to)) return;
     const parts = transitionParts(from, to, link);
     begin(from.id, 'transition', parts[0].from, (events) => playMix(parts[0], transition(parts), events));
+  },
+  playLive(track, bar, { way, onTrack, onLost, onEnd }) {
+    if (!isPlayable(track)) return;
+    begin(track.id, 'live', barTime(track.grid, bar), (events) => playLive(track, bar, { ...events, way, lost: onLost }), { onTrack, onEnd, onFail: onEnd });
   },
   playClip(id, url, start, onEnd) {
     begin(id, 'clip', start, (events) => playClip(url, start, events), { onEnd });

@@ -83,7 +83,7 @@ function FitLine({ from, to, link, heard, tab }: { from: Track; to: Track; link:
   const isWeak = !how.good && !link;
   return (
     <span role="gridcell" className="fit-cell">
-      <button className="quiet fit" data-link={link ? '' : undefined} data-weak={isWeak || undefined} data-do="hear" tabIndex={tab} onPointerEnter={() => player.prepare(from, to)} onFocus={() => player.prepare(from, to)} aria-label={`${heard ? 'Stop' : 'Hear'} the change from ${from.title} to ${to.title}, ${link ? 'linked' : 'not linked'}, ${describeFit(how)}`}>
+      <button className="quiet fit" data-link={link ? '' : undefined} data-weak={isWeak || undefined} data-do="hear" tabIndex={tab} onPointerEnter={() => player.prepare(from, to, link)} onFocus={() => player.prepare(from, to, link)} aria-label={`${heard ? 'Stop' : 'Hear'} the change from ${from.title} to ${to.title}, ${link ? 'linked' : 'not linked'}, ${describeFit(how)}`}>
         <span className="cut">
           {isWeak && <><IconAlertTriangle size={16} stroke={2} aria-hidden /> <span className="fit-word">Check this change: </span></>}
           {link && <><IconLink size={16} stroke={1.75} aria-hidden /> {link.note || describeFit(how)}</>}

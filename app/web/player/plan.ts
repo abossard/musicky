@@ -1,5 +1,5 @@
-import { barLength, barTime, highlightBar } from '../../core/bars';
-import { AROUND, changeBetween, type Wanted } from '../../core/change';
+import { barLength, barTime, highlightBar, sectionAt } from '../../core/bars';
+import { AROUND, changeBetween, type Change, type Wanted } from '../../core/change';
 import type { Track } from '../../core/types';
 
 /** One excerpt of a track on the timeline of a mix. All values are in seconds. */
@@ -66,6 +66,53 @@ export function transitionParts(from: Track, to: Track, link?: Wanted | null): [
       bassIn: swap,
     },
   ].map(insideFile) as [Part, Part];
+}
+
+/** Two pieces of the same song join with a crossfade of this length, in seconds. */
+export const SEAM = 0.01;
+/** After a change, the second song goes back to its own tempo by this part for each phrase. Nobody hears such a small step. */
+const TEMPO_STEP = 0.01;
+const PHRASE = 8;
+
+/** Where a song goes on in the live mode. It has a new place after each phrase. */
+export interface LivePlace {
+  track: Track;
+  bar: number;
+  /** Seconds on the timeline. */
+  at: number;
+  rate: number;
+}
+
+/** The next song in the live mode, and where the change to it is. */
+export interface LiveWay {
+  into: Track;
+  change: Change;
+}
+
+/** What plays from this place on: the rest of the phrase, or the change when it starts here. `next` is null at the end of the last song. */
+export function livePieces({ track, bar, at, rate }: LivePlace, way: LiveWay | null): { parts: Part[]; next: LivePlace | null } {
+  const length = barLength(track.grid) / rate;
+  const piece = (song: Track, from: number, to: number, speed: number): Part =>
+    insideFile({ ...WHOLE, track: song, from: barTime(song.grid, from), to: Math.min(song.duration, barTime(song.grid, to) + SEAM * speed), at, rate: speed, fadeIn: SEAM, fadeOut: SEAM });
+  if (way && way.change.out <= bar) {
+    const { into, change } = way;
+    const speed = ((into.grid.period * change.fold) / track.grid.period) * rate;
+    const [fade, swap] = [change.bars * length, at + (change.bars / 2) * length];
+    const inside = change.in + change.bars * change.fold;
+    return {
+      parts: [
+        { ...piece(track, bar, bar + change.bars, rate), fadeOut: fade, bassOut: swap },
+        { ...piece(into, change.in, inside, speed), fadeIn: fade, bassIn: swap },
+      ],
+      next: { track: into, bar: inside, at: at + fade, rate: speed },
+    };
+  }
+  const start = sectionAt(track.sections, bar)?.start ?? 0;
+  const phrase = bar + PHRASE - ((((bar - start) % PHRASE) + PHRASE) % PHRASE);
+  const end = Math.min(track.bars, way?.change.out ?? Infinity, phrase);
+  if (end <= bar) return { parts: [], next: null };
+  const slower = Math.abs(rate - 1) <= TEMPO_STEP ? 1 : rate - Math.sign(rate - 1) * TEMPO_STEP;
+  return { parts: [piece(track, bar, end, rate)], next: end < track.bars ? { track, bar: end, at: at + (end - bar) * length, rate: slower } : null };
 }
 
 /** Some grids start a moment before the file. The part then starts later by the same time. */

@@ -1,15 +1,10 @@
-import { barLength } from '../../core/bars';
 import type { Track } from '../../core/types';
-import { clipUrl } from '../api';
 import { channelsOf, loadClip } from './clips';
 import { playFile, type FileSound } from './files';
 import { CLOSE, createGate, latency, speakers, type Sound, type SoundEvents } from './output';
+import { EDGE, loadPart, startPart, type LoadedPart } from './parts';
 import { dropPart, endOf, positionIn, takesOver, type Part } from './plan';
 import { endIn } from './similar';
-import { stretch } from './stretch';
-
-/** A ramp of this length at the start and the end of an excerpt removes the click. */
-const EDGE = 0.005;
 
 /** An exact excerpt, played as it is. */
 export function playClip(url: string, start: number, events: SoundEvents): Sound {
@@ -40,22 +35,6 @@ export function playClip(url: string, start: number, events: SoundEvents): Sound
   };
 }
 
-interface LoadedPart {
-  part: Part;
-  buffer: AudioBuffer;
-}
-
-async function loadPart(part: Part): Promise<LoadedPart> {
-  const buffer = await loadClip(clipUrl(part.track.id, part.from, part.to));
-  if (part.rate === 1) return { part, buffer };
-  const { sampleRate, numberOfChannels } = buffer;
-  const beat = (barLength(part.track.grid) / 4) * sampleRate;
-  const matched = stretch(channelsOf(buffer), part.rate, beat, sampleRate);
-  const copy = new AudioBuffer({ length: matched[0].length, numberOfChannels, sampleRate });
-  matched.forEach((channel, c) => copy.copyToChannel(channel as Float32Array<ArrayBuffer>, c));
-  return { part, buffer: copy };
-}
-
 /** The drops of many tracks. A track that does not load is left out. */
 export async function* dropParts(tracks: Track[]): AsyncGenerator<LoadedPart> {
   let previous: Part | null = null;
@@ -75,12 +54,6 @@ export async function* dropParts(tracks: Track[]): AsyncGenerator<LoadedPart> {
 export async function* transition(parts: Part[]): AsyncGenerator<LoadedPart> {
   for (const part of parts) yield loadPart(part);
 }
-
-const curve = (shape: (x: number) => number) => Float32Array.from({ length: 65 }, (_, i) => shape((i / 64) * (Math.PI / 2)));
-/** Equal power: the loudness stays the same in the middle of the change. */
-const RISE = curve(Math.sin);
-const FALL = curve(Math.cos);
-const NO_BASS = -30;
 
 const wait = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000));
 /** The file plays this long before its excerpt takes over. Then there is enough sound to find the same place, in seconds. */
@@ -124,27 +97,12 @@ export function playMix(first: Part, parts: AsyncGenerator<LoadedPart>, events: 
   }
 
   function schedule(loaded: LoadedPart) {
-    const { part, buffer } = loaded;
+    const { part } = loaded;
     const soon = context.currentTime + CLOSE;
     if (opening) takeOver(loaded, soon);
     // A part that comes too late moves all that follows.
     else origin = Math.max(origin, soon - part.at);
-    const start = Math.max(soon, origin + part.at);
-    const passed = Math.max(0, start - origin - part.at);
-    const end = origin + endOf(part);
-    const source = new AudioBufferSourceNode(context, { buffer });
-    const bass = new BiquadFilterNode(context, { type: 'lowshelf', frequency: 220, gain: part.bassIn == null ? 0 : NO_BASS });
-    const level = new GainNode(context, { gain: 0 });
-    source.connect(bass).connect(level).connect(gate.input);
-    level.gain.setValueCurveAtTime(RISE, start, Math.max(EDGE, passed > EDGE ? CLOSE : part.fadeIn));
-    level.gain.setValueCurveAtTime(FALL, end - Math.max(EDGE, part.fadeOut), Math.max(EDGE, part.fadeOut));
-    const beat = barLength(part.track.grid) / 4 / part.rate;
-    for (const [time, before, after] of [[part.bassIn, NO_BASS, 0], [part.bassOut, 0, NO_BASS]] as const) {
-      if (time == null) continue;
-      bass.gain.setValueAtTime(before, origin + time - beat);
-      bass.gain.linearRampToValueAtTime(after, origin + time);
-    }
-    source.start(start, passed);
+    const source = startPart(loaded, origin, soon, gate.input);
     sources.add(source);
     source.onended = () => sources.delete(source);
   }

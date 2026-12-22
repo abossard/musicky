@@ -1,5 +1,5 @@
 /* As high as the deck, so the view above it does not jump. */
-.change { display: grid; grid-template-columns: 372px minmax(0, 1fr) 316px; gap: 20px; padding: 7px var(--gutter) 6px; height: 212px; }
+.change-panel { display: grid; grid-template-columns: 372px minmax(0, 1fr) 316px; gap: 20px; padding: 7px var(--gutter) 6px; height: 212px; }
 .change-songs { display: grid; align-content: space-around; }
 .change-song { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; line-height: 1.3; }
 .change-song .cover { border-radius: 4px; overflow: hidden; }
@@ -25,7 +25,7 @@
 .change-on { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: 1; color: var(--dim); white-space: nowrap; }
 
 @media (max-width: 1240px) {
-  .change { grid-template-columns: 240px minmax(0, 1fr) 306px; gap: 16px; }
+  .change-panel { grid-template-columns: 240px minmax(0, 1fr) 306px; gap: 16px; }
   .change-song { grid-template-columns: 48px minmax(0, 1fr); gap: 10px; }
   .change-song .cover, .change-song .cover > * { width: 48px !important; height: 48px !important; }
 }
@@ -35,7 +35,7 @@
   .change-opinion .icon { width: 44px; }
 }
 @media (max-width: 900px) {
-  .change { grid-template-columns: minmax(0, 1fr); height: auto; gap: 8px; padding-top: 10px; }
+  .change-panel { grid-template-columns: minmax(0, 1fr); height: auto; gap: 8px; padding-top: 10px; }
   .change-songs { grid-template-columns: 1fr 1fr; gap: 10px; }
   .change-song { grid-template-columns: minmax(0, 1fr); }
   .change-song .cover { display: none; }

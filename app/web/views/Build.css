@@ -36,3 +36,6 @@
   .build[data-page='set'] .build-body > :is(.ways, .route-panel), .build[data-page='after'] .build-body > :is(.river, .build-list) { display: none; }
   .build-body > .ways, .build-body > .route-panel { border-left: 0; }
 }
+
+/* The head has this button, for the river and for the list. */
+.build .river-ends { display: none; }
