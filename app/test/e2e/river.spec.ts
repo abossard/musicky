@@ -8,12 +8,11 @@ import { layoutRiver, type Layout } from '../../web/views/build/river/layout';
 import { act, libraryOf, newSession, openStep, personOf, sessionOf, test } from './work';
 
 test.use({ hasTouch: true });
-test.skip(({ isMobile }) => isMobile, 'The places in this test are for a wide screen.');
 
 const PHASES = ['starter', 'buildup', 'peak', 'release', 'feature'];
 
 /** Opens a set with two songs in the starter, two in the peak, one in the release, and one aside in the peak. */
-async function openRiver(page: Page, request: APIRequestContext, name: string) {
+async function openRiver(page: Page, request: APIRequestContext, name: string, upright = false) {
   const { tracks } = await libraryOf(request);
   const songs = tracks.filter((t) => t.energy != null && t.key && !t.missing).toSorted((a, b) => a.energy! - b.energy! || a.id.localeCompare(b.id));
   const picked = [0, 1, 0.6, 0.7, 0.4, 0.99].map((part) => songs[part >= 0.99 ? songs.length - (part === 1 ? 2 : 1) : part === 0 ? 0 : Math.floor(part * songs.length)]);
@@ -26,15 +25,15 @@ async function openRiver(page: Page, request: APIRequestContext, name: string) {
   const river = page.getByRole('img', { name: /^River with 6 songs/ });
   await expect(river).toBeVisible();
   await page.waitForTimeout(400);
-  return { session: id, set, ...(await pictureOf(page, set, new Map(tracks.map((t) => [t.id, t])))) };
+  return { session: id, set, ...(await pictureOf(page, set, new Map(tracks.map((t) => [t.id, t])), upright)) };
 }
 
-/** Where the songs are on the screen, from the same calculation as the picture. */
-async function pictureOf(page: Page, set: SetItem[], tracks: Map<TrackId, Track>) {
+/** Where the songs are on the screen, from the same calculation as the picture. On a phone, the river is upright. */
+async function pictureOf(page: Page, set: SetItem[], tracks: Map<TrackId, Track>, upright: boolean) {
   const boxOf = async () => (await page.getByRole('img', { name: /^River/ }).boundingBox())!;
   let box = await boxOf();
-  const layout: Layout = layoutRiver(contentOf({ phases: PHASES, set, tracks, graph: graphOf([], []) }).map, roomIn(box, false));
-  let camera: Camera = fullView(layout, box, false);
+  const layout: Layout = layoutRiver(contentOf({ phases: PHASES, set, tracks, graph: graphOf([], []) }).map, roomIn(box, upright));
+  let camera: Camera = fullView(layout, box, upright);
   const onPage = (p: { x: number; y: number }) => ({ x: box.x + p.x, y: box.y + p.y });
   const place = (id: TrackId) => layout.places.get(id)!;
   return {
@@ -43,7 +42,7 @@ async function pictureOf(page: Page, set: SetItem[], tracks: Map<TrackId, Track>
       await page.keyboard.press('f');
       await page.waitForTimeout(600);
       box = await boxOf();
-      camera = fullView(layout, box, false);
+      camera = fullView(layout, box, upright);
     },
     songAt: (id: TrackId) => onPage(toScreen(camera, place(id))),
     stepAt: (from: TrackId, to: TrackId) => onPage(pointOn(curveBetween(camera, place(from), place(to)), 0.5)),
@@ -77,10 +76,12 @@ const HANDS = {
 };
 
 for (const hand of ['mouse', 'finger'] as const) {
-  test(`a drag of a song near a song shows the match and links them, and undo takes the link back: ${hand}`, async ({ page, request, browserName }) => {
+  test(`a drag of a song near a song shows the match and links them, and undo takes the link back: ${hand}`, async ({ page, request, browserName, isMobile }) => {
     test.skip(hand === 'finger' && browserName !== 'chromium', 'Only Chromium can hold a finger on the screen in a test.');
-    const { set, songAt } = await openRiver(page, request, `Link with the ${hand}`);
-    const [from, to] = [set[0].id, set[2].id];
+    test.skip(hand === 'mouse' && isMobile, 'A phone has no mouse.');
+    const { set, songAt } = await openRiver(page, request, `Link with the ${hand}`, isMobile);
+    // On a phone, the start of the evening is in view.
+    const [from, to] = [set[0].id, set[isMobile ? 1 : 2].id];
     const links = async () => Object.keys((await personOf(request)).links);
     const target = songAt(to);
     // The magnet of the song catches the hand beside the cover.
@@ -90,12 +91,13 @@ for (const hand of ['mouse', 'finger'] as const) {
     });
     await expect.poll(links).toContain(`${from}>${to}`);
     await expect(page.getByRole('img', { name: 'River with 6 songs and 1 link.' })).toBeVisible();
-    await page.keyboard.press('ControlOrMeta+z');
+    await page.getByRole('button', { name: /^Undo/ }).click();
     await expect.poll(links).not.toContain(`${from}>${to}`);
   });
 }
 
-test('a song moves in time with a drag, and a pull of the route to a song puts it on the route', async ({ page, request }) => {
+test('a song moves in time with a drag, and a pull of the route to a song puts it on the route', async ({ page, request, isMobile }) => {
+  test.skip(isMobile, 'The full river must be in view.');
   const { session, set, songAt, stepAt, waterIn } = await openRiver(page, request, 'Move and pull');
   const order = async () => routeOf((await sessionOf(request, session)).state.set).map((s) => `${s.phase} ${s.id}`);
   const [first, second, third, fourth, aside, last] = set.map((s) => s.id);
@@ -111,7 +113,8 @@ test('a song moves in time with a drag, and a pull of the route to a song puts i
   await expect.poll(order).toEqual([`starter ${second}`, `peak ${third}`, `peak ${fourth}`, `release ${last}`, `feature ${first}`]);
 });
 
-test('the keys go along the links, link the song under the pointer, and find the dead ends', async ({ page, request }) => {
+test('the keys go along the links, link the song under the pointer, and find the dead ends', async ({ page, request, isMobile }) => {
+  test.skip(isMobile, 'Keys.');
   const { set, songAt, showAll } = await openRiver(page, request, 'Keys');
   const { tracks } = await libraryOf(request);
   const title = (id: TrackId) => tracks.find((t) => t.id === id)!.title.replace(/\s*[([].*$/, '');

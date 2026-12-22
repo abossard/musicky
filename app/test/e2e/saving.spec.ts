@@ -1,6 +1,8 @@
 import { expect } from '@playwright/test';
 import { add, clearSongs, inSet, libraryOf, newSession, openStep, sessionOf, test } from './work';
 
+test.skip(({ isMobile }) => isMobile, 'The size of the screen changes nothing here.');
+
 const ACTIONS = '**/api/sessions/*/actions';
 let one: string;
 let other: string;
