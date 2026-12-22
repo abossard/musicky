@@ -40,9 +40,12 @@ function peakBytes(values: number[]): string {
 /** Without marks that nobody can see, which some shops put into names. */
 const clean = (text: string | null | undefined) => (text ?? '').replace(/[\u200B-\u200F\u2060\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
 
+/** Some shops write their address where the album is. */
+const SHOP_ADDRESS = /^(?:@|https?:|www\.).*|^\S+\.(?:com|net|org|dj)$/i;
+
 /** Without empty fields. Undefined when nothing is left. */
 function cleanRelease(release: Release = {}): Release | undefined {
-  const fields = Object.entries(release).map(([name, value]) => [name, typeof value === 'string' ? clean(value) : value]).filter(([, value]) => value);
+  const fields = Object.entries(release).map(([name, value]) => [name, typeof value === 'string' ? clean(value).replace(SHOP_ADDRESS, '') : value]).filter(([, value]) => value);
   return fields.length ? Object.fromEntries(fields) : undefined;
 }
 

@@ -1,0 +1,4 @@
+.artist-hits { display: flex; flex-wrap: wrap; gap: 6px; }
+.artist-hits li { max-width: 100%; }
+.artist-hits button { min-height: 34px; max-width: 100%; padding: 3px 8px 3px 12px; }
+.artist-hits :is(small, svg) { flex: none; color: var(--dim); }

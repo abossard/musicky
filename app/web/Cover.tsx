@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import type { Section, TrackId } from '../core/types';
 import { coverUrl } from './api';
+import { openCover } from './artist/open';
 import './Cover.css';
 import { COLOR } from './draw/strip';
 import { useStore } from './store';
 
-/** The picture of a track. A track without a picture shows its sections. `size` is in CSS pixels. */
-export function Cover({ id, size }: { id: TrackId; size: number }) {
-  return (
-    <span className="cover" style={{ width: size, height: size }} aria-hidden="true">
-      <Picture key={id} id={id} size={size} />
-    </span>
-  );
+/** The picture of a track. A track without a picture shows its sections. `size` is in CSS pixels. With `opens`, a click shows it large. */
+export function Cover({ id, size, opens = false }: { id: TrackId; size: number; opens?: boolean }) {
+  const version = useStore((s) => s.byId.get(id)?.cover);
+  const picture = <Picture key={`${id} ${version}`} id={id} size={size} />;
+  const style = { width: size, height: size };
+  if (opens) return <button className="cover" style={style} aria-label="Show the picture and the album" title="Show the picture and the album" onClick={() => openCover(id)}>{picture}</button>;
+  return <span className="cover" style={style} aria-hidden="true">{picture}</span>;
 }
 
 function Picture({ id, size }: { id: TrackId; size: number }) {

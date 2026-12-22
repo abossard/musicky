@@ -17,12 +17,13 @@ interface Props {
 
 /** The filters that are on, each with a cross, and the list to choose from when it is open. The map shows the groups too. */
 export function Filters({ groups, search, result, change, onGroup, onClear }: Props) {
-  const { group, tags, text } = search;
+  const { group, artist, tags, text } = search;
   const { folders, hidden } = result;
   const name = groups.find((g) => g.id === group)?.name;
   const toggleTag = (tag: string) => change({ tags: tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag] });
   const active = [
     ...(folders.length ? [{ text: folders.length === 1 ? `Folder ${folders[0]}` : count(folders.length, 'folder'), remove: () => act({ type: 'scope', folders: [] }) }] : []),
+    ...(artist ? [{ text: artist, remove: () => change({ artist: null }) }] : []),
     ...(name && group != null ? [{ text: name, remove: () => onGroup(group) }] : []),
     ...tags.map((tag) => ({ text: tag, remove: () => toggleTag(tag) })),
   ];

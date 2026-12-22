@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as KeyPress } 
 import { count } from '../../core/session';
 import type { GroupId, TrackId } from '../../core/types';
 import { registerKeys } from '../Help';
+import { ArtistHits } from '../artist';
 import { player, usePlaying } from '../player';
 import { goTo, useStore } from '../store';
 import './Explore.css';
@@ -164,6 +165,7 @@ export function Explore() {
           </select>
         </div>
 
+        <ArtistHits text={search.text} />
         <Filters groups={groups} search={search} result={result} change={change} onGroup={toggleGroup} onClear={clearFilters} />
         {sort === 'next' && (
           <div className="row result-after">

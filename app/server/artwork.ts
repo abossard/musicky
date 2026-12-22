@@ -47,13 +47,17 @@ export function createArtwork(online: Online): ArtworkStore {
       // The tracks of the library have their artwork already, so only the ones without it are open.
       const open = [...new Map(needing(tracks).filter((t) => !t.artwork && known(t) === undefined).map((t) => [keyOf(t), t])).values()];
       let found = 0;
+      onNews(open.length, 0);
       for (const [i, track] of open.entries()) {
         const answer = await about(track);
         if (answer === undefined) {
           onNews(0, found);
           return false;
         }
-        if (answer?.cover) found++;
+        if (answer?.cover) {
+          found++;
+          await online.picture(answer.cover); // So it is there when the person sees the song.
+        }
         onNews(open.length - i - 1, found);
       }
       return true;

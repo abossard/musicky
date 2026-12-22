@@ -2,6 +2,7 @@ import { IconArrowBackUp, IconCheck, IconGridDots, IconPlayerPlayFilled, IconPla
 import { useCallback, useEffect, useRef } from 'react';
 import { bpmText, clock } from '../core/bars';
 import type { Track } from '../core/types';
+import { ArtistNames } from './artist';
 import { Cover } from './Cover';
 import './Deck.css';
 import { bringBack } from './deck/edit';
@@ -58,10 +59,10 @@ function Loaded({ track }: { track: Track }) {
       {open.is === 'grid' && <GridPanel track={track} clicks={open.clicks} />}
       <div className="deck-main">
         <div className="deck-info">
-          <Cover id={track.id} size={isSmall ? 48 : 92} />
+          <Cover id={track.id} size={isSmall ? 48 : 92} opens />
           <div className="deck-name">
             <h3 title={track.title}>{track.title}</h3>
-            <Artist name={track.artist} />
+            <small className="cut"><ArtistNames track={track} /></small>
           </div>
           <Facts track={track} />
           <div className="deck-actions">
@@ -77,15 +78,6 @@ function Loaded({ track }: { track: Track }) {
         <Wave track={track} />
       </div>
     </>
-  );
-}
-
-function Artist({ name }: { name: string }) {
-  if (!name) return <small className="cut">Artist unknown</small>;
-  return (
-    <button className="deck-artist cut" title={`More about ${name}`} onClick={() => dispatchEvent(new CustomEvent('musicky:artist', { detail: name }))}>
-      {name}
-    </button>
   );
 }
 

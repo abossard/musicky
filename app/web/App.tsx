@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import { count } from '../core/session';
+import { Artists } from './artist';
 import { Deck } from './Deck';
 import { Header } from './Header';
 import { useNotice } from './notice';
@@ -23,6 +24,7 @@ export function App() {
         <>
           <Header />
           <main><Safe key={view}><Content /></Safe></main>
+          <Safe><Artists /></Safe>
           <Safe><Deck /></Safe>
         </>
       ) : (

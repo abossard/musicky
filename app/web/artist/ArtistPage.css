@@ -1,0 +1,74 @@
+/* Beside the view and above the deck. It covers the list of tracks, and the map stays in view. */
+.app > .artist-page { grid-row: 2; justify-self: end; z-index: 20; width: min(600px, 100%); height: 100%; padding: 0 24px 24px; display: flex; flex-direction: column; gap: 22px; border-left: 1px solid var(--line); background: var(--panel); box-shadow: -12px 0 40px #0007; animation: artist-in 0.18s ease-out; }
+.artist-page:focus { outline: none; }
+@keyframes artist-in { from { transform: translateX(28px); opacity: 0; } }
+.artist-page > * { flex: none; }
+.artist-page h3 { margin-bottom: 8px; }
+.artist-page h3 small { font: 400 15px/1 var(--body); }
+
+/* The two buttons stay in place while the page scrolls. They take no line of their own. The ground and the name come with the scroll. */
+.artist-top { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 6px; height: 60px; margin: 0 -24px -82px; padding: 0 10px; pointer-events: none; }
+.artist-top button { flex: none; pointer-events: auto; }
+.artist-top-name { flex: 1; padding-left: 14px; font: 800 24px/1.1 var(--title); }
+.artist-top button + .artist-top-name { padding-left: 0; }
+.artist-top-name, .artist-top::before { opacity: 0; }
+.artist-top::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--panel); border-bottom: 1px solid var(--line); }
+@supports (animation-timeline: scroll()) {
+  .artist-top-name, .artist-top::before { animation: artist-top linear both; animation-timeline: scroll(nearest); animation-range: 110px 170px; }
+}
+@keyframes artist-top { to { opacity: 1; } }
+
+.artist-head { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 20px; align-items: end; padding-top: 24px; }
+.artist-page:has([aria-label='Back']) .artist-head { padding-top: 58px; }
+.artist-head h2 { font-size: 46px; line-height: 0.98; overflow-wrap: anywhere; margin: 0 34px 6px 0; }
+.artist-numbers { color: var(--dim); }
+.artist-portrait { position: relative; display: flex; flex-wrap: wrap; width: 148px; height: 148px; border-radius: var(--radius); overflow: hidden; background: var(--raised); }
+.artist-portrait .cover { border-radius: 0; }
+.artist-portrait > img { width: 100%; height: 100%; object-fit: cover; }
+.artist-portrait > small { position: absolute; left: 0; bottom: 0; padding: 1px 8px; border-radius: 0 4px 0 0; background: #171613cc; color: var(--ink); opacity: 0; }
+.artist-portrait:is(:hover, :focus-visible) > small { opacity: 1; }
+.artist-portrait[data-waits] { animation: artist-waits 0.9s 0.3s infinite alternate; }
+@keyframes artist-waits { to { opacity: 0.45; } }
+
+.artist-actions { margin-top: -4px; }
+.artist-text { display: grid; gap: 4px; }
+.artist-text .short { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.artist-page a { color: inherit; text-underline-offset: 3px; }
+
+.artist-song { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 40px; gap: 0 12px; align-items: center; min-height: 58px; margin: 0 -8px; padding: 0 0 0 8px; border-bottom: 1px solid var(--line); line-height: 1.3; cursor: pointer; }
+.artist-song:hover, .artist-song[data-sounds] { background: var(--raised); }
+.artist-song[data-sounds] { box-shadow: inset 3px 0 0 var(--ink); }
+.artist-song[data-missing] { opacity: 0.6; }
+button.artist-song-play { position: relative; min-height: 44px; width: 44px; padding: 0; border: 0; border-radius: 4px; background: none; }
+.artist-song-play > span:last-child { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 4px; background: #171613b8; opacity: 0; }
+.artist-song:hover .artist-song-play > span:last-child, .artist-song[data-sounds] .artist-song-play > span:last-child, .artist-song-play:focus-visible > span:last-child { opacity: 1; }
+.artist-song-numbers { display: grid; text-align: right; }
+.artist-song button.icon:hover:not(:disabled) { background: var(--line); }
+
+.artist-chips { gap: 6px; }
+.artist-chips button { min-height: 34px; padding: 3px 12px; max-width: 100%; }
+.artist-chips small { flex: none; }
+.artist-facts { display: grid; gap: 10px; margin: 0; }
+.artist-facts > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.artist-facts dt { color: var(--dim); }
+.artist-facts dd { margin: 0; overflow-wrap: anywhere; }
+.artist-keys { gap: 6px 16px; }
+.artist-keys b { display: inline-block; min-width: 38px; padding: 1px 6px; border-radius: 4px; color: var(--on-ink); text-align: center; }
+
+.artist-online { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.artist-online button { flex: none; }
+.artist-online.question { order: -1; display: grid; justify-content: stretch; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+
+@media (pointer: coarse) {
+  .artist-chips button { min-height: 44px; }
+  .artist-song { grid-template-columns: 44px minmax(0, 1fr) auto 44px; }
+}
+@media (max-width: 500px) {
+  .app > .artist-page { padding-inline: 14px; }
+  .artist-top { margin-inline: -14px; padding-inline: 4px; }
+  .artist-head { grid-template-columns: 104px minmax(0, 1fr); gap: 14px; }
+  .artist-head h2 { font-size: 34px; }
+  .artist-portrait { width: 104px; height: 104px; }
+  .artist-portrait .cover { zoom: 0.7027; }
+  .artist-actions button { flex: 1 0 auto; }
+}
