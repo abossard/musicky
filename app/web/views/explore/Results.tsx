@@ -1,0 +1,208 @@
+import { IconCheck, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus } from '@tabler/icons-react';
+import { memo, useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { describeFit } from '../../../core/fit';
+import type { Track, TrackId } from '../../../core/types';
+import { Canvas } from '../../Canvas';
+import { Cover } from '../../Cover';
+import { drawStrip } from '../../draw/strip';
+import { player, usePlaying } from '../../player';
+import { act, addToSet, load, useStore } from '../../store';
+import type { Sorted } from './find';
+import { VirtualList } from './VirtualList';
+import { bpmText } from './words';
+
+interface Props {
+  found: Track[];
+  fits: Sorted['fits'];
+  selected: ReadonlySet<TrackId>;
+  onSelect(ids: Iterable<TrackId>): void;
+  /** Play the track, or stop it when it plays. */
+  onPlay(track: Track): void;
+  /** Play the drops from this track to the end of the list. */
+  onPlayDrops(from: Track): void;
+  onPoint(track: TrackId | null): void;
+}
+
+const ROW_HEIGHT = 58;
+const ROW_HEIGHT_WITH_FIT = 80;
+const KEY_REST = 110;
+const rowId = (id: TrackId) => `track-${id}`;
+const typesText = (target: EventTarget | null) => target instanceof Element && !!target.closest('input, select, textarea, dialog, [popover]');
+
+/** The tracks as a list. The arrow keys work in the full view, not only when the list has the focus. */
+export function Results({ found, fits, selected, onSelect, onPlay, onPlayDrops, onPoint }: Props) {
+  const set = useStore((s) => s.session.state.set);
+  const current = useStore((s) => s.current);
+  const playing = usePlaying();
+  const [reveal, setReveal] = useState<{ index: number } | null>(null);
+  /** The row for the keys. It goes to the track in the deck, but it can be ahead while the person holds an arrow key. */
+  const [cursor, setCursor] = useState(current);
+  const [seen, setSeen] = useState(current);
+  if (seen !== current) {
+    setSeen(current);
+    setCursor(current);
+  }
+  const anchor = useRef<TrackId | null>(null);
+  const rest = useRef(0);
+  const inSet = new Set(set.map((item) => item.id));
+
+  const place = (id: TrackId | null) => found.findIndex((t) => t.id === id);
+  function selectRange(to: number) {
+    const from = Math.max(0, place(anchor.current ?? cursor));
+    anchor.current = found[from].id;
+    onSelect(found.slice(Math.min(from, to), Math.max(from, to) + 1).map((t) => t.id));
+  }
+
+  function step(by: number, range: boolean) {
+    const at = place(cursor);
+    const index = at < 0 ? 0 : Math.max(0, Math.min(found.length - 1, at + by));
+    const track = found[index];
+    if (range) selectRange(index);
+    else anchor.current = track.id;
+    setCursor(track.id);
+    setReveal({ index });
+    // The deck and the sound follow when the person rests on a track.
+    clearTimeout(rest.current);
+    rest.current = window.setTimeout(() => {
+      const { playing: sounds, mode } = player.state();
+      if (sounds && mode === 'drops') return onPlayDrops(track);
+      load(track.id);
+      if (sounds) player.play(track);
+    }, KEY_REST);
+  }
+
+  const onKey = (event: KeyboardEvent) => {
+    if (typesText(event.target) || !found.length) return;
+    const command = event.metaKey || event.ctrlKey;
+    if (event.key === 'ArrowDown') step(1, event.shiftKey);
+    else if (event.key === 'ArrowUp') step(-1, event.shiftKey);
+    else if (event.key === 'Enter' && cursor && place(cursor) >= 0) {
+      if ((event.target as Element).closest('button')) return;
+      addToSet(selected.has(cursor) ? found.filter((t) => selected.has(t.id)).map((t) => t.id) : [cursor]);
+    } else if (event.key === 'a' && command) onSelect(found.map((t) => t.id));
+    else if (event.key === 'Escape' && selected.size) onSelect([]);
+    else return;
+    event.preventDefault();
+  };
+  const newestKey = useRef(onKey);
+  useEffect(() => void (newestKey.current = onKey));
+  useEffect(() => {
+    const listen = (event: KeyboardEvent) => newestKey.current(event);
+    addEventListener('keydown', listen);
+    return () => {
+      removeEventListener('keydown', listen);
+      clearTimeout(rest.current);
+    };
+  }, []);
+
+  const trackOf = (event: MouseEvent) => {
+    const id = (event.target as Element).closest<HTMLElement>('[data-track]')?.dataset.track;
+    return found.find((t) => t.id === id);
+  };
+  const onClick = (event: MouseEvent) => {
+    const track = trackOf(event);
+    if (!track) return;
+    if ((event.target as Element).closest('button')) return inSet.has(track.id) ? act({ type: 'remove', ids: [track.id] }) : addToSet([track.id]);
+    if (event.shiftKey) return selectRange(place(track.id));
+    anchor.current = track.id;
+    if (event.metaKey || event.ctrlKey) return onSelect(selected.has(track.id) ? [...selected].filter((id) => id !== track.id) : [...selected, track.id]);
+    onPlay(track);
+  };
+
+  const height = fits ? ROW_HEIGHT_WITH_FIT : ROW_HEIGHT;
+  return (
+    <div
+      className="results"
+      role="listbox"
+      tabIndex={0}
+      aria-label="Tracks"
+      aria-multiselectable
+      aria-activedescendant={cursor ? rowId(cursor) : undefined}
+      onClick={onClick}
+      onMouseDown={(event) => event.shiftKey && event.preventDefault()}
+      onMouseOver={(event) => onPoint(trackOf(event)?.id ?? null)}
+      onMouseLeave={() => onPoint(null)}
+    >
+      <VirtualList
+        items={found}
+        rowHeight={height}
+        reveal={reveal}
+        row={(track, top) => (
+          <Row
+            key={track.id}
+            track={track}
+            top={top}
+            height={height}
+            fit={fits?.get(track.id) ? describeFit(fits.get(track.id)!) : null}
+            active={track.id === cursor}
+            selected={selected.has(track.id)}
+            inSet={inSet.has(track.id)}
+            sounds={playing.playing && playing.id === track.id}
+          />
+        )}
+      />
+    </div>
+  );
+}
+
+interface RowProps {
+  track: Track;
+  top: number;
+  height: number;
+  fit: string | null;
+  active: boolean;
+  selected: boolean;
+  inSet: boolean;
+  sounds: boolean;
+}
+
+const Row = memo(function Row({ track, top, height, fit, active, selected, inSet, sounds }: RowProps) {
+  const draw = useCallback((canvas: HTMLCanvasElement) => drawStrip(canvas, track), [track]);
+  const settled = useSettled();
+  const note = track.missing ? 'The file is not at its place' : track.x == null ? 'Not on the map yet' : null;
+  return (
+    <div
+      id={rowId(track.id)}
+      className="result"
+      role="option"
+      aria-selected={selected}
+      data-track={track.id}
+      data-active={active || undefined}
+      data-sounds={sounds || undefined}
+      style={{ height, transform: `translateY(${top}px)` }}
+    >
+      <span className="result-cover">
+        {settled ? <Cover id={track.id} size={42} /> : <span className="cover" style={{ width: 42, height: 42 }} />}
+        <span className="result-play">{sounds ? <IconPlayerStopFilled size={18} /> : <IconPlayerPlayFilled size={18} />}</span>
+      </span>
+      <span className="result-name">
+        <span className="cut" title={track.title}>{track.title}</span>
+        <small className="cut">{note ? `${note}. ${track.artist}` : track.artist || 'Artist unknown'}</small>
+      </span>
+      <Canvas className="result-strip" draw={draw} aria-hidden="true" />
+      <span className="result-facts">
+        <span>{bpmText(track)}</span>
+        <small>{track.key ?? 'no key'}</small>
+      </span>
+      <button
+        className={inSet ? 'quiet icon in-set' : 'quiet icon'}
+        tabIndex={-1}
+        aria-label={inSet ? `Remove ${track.title} from the set` : `Add ${track.title} to the set`}
+        title={inSet ? 'In the set. Click to remove it.' : 'Add to the set'}
+      >
+        {inSet ? <IconCheck size={18} stroke={2.25} /> : <IconPlus size={18} stroke={1.75} />}
+      </button>
+      {fit && <small className="result-fit cut">{fit}</small>}
+    </div>
+  );
+});
+
+/** False for the first moment. Rows that only go past in a fast scroll do not ask for a picture. */
+function useSettled() {
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), 80);
+    return () => clearTimeout(timer);
+  }, []);
+  return settled;
+}
