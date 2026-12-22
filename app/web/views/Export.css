@@ -42,7 +42,7 @@
 .history-failed small { display: block; margin-bottom: 4px; }
 .history-failed li { padding: 3px 0 3px 12px; border-left: 2px solid var(--bad); }
 
-.hidden-tag summary { display: flex; align-items: center; gap: 6px; min-height: 40px; cursor: pointer; color: var(--dim); list-style: none; }
+.hidden-tag summary { display: flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; color: var(--dim); list-style: none; }
 .hidden-tag summary::-webkit-details-marker { display: none; }
 .hidden-tag summary:hover { color: var(--ink); }
 .hidden-tag summary svg { flex: none; }

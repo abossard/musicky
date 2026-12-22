@@ -10,3 +10,4 @@
 @container (max-width: 34px) { .curve-phases .cut { visibility: hidden; } }
 
 @media (max-height: 850px) { .curve canvas { height: 72px; } }
+@media (pointer: coarse) { .curve-phases button { min-height: 44px; } }

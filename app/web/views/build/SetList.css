@@ -23,7 +23,7 @@
   --cover: 44px; --fit: 22px; --more: 0px;
   display: grid; grid-template: var(--fit) var(--cover) / 34px var(--cover) minmax(0, 1fr) 104px 140px 40px;
   align-content: end; align-items: center; column-gap: 12px; height: calc(var(--fit) + var(--cover) + var(--more));
-  scroll-margin-block: 54px 8px; user-select: none; cursor: pointer; content-visibility: auto;
+  scroll-margin-block: 54px 8px; user-select: none; -webkit-touch-callout: none; cursor: pointer; content-visibility: auto;
 }
 .phase-head + .set-row { --more: 6px; }
 .set-row:not(:has(.fit)) { --fit: 0px; }

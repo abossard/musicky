@@ -1,8 +1,9 @@
 import { IconArrowDown, IconArrowUp, IconX } from '@tabler/icons-react';
-import { useRef, type MouseEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, type MouseEvent } from 'react';
 import { count } from '../../../core/session';
 import type { TrackId } from '../../../core/types';
 import { act, getState, notify, useStore } from '../../store';
+import { watchLongPress } from '../explore/longPress';
 import { useMenu, type MenuItem } from './Menu';
 import { moveOne, moveToEnd } from './order';
 import { PhaseField, PhaseHead, phaseMenu } from './PhaseHead';
@@ -97,6 +98,12 @@ export function SetList({ editor, naming, setNaming }: SetListProps) {
     const phase = (event.target as HTMLElement).closest('[data-do="rename"]')?.textContent;
     if (phase) setNaming({ at: state.phases.indexOf(phase), from: phase });
   };
+
+  const onLongPress = useEffectEvent((event: PointerEvent) => {
+    const id = (event.target as HTMLElement).closest<HTMLElement>('[data-id]')?.dataset.id;
+    if (id) editor.pick(id, 'toggle');
+  });
+  useEffect(() => watchLongPress(list.current!, onLongPress).stop, [list]);
 
   /** A press must not select text or move the focus. The click gives the focus to the row with the cursor. */
   const onMouseDown = (event: MouseEvent) => {
