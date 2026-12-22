@@ -109,7 +109,7 @@ const changes: [string, Change, (before: Track) => object | null][] = [
   ['an older analysis stops before the end of the sound, and the curves give the other bars', ({ analysisDir }, { id }) =>
     changeJson(join(analysisDir, `${id}.json`), (raw: { bars: { levels: Record<string, number[]> } }) => ({ ...raw, bars: { ...raw.bars, levels: Object.fromEntries(Object.entries(raw.bars.levels).map(([lane, levels]) => [lane, levels.slice(0, 20)])) } })),
   ({ bars, loud }) => ({ bars, loud: expect.stringMatching(new RegExp(`^${loud.slice(0, 20)}\\d{${bars - 20}}$`)) })],
-  ['the track is not in the index', ({ analysisDir }, { id }) => changeJson(join(analysisDir, 'index.json'), ({ [id]: _, ...others }: Record<string, unknown>) => others), () => null],
+  ['the track is not in the index', ({ analysisDir }, { id }) => changeJson(join(analysisDir, 'index.json'), (index: Record<string, unknown>) => Object.fromEntries(Object.entries(index).filter(([key]) => key !== id))), () => null],
   ['a different program added the same file with a new id', ({ analysisDir }, { id }) => changeJson(join(analysisDir, 'index.json'), (index: Record<string, unknown>) => ({ fresh: index[id], ...index })), ({ bars, tags }) => ({ bars, tags })],
   ['the MP3 file is only in the cloud, and its name gives the title', async (_, __, path) => {
     await writeFile(path, '');
