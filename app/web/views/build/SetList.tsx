@@ -13,7 +13,7 @@ import './SetList.css';
 import { SetRow } from './SetRow';
 import { useRowDrag } from './useRowDrag';
 import type { SetEditor } from './useSetEditor';
-import { setFocus, useWork } from './work';
+import { goToSong, useWork } from './look';
 
 /** The phase that gets a name now: a new one at a place, or an old one. */
 export type Naming = { at: number; from?: string } | null;
@@ -146,7 +146,7 @@ export function SetList({ editor, parts, naming, setNaming }: SetListProps) {
               heard={sound.heard === id}
             />
           )),
-          aside.length > 0 && <AsideLine key={`${phase} aside`} phase={phase} songs={aside} focus={song} onSong={(id) => setFocus({ is: 'song', song: id })} />,
+          aside.length > 0 && <AsideLine key={`${phase} aside`} phase={phase} songs={aside} focus={song} onSong={goToSong} />,
         ])}
         {naming?.at === parts.length && newPhase}
       </div>

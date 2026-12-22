@@ -5,7 +5,8 @@ import { count } from '../../../core/session';
 import type { TrackId } from '../../../core/types';
 import { FindSong } from './FindSong';
 import { useMenu } from './Menu';
-import { shape, startTour, useWork } from './work';
+import { shape, useWork } from './look';
+import { startTour } from './walk';
 
 export type Mode = 'river' | 'list';
 

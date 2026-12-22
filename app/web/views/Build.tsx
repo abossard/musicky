@@ -16,9 +16,11 @@ import { BuildHead, type Mode } from './build/BuildHead';
 import { DraftForm } from './build/DraftForm';
 import { EmptySet } from './build/EmptySet';
 import { ListView } from './build/ListView';
+import { focusOn, goToSong, useWork } from './build/look';
 import { keepFor, useLive } from './build/live/live';
 import { LiveBar } from './build/live/LiveBar';
 import { onRoute, trackList, tracksOf } from './build/order';
+import { add } from './build/pairs';
 import { deadEndsOf } from './build/river/content';
 import { RIVER_KEYS } from './build/river/River';
 import { RiverView } from './build/RiverView';
@@ -29,9 +31,9 @@ import { openSteps } from './build/steps';
 import type { Naming } from './build/SetList';
 import { BUILD_KEYS, useBuildKeys } from './build/useBuildKeys';
 import { LIST_KEYS } from './build/useSetEditor';
+import { playLive } from './build/walk';
 import { useWays } from './build/ways/useWays';
 import { WaysPanel } from './build/ways/WaysPanel';
-import { add, focusOn, playLive, setFocus, songNow, useWork } from './build/work';
 
 export function Build() {
   const empty = useStore((s) => !s.session.state.set.length);
@@ -71,7 +73,8 @@ function SetWork() {
   useEffect(() => {
     if (song && !present) focusOn(null);
   }, [song, present]);
-  const after = byId.get(songNow(present, route) ?? '');
+  /** The song that goes on: the one in focus, or the last one of the route. */
+  const after = byId.get(present ?? route.at(-1) ?? '');
   const ways = useWays(after, route, inSet);
 
   const show = (next: Mode, nextPage: 'set' | 'after') => {
@@ -79,7 +82,7 @@ function SetWork() {
     setMode(next);
     setPage(nextPage);
   };
-  const nextEnd = () => setFocus({ is: 'song', song: ends[(ends.indexOf(present ?? '') + 1) % ends.length] });
+  const nextEnd = () => goToSong(ends[(ends.indexOf(present ?? '') + 1) % ends.length]);
   const hasWays = !planning && (mode === 'list' || present != null || page === 'after');
   useBuildKeys({ mode, after, ways: hasWays ? ways : null, nextEnd });
   useEffect(() => registerKeys('build', [...BUILD_KEYS, ...(mode === 'river' ? RIVER_KEYS : LIST_KEYS)]), [mode]);
@@ -109,7 +112,7 @@ function SetWork() {
         onDeadEnd={nextEnd}
         onSong={(id, isNew) => {
           if (isNew) addSong(id, after?.id);
-          setFocus({ is: 'song', song: id });
+          goToSong(id);
         }}
         menu={{ order: putInGoodOrder, draft: () => setDrafting(true), copy: () => void attempt(copyList), phase: () => { show('list', 'set'); setNaming({ at: state.phases.length }); }, clear: () => act({ type: 'replaceSet', set: [] }) }}
       >
@@ -127,10 +130,10 @@ function SetWork() {
         {mode === 'river' ? <RiverView state={state} planning={planning} ways={present ? ways.map((w) => w.track.id) : NONE} song={present} /> : <ListView stops={stops} planning={planning} naming={naming} setNaming={setNaming} />}
         {planning ? (
           <RoutePanel planning={planning} byId={byId} graph={graph} route={route}>
-            {(mode === 'river' || isNarrow) && <Evening state={state} byId={byId} graph={graph} focus={present} planning={planning} onSong={(id) => setFocus({ is: 'song', song: id })} onPhase={() => undefined} />}
+            {(mode === 'river' || isNarrow) && <Evening state={state} byId={byId} graph={graph} focus={present} planning={planning} onSong={goToSong} onPhase={() => undefined} />}
           </RoutePanel>
         ) : (
-          hasWays && after && <WaysPanel after={after} ways={ways} places={places} onClose={mode === 'river' ? () => setFocus({ is: 'all' }) : undefined} />
+          hasWays && after && <WaysPanel after={after} ways={ways} places={places} onClose={mode === 'river' ? () => goToSong(null) : undefined} />
         )}
       </div>
       {drafting && (

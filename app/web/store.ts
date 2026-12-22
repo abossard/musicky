@@ -6,6 +6,8 @@ import { api } from './api';
 import { attempt, notify } from './notice';
 import { createSaving } from './saving';
 
+/* The one door to the state. It has more functions than other modules, because each view reads the state and acts here, and nowhere else. */
+
 export const VIEWS = ['collect', 'explore', 'check', 'build', 'export'] as const;
 export type View = (typeof VIEWS)[number];
 

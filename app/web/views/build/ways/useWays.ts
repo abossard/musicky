@@ -4,7 +4,7 @@ import { inScope } from '../../../../core/session';
 import type { Track, TrackId } from '../../../../core/types';
 import { useStore } from '../../../store';
 import { tracksOf } from '../order';
-import { useWork } from '../work';
+import { useWork } from '../look';
 
 /** The songs that can come after this one. The set reacts at once to each key, and this list follows a moment later. */
 export function useWays(after: Track | undefined, route: TrackId[], inSet: ReadonlySet<TrackId>) {

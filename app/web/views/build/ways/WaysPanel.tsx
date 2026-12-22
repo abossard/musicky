@@ -9,7 +9,8 @@ import { Cover } from '../../../Cover';
 import { player } from '../../../player';
 import { useStore } from '../../../store';
 import { ReasonBars, weakReasons } from '../Reasons';
-import { add, hear, route, setEnergy, toggleLink, useWork, type Energy } from '../work';
+import { setEnergy, useWork, type Energy } from '../look';
+import { add, hear, route, toggleLink } from '../pairs';
 import './WaysPanel.css';
 
 const ENERGY: Record<Energy, string> = { calmer: 'Calmer', same: 'Same', more: 'More' };

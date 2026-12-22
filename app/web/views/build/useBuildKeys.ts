@@ -5,7 +5,9 @@ import { hasKeyFocus, isForView } from '../../focus';
 import type { KeyHint } from '../../Help';
 import { getState } from '../../store';
 import type { Mode } from './BuildHead';
-import { closeChange, goOn, hear, hearOrStop, nextInTour, route, shape, useWork } from './work';
+import { closeChange, shape, useWork } from './look';
+import { hear, hearOrStop, route } from './pairs';
+import { goOn, nextInTour } from './walk';
 
 export const BUILD_KEYS: KeyHint[] = [
   { keys: '1, 2, 3, 4, 5, 6, 7, 8, 9', text: 'With a song in focus: hear the change into a song that can come next', sometimes: true },

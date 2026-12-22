@@ -8,7 +8,7 @@ import { afterRemoval, extend, keepPresent, only, step, toggle, type Choice } fr
 import { moveOne, moveTo, moveToPhase, onRoute, type Place } from './order';
 import { useReach } from './useReach';
 import { useSetSound } from './useSetSound';
-import { focusOn, useWork } from './work';
+import { focusOn, useWork } from './look';
 
 export const LIST_KEYS: KeyHint[] = [
   { keys: 'Up, Down', text: 'Go to the track before or after. It plays if a track plays now.' },

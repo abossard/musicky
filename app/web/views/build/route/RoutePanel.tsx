@@ -5,7 +5,7 @@ import type { Graph } from '../../../../core/graph';
 import { lengthOf, timesOf } from '../../../../core/route';
 import type { Track, TrackId } from '../../../../core/types';
 import { openSteps } from '../steps';
-import { shape } from '../work';
+import { shape } from '../look';
 import { LengthSlider } from './LengthSlider';
 import { usePlan, type Planning } from './planning';
 import './RoutePanel.css';

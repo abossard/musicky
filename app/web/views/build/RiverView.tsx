@@ -5,9 +5,10 @@ import { isForView } from '../../focus';
 import { playOrStop } from '../../playOrStop';
 import { act, useStore } from '../../store';
 import { isLive } from './live/live';
-import { River } from './river/River';
+import { ALL, River, songIn, type Focus } from './river/River';
 import { usePlan, type Planning } from './route/planning';
-import { focusOf, link, setFocus } from './work';
+import { goToSong } from './look';
+import { hear, link } from './pairs';
 
 interface RiverViewProps {
   state: SessionState;
@@ -25,7 +26,8 @@ export function RiverView({ state, planning, ways, song }: RiverViewProps) {
   const [chosen, setChosen] = useState<ReadonlySet<TrackId>>(new Set());
   const plan = usePlan(planning ?? NO_PLANNING);
   const set = useMemo(() => (planning && plan.route ? apply(state, { type: 'route', ids: plan.route }).set : state.set), [state, planning, plan.route]);
-  const focus = useMemo(() => focusOf(song, pair), [song, pair]);
+  // The river has one focus for a song and for a way out of it.
+  const focus = useMemo((): Focus => (pair && pair.from === song ? { is: 'way', ...pair } : song ? { is: 'song', song } : ALL), [song, pair]);
 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (!isForView(event)) return;
@@ -53,7 +55,7 @@ export function RiverView({ state, planning, ways, song }: RiverViewProps) {
       ways={ways}
       chosen={chosen}
       wish={planning ? plan.wish.energy : state.wish.energy}
-      onFocus={setFocus}
+      onFocus={(next) => (next.is === 'way' ? hear({ from: next.from, to: next.to }, next.from) : goToSong(songIn(next)))}
       onOpen={(id) => !isLive() && playOrStop(byId.get(id)!)}
       onLink={(from, to) => link({ from, to })}
       onMove={(ids, landing, aside) => act({ type: 'move', ids, ...landing, aside: aside || undefined })}

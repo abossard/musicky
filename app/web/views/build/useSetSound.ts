@@ -4,7 +4,7 @@ import { player, usePlaying } from '../../player';
 import { playOrStop } from '../../playOrStop';
 import { load, useStore } from '../../store';
 import { isLive } from './live/live';
-import { hear as hearPair } from './work';
+import { hear as hearPair } from './pairs';
 
 /** The cursor rests this long on a track before the deck and the sound follow, in milliseconds. */
 const REST = 110;
