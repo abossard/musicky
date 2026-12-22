@@ -1,7 +1,6 @@
 """One job at a time, in its own process: what the person sees of it, how it ends, and how a lock never blocks for ever."""
 
 import json
-import os
 import signal
 import subprocess
 import sys

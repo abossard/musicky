@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import candidates, pipeline
 from .candidates import EXIT_BUSY, Guard
-from .confidence import MODEL_FILE
+from .confidence import load_model
 from .tags import read_tags
 
 # where a track is in its analysis when a stage starts: the stems take most of the time
@@ -97,15 +97,21 @@ def _run_candidate(name, out_dir, label, start, **which):
     return f"{label} has no result for some tracks. The log shows why." if code else None
 
 
+def _has_confidence(out_dir):
+    return bool((load_model(out_dir) or {}).get("groups"))
+
+
 def _write_results(out_dir, ids):
-    """The final files of these tracks: rules, Candidates and confidence together."""
+    """The final files of these tracks: rules, Candidates and confidence together. A library that had too little to learn from learns now."""
     from .final import write_final
 
-    if not (out_dir / MODEL_FILE).exists():
-        pipeline.fit_confidence(out_dir, lambda line: tell(log=line))
-    for path, doc in pipeline.raw_docs(out_dir):
-        if path.stem in ids:
-            write_final(out_dir, doc)
+    if not _has_confidence(out_dir):
+        pipeline.fit_confidence(out_dir, lambda line: None)
+        if _has_confidence(out_dir):
+            pipeline.write_finals(out_dir)
+            return
+    for tid in ids:
+        write_final(out_dir, json.loads((out_dir / f"{tid}.json").read_text()))
 
 
 def _draw_map(out_dir):

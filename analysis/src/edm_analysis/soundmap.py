@@ -164,13 +164,14 @@ def ranked_words(z):
 def group_names(middles, taken=()):
     """{group: (name, words)}: the two strongest words, or the next pair when another group has these. middles: {group: distances}."""
     if len(middles) + len(taken) == 1:
-        return {g: ("All tracks", []) for g in middles}
+        return {g: ("All tracks", []) for g in middles}   # there is nothing to compare with
     used, names = {frozenset(name.lower().split(", ")) for name in taken}, {}
     for g, z in sorted(middles.items(), key=lambda item: -np.sort(np.abs(item[1]))[-2:].sum()):
         words = ranked_words(z)
         pair = next(p for p in sorted(combinations(range(len(words)), 2), key=sum) if frozenset(words[i] for i in p) not in used)
-        used.add(frozenset(words[i] for i in pair))
-        names[g] = (", ".join(words[i] for i in pair).capitalize(), words[:4])
+        chosen = [words[i] for i in pair]
+        used.add(frozenset(chosen))
+        names[g] = (", ".join(chosen).capitalize(), [*chosen, *(w for w in words if w not in chosen)][:4])
     return names
 
 
@@ -190,7 +191,7 @@ def sound_map(ids, blocks, measures, last=None):
     old = np.array([b[2] for b in before], int)
     groups = old if (old >= 0).all() else regroup(P, old)
     Z = standard(measures)
-    kept = {g["id"]: g for g in last["groups"] if keeps_name(old == g["id"], groups == g["id"])}
+    kept = {g["id"]: g for g in last["groups"] if g["words"] and keeps_name(old == g["id"], groups == g["id"])}
     fresh = group_names({g: Z[groups == g].mean(axis=0) for g in map(int, np.unique(groups)) if g not in kept}, [g["name"] for g in kept.values()])
     named = {**kept, **{g: {"id": g, "name": name, "words": words} for g, (name, words) in fresh.items()}}
     return {"version": 1, "tracks": {tid: [round(float(x), 4), round(float(y), 4), int(g)] for tid, (x, y), g in zip(ids, P, groups)},
@@ -205,13 +206,16 @@ def _load(out_dir, path):
 
 
 def write_map(out_dir):
-    """Makes the map of every analysed track and returns it."""
+    """Makes the map of every analysed track and returns it. Without a new track the last map stays."""
     from .analyze import write_atomic
 
     out_dir = Path(out_dir)
     path = out_dir / MAP_FILE
     last = json.loads(path.read_text()) if path.exists() else None
-    rows = [_load(out_dir, f) for f in sorted(out_dir.glob("*.json")) if re.fullmatch(r"[0-9a-f]{16}\.json", f.name)]
+    files = [f for f in sorted(out_dir.glob("*.json")) if re.fullmatch(r"[0-9a-f]{16}\.json", f.name)]
+    if last and last["tracks"].keys() == {f.stem for f in files}:
+        return last
+    rows = [_load(out_dir, f) for f in files]
     ids, blocks, measures = zip(*rows) if rows else ((), (), ())
     with threadpool_limits(1):   # on a busy computer, threads that wait for each other make this many times slower
         result = sound_map(ids, blocks, measures, last)

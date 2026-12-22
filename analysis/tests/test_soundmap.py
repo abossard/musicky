@@ -10,7 +10,7 @@ from edm_analysis.soundmap import WORDS, group_names, write_map
 KINDS = [{"bpm": 87.0, "timbre": -40.0, "vocal": 0.8, "kick": 0.3}, {"bpm": 128.0, "timbre": 40.0, "vocal": 0.1, "kick": 0.9}]
 
 
-def save(out, n, of=range(2), seed=0):
+def save(out, n, of=(0, 1), seed=0):
     """n analysed tracks of each kind; the first digit of the id says which kind."""
     rng, bars = np.random.default_rng(seed), 24
     for kind in of:
@@ -64,6 +64,13 @@ def test_the_picture_stays_when_tracks_are_added(tmp_path, n, added, far):
     was, now = ({g["id"]: g["name"] for g in result["groups"]} for result in (before, after))
     assert was.items() <= now.items()
     assert all(after["tracks"][tid][2] in {before["tracks"][tid][2], *(now.keys() - was.keys())} for tid in old)
+
+
+def test_the_only_group_gets_a_real_name_when_a_second_one_comes(tmp_path):
+    save(tmp_path, 8)
+    assert [g["name"] for g in write_map(tmp_path)["groups"]] == ["All tracks"]
+    save(tmp_path, 15, seed=1)
+    assert "All tracks" not in [g["name"] for g in write_map(tmp_path)["groups"]]
 
 
 def test_two_groups_never_have_the_same_name():
