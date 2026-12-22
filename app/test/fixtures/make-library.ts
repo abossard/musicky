@@ -112,10 +112,11 @@ function encode({ tag, bpm, cover }: Song, sound: Int16Array, path: string): Pro
   const { artist, title, genre, key, energy, hashtags } = tag;
   const comment = [energy && key && `${key} - ${energy}`, hashtags].filter(Boolean).join(' ');
   const tags = { artist, title, genre, TKEY: key, TBPM: Math.round(bpm), EnergyLevel: energy, comment };
-  const picture = cover ? ['-f', 'lavfi', '-i', `color=c=${cover}:s=300x300,drawbox=x=60:y=60:w=180:h=180:c=white@0.25:t=12`, '-frames:v', '1', '-map', '0:a', '-map', '1:v', '-c:v', 'mjpeg', '-disposition:v', 'attached_pic', '-metadata:s:v', 'comment=Cover (front)'] : [];
+  const drawing = `color=c=${cover}:s=300x300:r=1:d=1,drawbox=x=60:y=60:w=180:h=180:c=white@0.25:t=12`;
+  const picture = cover ? ['-f', 'lavfi', '-i', drawing, '-map', '0:a', '-map', '1:v', '-c:v', 'mjpeg', '-disposition:v', 'attached_pic', '-metadata:s:v', 'comment=Cover (front)'] : [];
   const metadata = Object.entries(tags).flatMap(([name, value]) => (value ? ['-metadata', `${name}=${value}`] : []));
   const input = ['-f', 's16le', '-ar', String(RATE), '-ac', '2', '-i', '-'];
-  const ffmpeg = spawn('ffmpeg', ['-v', 'error', '-y', ...input, ...picture, ...metadata, '-c:a', 'libmp3lame', '-b:a', '128k', '-id3v2_version', '3', path], { stdio: ['pipe', 'ignore', 'inherit'] });
+  const ffmpeg = spawn('ffmpeg', ['-v', 'error', '-y', ...input, ...picture, ...metadata, '-c:a', 'libmp3lame', '-b:a', '128k', '-compression_level', '8', '-id3v2_version', '3', path], { stdio: ['pipe', 'ignore', 'inherit'] });
   ffmpeg.stdin.on('error', () => {}); // The exit code tells what went wrong.
   ffmpeg.stdin.end(Buffer.from(sound.buffer));
   return new Promise((done, fail) => {

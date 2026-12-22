@@ -1,0 +1,157 @@
+import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { chmod, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
+import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import Fastify from 'fastify';
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import { prepareLibrary, type TestLibrary } from '../test/fixtures/make-library';
+import type { Track } from '../core/types';
+import { createClips } from './clips';
+import { openDatabase, type Database } from './database';
+import { createLibrary, type LibraryStore } from './library';
+import { registerMedia } from './media';
+
+const FOLDER = join(import.meta.dirname, '../../.work/tests/media', String(process.pid));
+const RATE = 44100;
+const FRAME = 4;
+const HEADER = 44;
+
+const server = Fastify();
+let files: TestLibrary;
+let db: Database;
+let library: LibraryStore;
+let track: Track;
+let music: Buffer;
+
+beforeAll(async () => {
+  files = await prepareLibrary(FOLDER);
+  db = openDatabase(join(files.home, 'musicky.db'));
+  const config = { port: 0, production: false, home: files.home, analysisDir: files.analysisDir, virtualDjDir: files.virtualDjDir, pythonProject: '' };
+  library = createLibrary(db, config, { send: () => {} });
+  await library.refresh();
+  registerMedia(server, library, config);
+  await server.listen({ port: 0, host: '127.0.0.1' });
+  track = library.read().tracks.find((t) => t.title.startsWith('Untergrund'))!;
+  music = readFileSync(library.pathOf(track.id));
+}, 60_000);
+
+afterAll(async () => {
+  await server.close();
+  db.close();
+  await rm(FOLDER, { recursive: true, force: true });
+});
+
+const url = (path: string) => `http://127.0.0.1:${(server.server.address() as AddressInfo).port}${path}`;
+const audio = () => url(`/api/tracks/${track.id}/audio`);
+const decode = (file: string) => execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-ac', '2', '-ar', String(RATE), '-f', 's16le', '-'], { maxBuffer: 2 ** 28 });
+
+test.each([
+  ['no range', undefined, 200, () => [0, music.length]],
+  ['the first bytes', 'bytes=0-99', 206, () => [0, 100]],
+  ['from the middle', 'bytes=5000-', 206, () => [5000, music.length]],
+  ['the last bytes', 'bytes=-128', 206, () => [music.length - 128, music.length]],
+  ['more than the file has', 'bytes=100-99999999', 206, () => [100, music.length]],
+  ['more last bytes than the file has', 'bytes=-99999999', 206, () => [0, music.length]],
+  ['a unit that nobody knows', 'bars=1-2', 200, () => [0, music.length]],
+])('audio with %s', async (_, range, status, part) => {
+  const [from, to] = part();
+  const response = await fetch(audio(), { headers: range ? { range } : {} });
+  expect(response.status).toBe(status);
+  expect(response.headers.get('content-type')).toBe('audio/mpeg');
+  expect(response.headers.get('content-range')).toBe(status === 206 ? `bytes ${from}-${to - 1}/${music.length}` : null);
+  expect(Buffer.from(await response.arrayBuffer()).equals(music.subarray(from, to))).toBe(true);
+});
+
+test('audio after the end of the file, only the head, and a range of an older file', async () => {
+  const after = await fetch(audio(), { headers: { range: 'bytes=99999999-' } });
+  expect([after.status, after.headers.get('content-range')]).toEqual([416, `bytes */${music.length}`]);
+  const head = await fetch(audio(), { method: 'HEAD' });
+  expect([head.status, head.headers.get('content-length'), head.headers.get('accept-ranges')]).toEqual([200, String(music.length), 'bytes']);
+  const old = await fetch(audio(), { headers: { range: 'bytes=0-9', 'if-range': '"old"' } });
+  expect([old.status, (await old.arrayBuffer()).byteLength]).toEqual([200, music.length]);
+});
+
+test('a player that goes away leaves no open file', async () => {
+  const openFiles = () => readdirSync('/dev/fd').length;
+  const before = openFiles();
+  for (let i = 0; i < 40; i++) {
+    const stop = new AbortController();
+    const response = await fetch(audio(), { signal: stop.signal });
+    await response.body!.getReader().read();
+    stop.abort();
+  }
+  await expect.poll(openFiles).toBeLessThan(before + 10);
+});
+
+test('an excerpt has the exact sound of the track, and the clicks are on the beats', async () => {
+  const { firstDownbeat, period } = track.grid;
+  const from = Number((firstDownbeat + 16 * 4 * period).toFixed(3));
+  const get = async (more = '') => Buffer.from(await (await fetch(url(`/api/tracks/${track.id}/clip?from=${from}&to=${from + 4}${more}`))).arrayBuffer());
+  const clip = await get();
+  const start = Math.round(from * RATE) * FRAME;
+  expect(clip.length).toBe(HEADER + 4 * RATE * FRAME);
+  expect(clip.subarray(HEADER).equals(decode(library.pathOf(track.id)).subarray(start, start + 4 * RATE * FRAME))).toBe(true);
+
+  const clicks = await get('&clicks=1');
+  const difference = (frame: number) => Math.abs(clicks.readInt16LE(HEADER + frame * FRAME) - clip.readInt16LE(HEADER + frame * FRAME) * 0.7);
+  const loudest = (seconds: number) => Math.max(...Array.from({ length: 300 }, (_, i) => difference(Math.round(seconds * RATE) + i)));
+  const beats = Array.from({ length: 8 }, (_, beat) => loudest(beat * period));
+  expect(beats.map((level) => (level > 15000 ? 'accent' : level > 8000 ? 'click' : 'silent'))).toEqual(['accent', 'click', 'click', 'click', 'accent', 'click', 'click', 'click']);
+  expect(loudest(0.5 * period)).toBeLessThan(2);
+});
+
+test.each([
+  ['from=0&to=61', 400],
+  ['from=5&to=4', 400],
+  ['from=-1&to=4', 400],
+  ['from=x', 400],
+  ['from=5000&to=5004', 400],
+])('an excerpt with %s has a plain error', async (query, status) => {
+  const response = await fetch(url(`/api/tracks/${track.id}/clip?${query}`));
+  expect([response.status, (await response.json()).message]).toEqual([status, expect.stringMatching(/^(An|This) excerpt /)]);
+});
+
+test('the folder with the excerpts stays small, and the excerpt that is used stays', async () => {
+  const folder = join(FOLDER, 'clips');
+  const second = RATE * FRAME + HEADER;
+  const clips = createClips(folder, 3 * second);
+  const song = library.pathOf(track.id);
+  const [first, ...others] = [await clips.get(song, 0, 1, null), await clips.get(song, 1, 2, null), await clips.get(song, 2, 3, null)];
+  expect(await clips.get(song, 0, 1, null)).toBe(first);
+  const last = await clips.get(song, 3, 4, null);
+  const left = readdirSync(folder).map((name) => join(folder, name));
+  expect(new Set(left)).toEqual(new Set([first, others[1], last]));
+  expect(statSync(first).size).toBe(second);
+});
+
+test('a cover, no cover, and a file that is gone', async () => {
+  const cover = (title: string) => fetch(url(`/api/tracks/${library.read().tracks.find((t) => t.title === title)!.id}/cover`));
+  const picture = await cover('Signal Loss');
+  expect([picture.status, picture.headers.get('content-type')]).toEqual([200, 'image/jpeg']);
+  expect([...new Uint8Array(await picture.arrayBuffer()).subarray(0, 2)]).toEqual([0xff, 0xd8]);
+  expect((await cover('Glasshouse')).status).toBe(404);
+  await rm(join(files.music, 'Starters/Nova Lane - Paper Moons.mp3'));
+  const gone = await cover('Paper Moons');
+  expect([gone.status, (await gone.json()).message]).toEqual([404, 'The file "Nova Lane - Paper Moons.mp3" is not at its known place.']);
+});
+
+test('the folder browser lists folders and explains problems', async () => {
+  const root = join(FOLDER, 'browse');
+  for (const name of ['Club 10', 'Club 9', '.hidden', 'Locked']) await mkdir(join(root, name), { recursive: true });
+  for (const name of ['a.mp3', 'Club 9/b.MP3', 'Club 9/._b.mp3', 'Club 9/c.wav']) await writeFile(join(root, name), '');
+  await symlink(files.music, join(root, 'Link'));
+  await chmod(join(root, 'Locked'), 0o000);
+  const list = async (path: string) => (await fetch(url(`/api/folders?path=${encodeURIComponent(path)}`))).json();
+  expect(await list(`${root}/`)).toEqual({
+    path: root,
+    parent: FOLDER,
+    mp3s: 1,
+    folders: [['Club 9', 1], ['Club 10', 0], ['Link', 0], ['Locked', 0]].map(([name, mp3s]) => ({ name, path: join(root, String(name)), mp3s })),
+  });
+  expect((await list('/')).parent).toBeNull();
+  expect((await list(join(root, 'none'))).message).toBe('The folder "none" does not exist.');
+  expect((await list(join(root, 'a.mp3'))).message).toBe('"a.mp3" is not a folder.');
+  expect((await list(join(root, 'Locked'))).message).toMatch(/^Musicky has no permission to read "Locked"/);
+  expect((await list('Music')).message).toBe('Give the full path of the folder.');
+});

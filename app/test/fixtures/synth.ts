@@ -13,6 +13,9 @@ const PARTS: Record<Label, Levels> = {
   outro: { kick: 0.8, bass: 0.2, hihat: 0.6, instruments: 0, vocal: 0 },
 };
 
+/** How loud a part is at its start and at its end. */
+const SWELL: Record<Label, [start: number, end: number]> = { intro: [0.6, 0.9], buildup: [0.6, 1.1], drop: [1, 1], breakdown: [0.9, 0.5], outro: [0.9, 0.3] };
+
 /** One bar of a song: its part, and how loud each instrument plays. */
 export interface Bar {
   label: Label;
@@ -25,17 +28,20 @@ export function barsOf(song: Song): Bar[] {
   const { bass, hats, chords, vocal } = song.sound;
   return song.parts.flatMap(([label, count]) =>
     Array.from({ length: count }, (_, i): Bar => {
+      const progress = i / count;
+      const [start, end] = SWELL[label];
+      const swell = start + (end - start) * progress;
       const level = PARTS[label];
       const lastBarBeforeDrop = label === 'buildup' && i === count - 1;
       return {
         label,
-        progress: i / count,
+        progress,
         levels: {
-          kick: lastBarBeforeDrop ? 0 : level.kick,
-          bass: level.bass * bass,
-          hihat: (label === 'intro' && i < count / 2 ? 0 : level.hihat) * hats,
-          instruments: level.instruments * chords,
-          vocal: level.vocal * vocal,
+          kick: lastBarBeforeDrop ? 0 : level.kick * swell,
+          bass: level.bass * swell * bass,
+          hihat: label === 'intro' && i < count / 2 ? 0 : level.hihat * swell * hats,
+          instruments: level.instruments * swell * chords,
+          vocal: level.vocal * swell * vocal,
         },
       };
     }),

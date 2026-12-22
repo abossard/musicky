@@ -1,5 +1,6 @@
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
+import { Readable } from 'node:stream';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 /** The part of a file that a Range header asks for. Undefined means the whole file, null means that there is no such part. */
@@ -23,5 +24,6 @@ export async function sendFile(request: FastifyRequest, reply: FastifyReply, pat
   const { start, end } = range ?? { start: 0, end: size - 1 };
   reply.header('content-length', end - start + 1);
   if (range) reply.code(206).header('content-range', `bytes ${start}-${end}/${size}`);
-  return reply.send(request.method === 'HEAD' || size === 0 ? undefined : createReadStream(path, { start, end }));
+  const noBody = request.method === 'HEAD' || size === 0;
+  return reply.send(noBody ? Readable.from([]) : createReadStream(path, { start, end }));
 }
