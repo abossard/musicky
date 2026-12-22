@@ -1,0 +1,27 @@
+import type { Grid, Label, Section, Track } from './types';
+
+export const barLength = (grid: Grid) => grid.period * 4;
+export const barTime = (grid: Grid, bar: number) => grid.firstDownbeat + bar * barLength(grid);
+export const barAt = (grid: Grid, seconds: number) => (seconds - grid.firstDownbeat) / barLength(grid);
+
+export const sectionAt = (sections: Section[], bar: number): Section | undefined =>
+  sections.find((s) => bar >= s.start && bar < s.end) ?? sections[bar < 0 ? 0 : sections.length - 1];
+
+export const firstOf = (track: Track, label: Label) => track.sections.find((s) => s.label === label);
+
+/** The bar where a preview starts to be interesting: the first drop, or the loudest section. */
+export function highlightBar(track: Track): number {
+  const drop = firstOf(track, 'drop');
+  if (drop) return drop.start;
+  return track.sections.reduce((best, s) => (s.energy > best.energy ? s : best), track.sections[0])?.start ?? 0;
+}
+
+export const level = (lane: string, bar: number) => Number(lane[bar] ?? 0) / 9;
+
+export function clock(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  const h = Math.floor(s / 3600);
+  const mm = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(mm).padStart(2, '0')}:${ss}` : `${mm}:${ss}`;
+}

@@ -1,0 +1,59 @@
+import type * as T from '../core/types';
+
+export class ApiError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+async function call<R>(method: string, path: string, body?: unknown): Promise<R> {
+  const response = await fetch(`/api${path}`, {
+    method,
+    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await response.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!response.ok) throw new ApiError(response.status, data?.message ?? response.statusText);
+  return data as R;
+}
+
+const get = <R>(path: string) => call<R>('GET', path);
+const post = <R>(path: string, body: unknown = {}) => call<R>('POST', path, body);
+
+/** One function per route. docs/architecture.md lists the routes. */
+export const api = {
+  library: () => get<T.Library>('/library'),
+  track: (id: T.TrackId) => get<T.TrackDetail>(`/tracks/${id}`),
+
+  sessions: () => get<T.SessionInfo[]>('/sessions'),
+  session: (id: number) => get<T.Session>(`/sessions/${id}`),
+  createSession: (name: string, copyOf?: number) => post<T.Session>('/sessions', { name, copyOf }),
+  renameSession: (id: number, name: string) => call<T.Session>('PATCH', `/sessions/${id}`, { name }),
+  deleteSession: (id: number) => call<void>('DELETE', `/sessions/${id}`),
+  act: (id: number, action: T.Action, step: number) => post<T.Session>(`/sessions/${id}/actions`, { action, step }),
+  undo: (id: number) => post<T.Session>(`/sessions/${id}/undo`),
+  redo: (id: number) => post<T.Session>(`/sessions/${id}/redo`),
+  saveSnapshot: (id: number, name: string) => post<T.Session>(`/sessions/${id}/snapshots`, { name }),
+  deleteSnapshot: (id: number, snapshot: number) => call<T.Session>('DELETE', `/sessions/${id}/snapshots/${snapshot}`),
+
+  exportPlan: (id: number) => get<T.ExportPlan>(`/sessions/${id}/export`),
+  runExport: (id: number) => post<T.ExportRun>(`/sessions/${id}/export`),
+  exportRuns: (id: number) => get<T.ExportRun[]>(`/sessions/${id}/export/runs`),
+  undoExport: (run: number) => post<T.ExportRun>(`/export-runs/${run}/undo`),
+
+  round: () => get<T.Round | null>('/check/round'),
+  answer: (probe: string, answer: string) => post<void>(`/check/answers/${probe}`, { answer }),
+  accuracy: () => get<T.Accuracy>('/check/accuracy'),
+
+  job: () => get<T.JobStatus>('/jobs'),
+  startJob: (job: T.JobName, folders?: string[]) => post<T.JobStatus>('/jobs', { job, folders }),
+  stopJob: () => post<T.JobStatus>('/jobs/stop'),
+  folders: (path?: string) => get<T.FolderListing>(`/folders${path ? `?path=${encodeURIComponent(path)}` : ''}`),
+};
+
+export const audioUrl = (id: T.TrackId) => `/api/tracks/${id}/audio`;
+export const coverUrl = (id: T.TrackId) => `/api/tracks/${id}/cover`;
+/** An exact excerpt, cut by the server. `clicks` adds a click on each beat. */
+export const clipUrl = (id: T.TrackId, from: number, to: number, clicks = false) =>
+  `/api/tracks/${id}/clip?from=${from.toFixed(3)}&to=${to.toFixed(3)}${clicks ? '&clicks=1' : ''}`;

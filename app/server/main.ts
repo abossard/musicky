@@ -1,0 +1,20 @@
+import { join } from 'node:path';
+import { buildServer } from './server';
+import { readConfig } from './config';
+
+const config = readConfig();
+const server = await buildServer(config);
+
+if (config.production) {
+  await server.register(await import('@fastify/static'), { root: join(import.meta.dirname, '../../dist') });
+} else {
+  await server.register(await import('@fastify/middie'));
+  const { createServer } = await import('vite');
+  const vite = await createServer({ server: { middlewareMode: true, hmr: { server: server.server } } });
+  server.use((req, res, next) => (req.url?.startsWith('/api/') ? next() : vite.middlewares(req, res, next)));
+  server.addHook('onClose', () => vite.close());
+}
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void server.close().then(() => process.exit(0)));
+await server.listen({ port: config.port, host: '127.0.0.1' });
+console.log(`Musicky is ready: http://localhost:${config.port}`);

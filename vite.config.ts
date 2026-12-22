@@ -1,19 +1,9 @@
-import { telefunc } from "telefunc/vite";
-import react from "@vitejs/plugin-react";
-import { compiled } from "vite-plugin-compiled-react";
-import { defineConfig } from "vite";
-import vike from "vike/plugin";
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  plugins: [
-    vike(),
-    compiled({
-      extract: true,
-    }),
-    react(),
-    telefunc(),
-  ],
-  build: {
-    target: "es2022",
-  },
+  root: 'app/web',
+  plugins: [react()],
+  build: { outDir: '../../dist', emptyOutDir: true, target: 'es2023' },
+  test: { root: '.', include: ['app/**/*.test.ts'], testTimeout: 20_000 },
 });

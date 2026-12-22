@@ -1,0 +1,173 @@
+import type { Action, GroupId, SessionState, SetItem, SoundGroup, Track, TrackId } from './types';
+
+export const EMPTY_SESSION: SessionState = {
+  scope: [],
+  phases: ['starter', 'buildup', 'peak', 'release', 'feature'],
+  set: [],
+  tags: {},
+  groups: { names: {}, moves: {}, added: [] },
+  targets: { hidden: true, visible: true, cues: true, list: true },
+};
+
+const moveItem = <T>(items: T[], from: number, to: number): T[] => {
+  const rest = items.filter((_, i) => i !== from);
+  return [...rest.slice(0, to), items[from], ...rest.slice(to)];
+};
+
+const clamp = (n: number, max: number) => Math.max(0, Math.min(max, n));
+
+/** The one place where a session changes. The browser and the server both use it, so they always agree. */
+export function apply(state: SessionState, action: Action): SessionState {
+  const chosen = new Set('ids' in action ? action.ids : []);
+  const isChosen = (item: SetItem) => chosen.has(item.id);
+  switch (action.type) {
+    case 'scope':
+      return { ...state, scope: action.folders };
+    case 'add': {
+      const present = new Set(state.set.map((s) => s.id));
+      const at = clamp(action.at ?? state.set.length, state.set.length);
+      const phase = action.phase ?? state.set[at - 1]?.phase ?? state.phases[0] ?? '';
+      const fresh = [...chosen].filter((id) => !present.has(id)).map((id) => ({ id, phase }));
+      return fresh.length ? { ...state, set: [...state.set.slice(0, at), ...fresh, ...state.set.slice(at)] } : state;
+    }
+    case 'remove':
+      return { ...state, set: state.set.filter((s) => !isChosen(s)) };
+    case 'move': {
+      // `to` is the place of the first moved track among the tracks that stay.
+      const rest = state.set.filter((s) => !isChosen(s));
+      const to = clamp(action.to, rest.length);
+      return { ...state, set: [...rest.slice(0, to), ...state.set.filter(isChosen), ...rest.slice(to)] };
+    }
+    case 'phase':
+      return { ...state, set: state.set.map((s) => (isChosen(s) ? { ...s, phase: action.phase } : s)) };
+    case 'replaceSet':
+      return { ...state, set: action.set };
+    case 'addPhase': {
+      if (state.phases.includes(action.name)) return state;
+      const at = clamp(action.at ?? state.phases.length, state.phases.length);
+      return { ...state, phases: [...state.phases.slice(0, at), action.name, ...state.phases.slice(at)] };
+    }
+    case 'renamePhase':
+      if (state.phases.includes(action.to)) return state;
+      return {
+        ...state,
+        phases: state.phases.map((p) => (p === action.from ? action.to : p)),
+        set: state.set.map((s) => (s.phase === action.from ? { ...s, phase: action.to } : s)),
+      };
+    case 'removePhase': {
+      const phases = state.phases.filter((p) => p !== action.name);
+      if (!phases.length || phases.length === state.phases.length) return state;
+      const near = phases[Math.max(0, state.phases.indexOf(action.name) - 1)];
+      return { ...state, phases, set: state.set.map((s) => (s.phase === action.name ? { ...s, phase: near } : s)) };
+    }
+    case 'movePhase': {
+      const from = state.phases.indexOf(action.name);
+      return from < 0 ? state : { ...state, phases: moveItem(state.phases, from, clamp(action.to, state.phases.length - 1)) };
+    }
+    case 'tag': {
+      const tags = { ...state.tags };
+      for (const id of action.ids) {
+        const now = (tags[id] ?? action.before[id] ?? []).filter((t) => t !== action.tag);
+        tags[id] = action.on ? [...now, action.tag] : now;
+      }
+      return { ...state, tags };
+    }
+    case 'renameGroup':
+      return { ...state, groups: { ...state.groups, names: { ...state.groups.names, [action.group]: action.name } } };
+    case 'mergeGroup':
+      return { ...state, groups: { ...state.groups, moves: moveTo(state, action.ids, action.into) } };
+    case 'splitGroup':
+      return {
+        ...state,
+        groups: {
+          names: { ...state.groups.names, [action.into]: action.name },
+          moves: moveTo(state, action.ids, action.into),
+          added: [...state.groups.added, action.into],
+        },
+      };
+    case 'targets':
+      return { ...state, targets: action.targets };
+    case 'restore':
+      return action.state;
+  }
+}
+
+const moveTo = (state: SessionState, ids: TrackId[], group: GroupId) => ({
+  ...state.groups.moves,
+  ...Object.fromEntries(ids.map((id) => [id, group])),
+});
+
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** Short words for undo, redo and the history. */
+export function describe(action: Action): string {
+  switch (action.type) {
+    case 'scope': return action.folders.length ? `limit to ${count(action.folders.length, 'folder')}` : 'use all folders';
+    case 'add': return `add ${count(action.ids.length, 'track')}`;
+    case 'remove': return `remove ${count(action.ids.length, 'track')}`;
+    case 'move': return `move ${count(action.ids.length, 'track')}`;
+    case 'phase': return `set phase ${action.phase}`;
+    case 'replaceSet': return action.set.length ? `draft ${count(action.set.length, 'track')}` : 'clear the set';
+    case 'addPhase': return `add phase ${action.name}`;
+    case 'renamePhase': return `rename phase to ${action.to}`;
+    case 'removePhase': return `remove phase ${action.name}`;
+    case 'movePhase': return `move phase ${action.name}`;
+    case 'tag': return `${action.on ? 'add' : 'remove'} tag ${action.tag}`;
+    case 'renameGroup': return `rename group to ${action.name}`;
+    case 'mergeGroup': return 'merge groups';
+    case 'splitGroup': return 'split group';
+    case 'targets': return 'change where to write';
+    case 'restore': return `return to ${action.name}`;
+  }
+}
+
+export interface SetDifference {
+  added: TrackId[];
+  removed: TrackId[];
+  moved: TrackId[];
+  phaseChanged: TrackId[];
+}
+
+/** What changed in the set from one state to another. A track counts as moved when its order against the others changed. */
+export function compareSets(before: SetItem[], after: SetItem[]): SetDifference {
+  const was = new Map(before.map((s) => [s.id, s]));
+  const is = new Map(after.map((s) => [s.id, s]));
+  const stayBefore = before.filter((s) => is.has(s.id)).map((s) => s.id);
+  const stayAfter = after.filter((s) => was.has(s.id)).map((s) => s.id);
+  const kept = longestCommonOrder(stayBefore, stayAfter);
+  return {
+    added: after.filter((s) => !was.has(s.id)).map((s) => s.id),
+    removed: before.filter((s) => !is.has(s.id)).map((s) => s.id),
+    moved: stayAfter.filter((id) => !kept.has(id)),
+    phaseChanged: after.filter((s) => was.has(s.id) && was.get(s.id)!.phase !== s.phase).map((s) => s.id),
+  };
+}
+
+function longestCommonOrder(a: TrackId[], b: TrackId[]): Set<TrackId> {
+  const place = new Map(a.map((id, i) => [id, i]));
+  const best: { length: number; previous: number }[] = [];
+  let end = -1;
+  b.forEach((id, i) => {
+    best[i] = { length: 1, previous: -1 };
+    for (let j = 0; j < i; j++) {
+      if (place.get(b[j])! < place.get(id)! && best[j].length + 1 > best[i].length) best[i] = { length: best[j].length + 1, previous: j };
+    }
+    if (end < 0 || best[i].length > best[end].length) end = i;
+  });
+  const out = new Set<TrackId>();
+  for (let i = end; i >= 0; i = best[i].previous) out.add(b[i]);
+  return out;
+}
+
+/** The library as the session shows it: with the person's own groups, names and tags. */
+export function sessionTracks(tracks: Track[], state: SessionState): Track[] {
+  const { moves } = state.groups;
+  return tracks.map((t) => (t.id in moves || t.id in state.tags ? { ...t, group: moves[t.id] ?? t.group, tags: state.tags[t.id] ?? t.tags } : t));
+}
+
+export function sessionGroups(groups: SoundGroup[], state: SessionState): SoundGroup[] {
+  const { names, added } = state.groups;
+  return [...groups, ...added.map((id) => ({ id, name: '', words: [] }))].map((g) => ({ ...g, name: names[g.id] ?? g.name }));
+}
+
+export const inScope = (track: Track, state: SessionState) => !state.scope.length || state.scope.includes(track.folder);
