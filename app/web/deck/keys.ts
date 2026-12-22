@@ -27,7 +27,7 @@ function jump(bars: number) {
   if (track) player.seek(track, Math.max(0, Math.min(track.duration, positionOf(track) + bars * barLength(track.grid))));
 }
 
-export function playRandom() {
+function playRandom() {
   const tracks = scopeTracks().filter((t) => !t.missing && t.id !== getState().current);
   const track = tracks[Math.floor(Math.random() * tracks.length)];
   if (!track) return;

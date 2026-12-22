@@ -44,7 +44,7 @@ export interface Gate {
   input: AudioNode;
   open(): void;
   /** Close, then run `after` when there is silence. */
-  close(after: () => void): void;
+  close(after?: () => void): void;
 }
 
 const OPEN = 0.006;
@@ -68,7 +68,7 @@ export function createGate(): Gate {
       ramp(0, CLOSE);
       setTimeout(() => {
         node.disconnect();
-        after();
+        after?.();
       }, CLOSE * 1000 + 30);
     },
   };

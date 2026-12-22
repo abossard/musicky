@@ -10,7 +10,7 @@ interface Slot {
   busy: boolean;
 }
 
-/** One plays, one fades out, and two wait with the tracks under the pointer. More would use all connections to the server. */
+/** One plays, one fades out, and two wait with the tracks under the pointer. Each one can keep a connection to the server. */
 const SLOTS = 4;
 
 /** The last used slot is at the end. */
@@ -18,7 +18,8 @@ let slots: Slot[] = [];
 
 function take(id: TrackId, at: number): Slot {
   const free = slots.filter((slot) => !slot.busy);
-  const slot = free.find((s) => s.id === id) ?? (slots.length < SLOTS ? undefined : (free[0] ?? slots[0])) ?? { element: new Audio(), source: null, id: null, busy: false };
+  const oldest = slots.length < SLOTS ? undefined : free[0];
+  const slot = free.find((s) => s.id === id) ?? oldest ?? { element: new Audio(), source: null, id: null, busy: false };
   slots = [...slots.filter((s) => s !== slot), slot];
   if (slot.id !== id || slot.element.error) {
     slot.id = id;
@@ -27,6 +28,15 @@ function take(id: TrackId, at: number): Slot {
   }
   if (Math.abs(slot.element.currentTime - at) > 0.001) slot.element.currentTime = at;
   return slot;
+}
+
+/** Many fast clicks need more slots for a moment. They go away when they are silent. */
+function release(slot: Slot) {
+  slot.busy = false;
+  if (slots.length <= SLOTS) return;
+  slots = slots.filter((s) => s !== slot);
+  slot.element.removeAttribute('src');
+  slot.element.load();
 }
 
 /** Load a file silently at the place where it will start. */
@@ -55,11 +65,13 @@ export function playFile(id: TrackId, at: number, events: SoundEvents): Sound {
     time: () => (heard ? Math.max(at, element.currentTime - latency()) : null),
     stop() {
       element.onplaying = element.onwaiting = element.onended = element.onerror = null;
-      gate.close(() => {
+      const end = () => {
         element.pause();
         slot.source?.disconnect();
-        slot.busy = false;
-      });
+        release(slot);
+      };
+      gate.close(heard ? end : undefined);
+      if (!heard) end();
     },
   };
 }

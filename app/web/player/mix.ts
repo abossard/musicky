@@ -1,6 +1,6 @@
 import { barLength } from '../../core/bars';
 import type { Track } from '../../core/types';
-import { clipUrl } from '../api';
+import { ApiError, clipUrl } from '../api';
 import { createGate, latency, speakers, type Sound, type SoundEvents } from './output';
 import { dropPart, endOf, positionIn, takesOver, transitionParts, type Part } from './plan';
 import { stretch } from './stretch';
@@ -23,7 +23,7 @@ function loadClip(url: string): Promise<AudioBuffer> {
 
 async function fetchClip(url: string): Promise<AudioBuffer> {
   const response = await fetch(url);
-  if (!response.ok) throw new Error(`The server answered ${response.status} for a clip.`);
+  if (!response.ok) throw new ApiError(response.status, (await response.json()).message);
   return speakers().context.decodeAudioData(await response.arrayBuffer());
 }
 

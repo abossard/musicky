@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { Track, TrackId } from '../core/types';
+import { ApiError } from './api';
 import { playFile, prepareFile } from './player/files';
 import { dropParts, playClip, playMix, transition } from './player/mix';
 import type { Sound, SoundEvents } from './player/output';
@@ -95,10 +96,11 @@ function begin(first: Pick<Playing, 'id' | 'mode'>, at: number, make: (events: S
       if (!isNow()) return;
       finish();
       console.error(error);
-      notify('Musicky cannot play this sound. Make sure that the file is at its place.', true);
+      notify(error instanceof ApiError ? error.message : 'Musicky cannot play this sound. Make sure that the file is at its place.', true);
     },
   });
-  setTimeout(leave, PATIENCE);
+  if (state.loading) leave();
+  else setTimeout(leave, PATIENCE);
   sound = mine;
   rest = at;
   show({ ...first, playing: true, loading: true });
@@ -127,7 +129,9 @@ export const player: Player = {
   time,
   prepare(track) {
     clearTimeout(prepareTimer);
-    if (!track.missing) prepareTimer = window.setTimeout(() => prepareFile(track.id, startOf(track)), HOVER);
+    const isLast = state.id === track.id;
+    if (track.missing || (isLast && state.playing)) return;
+    prepareTimer = window.setTimeout(() => prepareFile(track.id, isLast ? rest : startOf(track)), HOVER);
   },
   play(track, from = startOf(track)) {
     if (!isPlayable(track)) return;
