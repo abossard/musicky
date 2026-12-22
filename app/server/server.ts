@@ -9,13 +9,7 @@ import { createExporter, registerExport } from './export';
 import { createLibrary, registerLibrary } from './library';
 import { registerMedia } from './media';
 import { createSessions, registerSessions } from './sessions';
-
-/** An error that the person can understand. The message goes to the browser. */
-export class UserError extends Error {
-  constructor(message: string, readonly statusCode = 400) {
-    super(message);
-  }
-}
+import { UserError } from './userError';
 
 /** Only pages from this machine can use the API. This stops other web sites from writing to the music files. */
 function guardLocal(server: FastifyInstance) {

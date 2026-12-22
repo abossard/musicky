@@ -1,7 +1,7 @@
 import { level, sectionAt } from '../../core/bars';
-import type { Label, Lane, Section, Track } from '../../core/types';
+import { COLOR, type Lane, type Section, type Track } from '../../core/types';
 
-export const COLOR: Record<Label, string> = { intro: '#c98500', buildup: '#d95926', drop: '#3987e5', breakdown: '#199e70', outro: '#d55181' };
+export { COLOR };
 export const INK = '#f4efe3';
 export const DIM = '#b5ae9c';
 export const GROUND = '#171613';

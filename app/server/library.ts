@@ -8,8 +8,8 @@ import type { Config } from './config';
 import type { Database } from './database';
 import type { Events } from './events';
 import { createLibrarySources, type TrackFile } from './librarySources';
-import { UserError } from './server';
 import type { StoredDetail, TrackRow } from './trackImport';
+import { UserError } from './userError';
 
 /** All that Musicky knows about the tracks. The database is a copy: the analysis files, the MP3 tags and VirtualDJ are the sources. */
 export interface LibraryStore {

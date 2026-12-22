@@ -10,8 +10,8 @@ import { describeTrack, hashtagsOf, hiddenTag, type FinalAnalysis, type PlaceInS
 import { ChangedError } from './files';
 import type { LibraryStore } from './library';
 import { previewMp3, type Mp3Change } from './mp3';
-import { UserError } from './server';
 import type { Sessions } from './sessions';
+import { UserError } from './userError';
 import { changeVirtualDj, chooseListName, isVirtualDjOpen, readVirtualDj, sectionCues, type SongWish, type VirtualDjChange } from './virtualdj';
 
 /** Writes the set of a session to the MP3 files and to VirtualDJ, and can take each write back. */

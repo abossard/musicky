@@ -3,7 +3,7 @@ import { apply, describe, EMPTY_SESSION } from '../core/session';
 import type { Action, Session, SessionInfo, SessionState, Snapshot } from '../core/types';
 import { isAction, isConsistent } from './actions';
 import type { Database } from './database';
-import { UserError } from './server';
+import { UserError } from './userError';
 
 export interface Sessions {
   list(): SessionInfo[];

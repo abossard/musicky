@@ -5,6 +5,8 @@ export type GroupId = number;
 
 export const LABELS = ['intro', 'buildup', 'drop', 'breakdown', 'outro'] as const;
 export type Label = (typeof LABELS)[number];
+/** The same colours on the screen and on the cues in VirtualDJ. */
+export const COLOR: Record<Label, string> = { intro: '#c98500', buildup: '#d95926', drop: '#3987e5', breakdown: '#199e70', outro: '#d55181' };
 
 export const LANES = ['loud', 'kick', 'bass', 'hihat', 'vocal', 'instruments'] as const;
 export type Lane = (typeof LANES)[number];

@@ -4,7 +4,7 @@ import { mkdir, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/pro
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { Grid } from '../core/types';
-import { UserError } from './server';
+import { UserError } from './userError';
 
 /** Exact excerpts of a track as WAV files, in a folder with a size limit. */
 export interface Clips {

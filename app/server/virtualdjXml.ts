@@ -1,6 +1,5 @@
 import { barTime } from '../core/bars';
-import type { Grid, Label, Section } from '../core/types';
-import { COLOR } from '../web/draw/strip';
+import { COLOR, type Grid, type Label, type Section } from '../core/types';
 
 /**
  * Calculations on the text of the VirtualDJ files. A change touches only the text of one song,

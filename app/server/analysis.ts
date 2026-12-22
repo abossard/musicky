@@ -5,7 +5,7 @@ import type { Accuracy, JobName, JobStatus, Probe, Round } from '../core/types';
 import type { Config } from './config';
 import type { Events } from './events';
 import { createPythonService } from './python';
-import { UserError } from './server';
+import { UserError } from './userError';
 
 /** The Python side: jobs that analyse music, and the review rounds that measure and improve the accuracy. */
 export interface Analysis {

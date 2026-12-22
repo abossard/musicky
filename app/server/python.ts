@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
-import { UserError } from './server';
+import { UserError } from './userError';
 
 /** The Python service. It starts with the first request. When it dies, the next request starts it again. */
 export interface PythonService {

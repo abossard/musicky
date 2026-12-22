@@ -8,7 +8,7 @@ import { listFolder } from './folders';
 import type { LibraryStore } from './library';
 import { readCover } from './mp3';
 import { sendFile } from './sendFile';
-import { UserError } from './server';
+import { UserError } from './userError';
 
 interface OneTrack {
   Params: { id: TrackId };
