@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { barAt } from '../../../core/bars';
 import type { Grid, Probe, Track } from '../../../core/types';
 import { Canvas } from '../../Canvas';
@@ -86,7 +86,8 @@ function marksOf(probe: Probe, grid: Grid) {
 /** A line that follows the sound. It moves without a new render. */
 function Playhead({ grid, range: [from, to] }: { grid: Grid; range: [number, number] }) {
   const line = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // A layout effect ends together with the line, so no frame comes after it.
+  useLayoutEffect(() => {
     let frame = 0;
     const move = () => {
       const share = (barAt(grid, player.time()) - from) / (to - from);
