@@ -73,7 +73,7 @@ const COST = {
   /** The song leaves before the floor knows it. */
   short: 3,
   /** At the end: for the part of the wished length that is missing or too much. A route with some bad steps is better than half a route. */
-  length: 40,
+  length: 80,
   /** The random part that makes a different route. */
   variant: 1.2,
 };

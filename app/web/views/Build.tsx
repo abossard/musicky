@@ -16,7 +16,7 @@ import { BuildHead, type Mode } from './build/BuildHead';
 import { DraftForm } from './build/DraftForm';
 import { EmptySet } from './build/EmptySet';
 import { ListView } from './build/ListView';
-import { isLive, useLive } from './build/live/live';
+import { isLive, keepFor, useLive } from './build/live/live';
 import { LiveBar } from './build/live/LiveBar';
 import { onRoute, trackList } from './build/order';
 import { deadEndsOf } from './build/river/content';
@@ -39,7 +39,7 @@ const MODE_KEY = 'musicky.build.mode';
 const modeAtStart = (): Mode => (localStorage.getItem(MODE_KEY) === 'list' ? 'list' : 'river');
 
 function SetWork() {
-  const { name, state } = useStore((s) => s.session);
+  const { id, name, state } = useStore((s) => s.session);
   const byId = useStore((s) => s.byId);
   const graph = useStore((s) => s.graph);
   const pair = useStore((s) => s.change);
@@ -58,6 +58,7 @@ function SetWork() {
   const ends = useMemo(() => deadEndsOf({ phases: state.phases, set: state.set, tracks: byId, graph }), [state.phases, state.set, byId, graph]);
   const planning = usePlanning(shaping, state, byId, songGraph);
 
+  useEffect(() => keepFor(id), [id]);
   // A song that left the set has no focus.
   const present = song && (inSet.has(song) || pair) ? song : null;
   useEffect(() => {

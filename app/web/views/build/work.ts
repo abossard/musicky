@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { newLink, type Link } from '../../../core/graph';
 import { count, routeOf } from '../../../core/session';
-import type { Action, OneAction, TrackId } from '../../../core/types';
+import type { OneAction, TrackId } from '../../../core/types';
 import { notify } from '../../notice';
 import { player } from '../../player';
 import { act, getState, load, lookAt } from '../../store';
@@ -17,13 +17,13 @@ interface Work {
   /** The song in focus. Null: the last song of the route is the one that goes on. */
   song: TrackId | null;
   energy: Energy;
-  /** The person goes through the changes that nobody heard yet. `done` counts them. */
-  tour: { done: number } | null;
+  /** The person goes through the changes that nobody heard yet. */
+  tour: boolean;
   /** The person makes a route: its length and its energy line are open. */
   shaping: boolean;
 }
 
-let work: Work = { song: null, energy: 'same', tour: null, shaping: false };
+let work: Work = { song: null, energy: 'same', tour: false, shaping: false };
 const listeners = new Set<() => void>();
 
 function update(change: Partial<Work>) {
@@ -51,7 +51,7 @@ export const focusOf = (song: TrackId | null, pair: Pair | null): Focus =>
 export function setFocus(focus: Focus) {
   if (focus.is === 'way') return hear({ from: focus.from, to: focus.to }, focus.from);
   lookAt(null);
-  update({ song: focus.is === 'song' ? focus.song : null, tour: null });
+  update({ song: focus.is === 'song' ? focus.song : null, tour: false });
   if (focus.is === 'song') load(focus.song);
 }
 
@@ -59,7 +59,7 @@ export function setFocus(focus: Focus) {
 export function focusOn(song: TrackId | null) {
   if (song === work.song) return;
   if (getState().change) lookAt(null);
-  update({ song, tour: null });
+  update({ song, tour: false });
 }
 
 export const setEnergy = (energy: Energy) => update({ energy });
@@ -67,7 +67,7 @@ export const setEnergy = (energy: Energy) => update({ energy });
 /** Open or close the wish for the route. The person looks at the full route then, not at one song. */
 export function shape(shaping: boolean) {
   if (shaping) lookAt(null);
-  update({ shaping, ...(shaping && { song: null, tour: null }) });
+  update({ shaping, ...(shaping && { song: null, tour: false }) });
 }
 
 /** Put the pair in focus and play how one song goes into the other one. In the live mode, the song that plays goes there at the next phrase. */
@@ -86,7 +86,7 @@ export function playLive() {
   let last = work.song;
   live.start(first, (pair) => {
     if (work.song === last) {
-      update({ song: pair.from, tour: null });
+      update({ song: pair.from, tour: false });
       lookAt(pair);
       last = pair.from;
     }
@@ -110,10 +110,10 @@ export function hearOrStop(pair: Pair) {
   else play(pair);
 }
 
-/** Is there a pair in focus? The deck shows it again when it goes away. */
+/** No pair is in focus, so the deck shows its track again. */
 export function closeChange() {
   lookAt(null);
-  update({ tour: null });
+  update({ tour: false });
 }
 
 const nameOf = (id: TrackId) => trackOf(id)?.title ?? 'a song';
@@ -156,7 +156,7 @@ export function route(pair: Pair) {
 export function goOn(pair: Pair) {
   const { session, graph } = getState();
   const action = linkAndGoOn(session.state, graph, pair, `link ${nameOf(pair.from)} into ${nameOf(pair.to)}`);
-  if (action) act(action as Action);
+  if (action) act(action);
   if (work.tour) return nextInTour(pair);
   if (live.playsNow(pair.from)) return live.take(pair.to);
   lookAt(null);
@@ -173,7 +173,7 @@ export function add(from: TrackId, id: TrackId) {
 export function startTour() {
   const [first] = openSteps(getState().session.state, getState().graph);
   if (!first) return;
-  update({ tour: { done: 0 } });
+  update({ tour: true });
   hear(first, first.from);
 }
 
@@ -182,12 +182,7 @@ export function nextInTour(pair: Pair) {
   const { session, graph } = getState();
   const route = routeIds();
   const next = openSteps(session.state, graph).find((step) => route.indexOf(step.from) > route.indexOf(pair.from));
-  if (next) {
-    update({ tour: { done: (work.tour?.done ?? 0) + 1 } });
-    return hear(next, next.from);
-  }
+  if (next) return hear(next, next.from);
   closeChange();
   notify('You heard all changes of the route.');
 }
-
-export { samePair };

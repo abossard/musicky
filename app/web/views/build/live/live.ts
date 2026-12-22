@@ -24,6 +24,8 @@ let stage: Stage = { live: OFF, coming: null };
 /** The next bar where the sound asks for the way. While a change plays, it is in the second song. */
 let ahead: { track: Track; bar: number } | null = null;
 let onComing: (pair: Pair) => void = () => undefined;
+/** The live mode belongs to the route of one session. */
+let session = 0;
 const listeners = new Set<() => void>();
 const subscribe = (f: () => void) => {
   listeners.add(f);
@@ -34,8 +36,8 @@ export const isLive = () => stage.live.is === 'on';
 export const playsNow = (id: TrackId) => stage.live.is === 'on' && stage.live.trail.at(-1) === id;
 
 const wayAt = ({ track, bar }: { track: Track; bar: number }) => {
-  const { session, byId, graph } = getState();
-  return wayFrom(stage.live, track, bar, { route: routeOf(session.state.set).map((s) => s.id), byId, graph });
+  const { session: { id, state }, byId, graph } = getState();
+  return id === session ? wayFrom(stage.live, track, bar, { route: routeOf(state.set).map((s) => s.id), byId, graph }) : null;
 };
 
 function show(live: Live, coming: ComingChange | null) {
@@ -62,6 +64,7 @@ function send(event: LiveEvent) {
 /** Play the route from this song on. `onChange` hears about each new pair of songs. */
 export function start(track: Track, onChange: (pair: Pair) => void) {
   onComing = onChange;
+  session = getState().session.id;
   ahead = { track, bar: 0 };
   stage = { live: OFF, coming: null };
   send({ type: 'start', song: track.id });
@@ -99,6 +102,13 @@ export function stop() {
 }
 
 export const close = () => send({ type: 'close' });
+
+/** The person works on this session now. The live mode of a different one ends. */
+export function keepFor(id: number) {
+  if (stage.live.is === 'off' || id === session) return;
+  stop();
+  close();
+}
 
 /** Seconds until the next song comes in. Null: there is no next song, or it is in already. */
 export function secondsLeft(): number | null {

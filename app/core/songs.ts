@@ -13,6 +13,20 @@ export function songName(t: Track): string {
   return letters(`${artist} ${title.trim() || t.title}`);
 }
 
+/** The first tracks of a list, without a song that is in use. A song with two versions comes one time. */
+export function firstSongs<T extends { track: Track }>(list: Iterable<T>, used: Iterable<string>, count: number): T[] {
+  const names = new Set(used);
+  const found: T[] = [];
+  for (const item of list) {
+    if (found.length === count) break;
+    const name = songName(item.track);
+    if (names.has(name)) continue;
+    names.add(name);
+    found.push(item);
+  }
+  return found;
+}
+
 const COPY_SECONDS = 2;
 
 /** Of each group of file copies, only one track stays: the one in `keep`, else one with a file, else one that VirtualDJ knows. */

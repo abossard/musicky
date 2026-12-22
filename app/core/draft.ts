@@ -1,5 +1,5 @@
 import { byFit, type Fit } from './fit';
-import { songName } from './songs';
+import { firstSongs, songName } from './songs';
 import type { Track } from './types';
 
 export interface Suggestion {
@@ -9,12 +9,7 @@ export interface Suggestion {
 
 /** The best tracks to play after `from`, without a song that is already in use. */
 export function suggest(from: Track, pool: Track[], used: Track[], wantedEnergy: number, count: number): Suggestion[] {
-  const names = new Set([from, ...used].map(songName));
-  const isNew = ({ track }: Suggestion) => {
-    const name = songName(track);
-    return !names.has(name) && names.add(name);
-  };
-  return byFit(from, pool.filter((t) => !t.missing), wantedEnergy).filter(isNew).slice(0, count);
+  return firstSongs(byFit(from, pool.filter((t) => !t.missing), wantedEnergy), [from, ...used].map(songName), count);
 }
 
 /** Energy goal for each place in a set of `count` tracks: a slow rise, the top in the middle of the phase "peak", a soft landing. Without this phase, the top is at three quarters. */

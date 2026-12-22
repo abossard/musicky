@@ -1,6 +1,6 @@
 import { strengthOf } from './energy';
 import { byFit, energyOf, fit, type Fit } from './fit';
-import { songName } from './songs';
+import { firstSongs, songName } from './songs';
 import type { Track, TrackId } from './types';
 
 /**
@@ -76,22 +76,17 @@ const STEP = 0.4;
 /** The ways on from a song: the linked songs first, then songs of the set that fit, then new ones. */
 export function waysOn(from: Track, { graph, set, library, played, energy }: WaysWish): Way[] {
   const inSet = new Set(set.map((t) => t.id));
-  const linked = graph.out(from.id).map((l) => l.to);
   const byId = new Map([...library, ...set].map((t) => [t.id, t]));
-  const names = new Set([from, ...played, ...linked.flatMap((id) => byId.get(id) ?? [])].map(songName));
-  const isNew = ({ track }: { track: Track }) => {
-    const name = songName(track);
-    return !names.has(name) && names.add(name);
-  };
+  const linked = graph.out(from.id).flatMap((l) => byId.get(l.to) ?? []);
+  const used = [from, ...played, ...linked].map(songName);
   const side = { calmer: -1, same: 0, more: 1 }[energy];
   const strength = strengthOf(from);
   const fits = (track: Track) => !track.missing && (!side || (strengthOf(track) - strength) * side >= STEP);
   const best = (pool: Track[]) => byFit(from, pool.filter(fits), energyOf(from) + side);
-  const ways = (found: { track: Track; fit: Fit }[], of: Way['of']): Way[] => found.map((way) => ({ ...way, link: null, of }));
   // A song of the set has its place already, so it is only a way when it fits well.
-  const near = best(set).filter((s) => s.fit.good && isNew(s)).slice(0, FROM_SET);
-  const setNames = new Set(set.map(songName));
-  const fresh = best(library.filter((t) => !inSet.has(t.id))).filter((s) => !setNames.has(songName(s.track)) && isNew(s)).slice(0, NEW);
+  const near = firstSongs(best(set).filter((s) => s.fit.good), used, FROM_SET);
+  const fresh = firstSongs(best(library.filter((t) => !inSet.has(t.id))), [...used, ...set.map(songName)], NEW);
+  const ways = (found: { track: Track; fit: Fit }[], of: Way['of']): Way[] => found.map((way) => ({ ...way, link: null, of }));
   return [
     ...graph.out(from.id).flatMap((link): Way[] => {
       const track = byId.get(link.to);
