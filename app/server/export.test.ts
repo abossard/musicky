@@ -1,4 +1,4 @@
-import { appendFileSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import type { ExportTargets } from '../core/types';
@@ -112,14 +112,15 @@ test('a second export writes only what changed, and it replaces only the cues of
 });
 
 test('one bad file does not stop the others, and undo does not touch a file that changed later', async () => {
-  const { id, tracks, paths, exporter, music, virtualDjDir } = await start('bad');
+  const { id, tracks, paths, exporter, home, music, virtualDjDir } = await start('bad');
   rmSync(paths[1]);
   const before = look(music, virtualDjDir);
   expect((await exporter.plan(id)).changes[1]).toMatchObject({ blocked: 'The file is not at its place.', upToDate: false, virtualDj: [] });
-  const runs = await Promise.allSettled([exporter.run(id), exporter.run(id)]);
-  expect(runs).toMatchObject([
+  const listDuringWrite = vi.waitUntil(() => existsSync(join(home, 'backups')), { interval: 1 }).then(() => exporter.runs(id));
+  expect(await Promise.allSettled([exporter.run(id), exporter.run(id), listDuringWrite])).toMatchObject([
     { value: { written: 2, failed: [{ id: tracks[1].id, reason: 'The file is not at its place.' }] } },
     { reason: { statusCode: 409 } },
+    { value: [] },
   ]);
 
   const { before: old, after } = await previewMp3(paths[0], { tags: ['other'] });

@@ -18,6 +18,7 @@ import { changeVirtualDj, chooseListName, isVirtualDjOpen, readVirtualDj, sectio
 export interface Exporter {
   plan(session: number): Promise<ExportPlan>;
   run(session: number): Promise<ExportRun>;
+  /** The complete runs, the newest first. */
   runs(session: number): ExportRun[];
   /** Files that a different program changed after the export stay as they are. They are in `failed`. */
   undo(run: number): Promise<ExportRun>;
@@ -96,12 +97,14 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
   const toRun = (row: RunRow): ExportRun => ({ ...JSON.parse(row.result), id: row.id, undone: row.undone === 1 });
 
   let working: Promise<unknown> | null = null;
+  /** The run that is not complete yet. */
+  let writing: number | null = null;
   async function alone<T>(work: () => Promise<T>): Promise<T> {
     if (working) throw new UserError('Musicky still writes an export. Wait until it is complete.', 409);
     try {
       return await (working = work());
     } finally {
-      working = null;
+      working = writing = null;
     }
   }
 
@@ -180,6 +183,7 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
     const folder = join(config.home, 'backups', at.toISOString().replace(/\W/g, '-'));
     const started: Omit<ExportRun, 'id'> = { at: at.toISOString(), list: plan.list, written: 0, failed: [], undone: false };
     const id = Number(addRun.run(session, started.at, plan.list, JSON.stringify(started), folder).lastInsertRowid);
+    writing = id;
     const attempt = (owner: string, work: Promise<void>) => work.then(() => [], (error): Failure[] => [{ id: owner, reason: reasonOf(error) }]);
 
     const failed = (await forEach(items, (item) => attempt(item.id, writeTrack(folder, item)))).flat();
@@ -223,7 +227,7 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
         if (plan.changes.every((c) => c.upToDate)) throw new UserError(plan.changes.length ? 'All files are up to date.' : 'The set has no tracks.', 409);
         return write(session, at, prepared);
       }),
-    runs: (session) => runsOf.all(session).map(toRun),
+    runs: (session) => runsOf.all(session).filter((row) => row.id !== writing).map(toRun),
     undo: (run) =>
       alone(async () => {
         const row = oneRun.get(run);
