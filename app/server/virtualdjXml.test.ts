@@ -10,11 +10,11 @@ const MOVED = { ...DROP, time: 20.25 };
 const written = (time: string, number: number) => `  <Poi Name="Drop 1" Pos="${time}" Num="${number}" Color="4281960421" Type="cue" />\r\n`;
 
 test.each<[string, string, Cue[], Cue[], string]>([
-  ['after the cues of the person', poi('Cue 1', '1.5', 1) + poi('Mine', '3', 4) + GRID_MARK, [DROP], [], poi('Cue 1', '1.5', 1) + poi('Mine', '3', 4) + written('16.250000', 5) + GRID_MARK],
-  ['before the other marks when there are no cues', GRID_MARK, [DROP], [], written('16.250000', 1) + GRID_MARK],
-  ['in a song without marks', '  <Comment>1\n2</Comment>\r\n', [DROP], [], '  <Comment>1\n2</Comment>\r\n' + written('16.250000', 1)],
-  ['in the place of the old cues of Musicky', poi('Cue 1', '1.5', 1) + written('16.2500', 2) + GRID_MARK, [MOVED], [DROP], poi('Cue 1', '1.5', 1) + written('20.250000', 2) + GRID_MARK],
-  ['and a cue that the person moved stays', poi('Cue 1', '1.5', 1) + written('17.9', 2), [DROP], [DROP], poi('Cue 1', '1.5', 1) + written('17.9', 2) + written('16.250000', 3)],
+  ['after the cues of the person', poi('Cue 1', '1.5', 1) + poi('Mine', '3', 4) + GRID_MARK, [DROP], [], poi('Cue 1', '1.5', 1) + poi('Mine', '3', 4) + written('16.250', 5) + GRID_MARK],
+  ['before the other marks when there are no cues', GRID_MARK, [DROP], [], written('16.250', 1) + GRID_MARK],
+  ['in a song without marks', '  <Comment>1\n2</Comment>\r\n', [DROP], [], '  <Comment>1\n2</Comment>\r\n' + written('16.250', 1)],
+  ['in the place of the old cues of Musicky', poi('Cue 1', '1.5', 1) + written('16.2500', 2) + GRID_MARK, [MOVED], [DROP], poi('Cue 1', '1.5', 1) + written('20.250', 2) + GRID_MARK],
+  ['and a cue that the person moved stays', poi('Cue 1', '1.5', 1) + written('17.9', 2), [DROP], [DROP], poi('Cue 1', '1.5', 1) + written('17.9', 2) + written('16.250', 3)],
   ['but nothing changes when the cues are there already', poi('Cue 1', '1.5', 1) + written('16.2499', 2), [DROP], [DROP], poi('Cue 1', '1.5', 1) + written('16.2499', 2)],
 ])('the section cues go %s', (_, before, wanted, ours, after) => {
   expect(changeSong(OPEN + before + CLOSE, { cues: { wanted, ours } })).toBe(OPEN + after + CLOSE);
@@ -23,8 +23,8 @@ test.each<[string, string, Cue[], Cue[], string]>([
 const SCAN = '  <Scan Version="801" Bpm="0.50" Phase="8.25" AltBpm="0.750" Key="Am" Flag="32768" />\r\n';
 const FLUID = SCAN.replace(' />', ' BeatGrid="9482[0.02:2,0.50841][1.04:6]" />');
 test.each<[string, string, string]>([
-  ['in both places', SCAN + poi('Cue 1', '1.5', 1) + GRID_MARK, SCAN.replace('0.50', '0.480000').replace('8.25', '8.750000') + poi('Cue 1', '1.5', 1) + GRID_MARK.replace('0.25', '8.750000')],
-  ['in a mark without a position', SCAN + GRID_MARK.replace(' Pos="0.25"', ''), SCAN.replace('0.50', '0.480000').replace('8.25', '8.750000') + GRID_MARK.replace('0.25', '8.750000')],
+  ['in both places', SCAN + poi('Cue 1', '1.5', 1) + GRID_MARK, SCAN.replace('0.50', '0.480').replace('8.25', '8.750') + poi('Cue 1', '1.5', 1) + GRID_MARK.replace('0.25', '8.750')],
+  ['in a mark without a position', SCAN + GRID_MARK.replace(' Pos="0.25"', ''), SCAN.replace('0.50', '0.480').replace('8.25', '8.750') + GRID_MARK.replace('0.25', '8.750')],
   ['but not when it follows a tempo that changes', FLUID + GRID_MARK, FLUID + GRID_MARK],
   ['but not in a song without a beat grid', '', ''],
 ])('the beat grid changes %s', (_, before, after) => {

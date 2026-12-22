@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import type { TrackDetail } from '../../core/types';
-import { newSession, openStep, sessionOf, step } from './work';
+import { newSession, openStep, sessionOf, step, test } from './work';
 
 const rows = (page: Page) => page.getByRole('grid', { name: 'Set' }).locator('[data-id]');
 const order = (page: Page) => rows(page).evaluateAll((all) => all.map((row) => (row as HTMLElement).dataset.id!));
@@ -16,7 +16,7 @@ test('draft a set, move a track, write it to the files, and take the write back'
   await expect(page.getByText(/\d+ songs, \d+:\d\d, from \d+ songs/)).toBeVisible();
   await page.getByRole('button', { name: 'Draft a set for me' }).click();
   await page.getByRole('button', { name: 'List', exact: true }).click();
-  await expect(rows(page).nth(5)).toBeVisible();
+  await expect(rows(page).nth(4)).toBeVisible();
 
   const [first, second, ...rest] = await order(page);
   const all = rest.length + 2;

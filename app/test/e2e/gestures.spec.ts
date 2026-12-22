@@ -1,6 +1,7 @@
-import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import { expect, type CDPSession, type Page } from '@playwright/test';
 import type { Library } from '../../core/types';
 import { toScreen, WHOLE } from '../../web/views/explore/camera';
+import { clearSongs, libraryOf, test } from './work';
 
 test.use({ hasTouch: true });
 test.skip(({ browserName, isMobile }) => browserName !== 'chromium' || isMobile, 'Only Chromium can make these gestures in a test.');
@@ -12,7 +13,7 @@ const pinch = (cdp: CDPSession, at: { x: number; y: number }, scaleFactor: numbe
 
 for (const device of ['touchpad', 'touch'] as const) {
   test(`the map moves and zooms around the fingers: ${device}`, async ({ page, request, context }) => {
-    const { tracks } = (await (await request.get('/api/library')).json()) as Library;
+    const { tracks } = await libraryOf(request);
     await page.goto('/#explore');
     const map = page.getByRole('img', { name: /Sound map/ });
     const box = (await map.boundingBox())!;
@@ -46,10 +47,12 @@ for (const device of ['touchpad', 'touch'] as const) {
   });
 }
 
-test('the detail in the deck moves and zooms without a jump of the sound, a tap plays from there, and a finger moves the playhead on the full track', async ({ page, context }) => {
+test('the detail in the deck moves and zooms without a jump of the sound, a tap plays from there, and a finger moves the playhead on the full track', async ({ page, request, context }) => {
+  const [{ title }] = clearSongs((await libraryOf(request)).tracks);
   await page.goto('/#explore');
   const stop = page.getByRole('button', { name: 'Stop', exact: true });
-  await page.locator('.result').filter({ hasText: 'Untergrund' }).click();
+  await page.getByRole('searchbox', { name: 'Search' }).fill(title);
+  await page.locator('.result').filter({ hasText: title }).click();
   await stop.click();
   const cdp = await context.newCDPSession(page);
   const picture = page.getByRole('slider', { name: 'Place in the track' });

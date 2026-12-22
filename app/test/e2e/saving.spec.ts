@@ -1,14 +1,17 @@
-import { expect, test } from '@playwright/test';
-import { add, inSet, newSession, openStep, sessionOf } from './work';
+import { expect } from '@playwright/test';
+import { add, clearSongs, inSet, libraryOf, newSession, openStep, sessionOf, test } from './work';
 
 const ACTIONS = '**/api/sessions/*/actions';
+let one: string;
+let other: string;
+test.beforeEach(async ({ request }) => void ([one, other] = clearSongs((await libraryOf(request)).tracks).map((t) => t.title)));
 
 test('changes wait while the server does not answer, and nothing is lost', async ({ page, request }) => {
   const { id } = await newSession(request, 'Server away');
   await openStep(page, id, 'explore');
   await page.route(ACTIONS, (route) => route.abort());
-  await add(page, 'Untergrund');
-  await add(page, 'Morning Ferry');
+  await add(page, one);
+  await add(page, other);
   await expect(page.getByRole('alert')).toContainText('2 changes are not saved yet');
   await inSet(page, 2);
 
@@ -20,30 +23,30 @@ test('changes wait while the server does not answer, and nothing is lost', async
 
 test('two windows with one session show each change at once', async ({ page, context, request }) => {
   const { id } = await newSession(request, 'Live windows');
-  const other = await context.newPage();
+  const second = await context.newPage();
   await openStep(page, id, 'explore');
-  await openStep(other, id, 'explore');
-  await inSet(other, 0);
-  await add(page, 'Untergrund');
-  await inSet(other, 1);
-  await add(other, 'Morning Ferry');
+  await openStep(second, id, 'explore');
+  await inSet(second, 0);
+  await add(page, one);
+  await inSet(second, 1);
+  await add(second, other);
   await inSet(page, 2);
   await page.getByRole('button', { name: /^Undo/ }).click();
-  await inSet(other, 1);
+  await inSet(second, 1);
 });
 
 test('a window that missed a change keeps the changes of both', async ({ page, context, request }) => {
   const { id } = await newSession(request, 'Two windows');
-  const other = await context.newPage();
-  await other.route('**/api/events', (route) => route.abort());
+  const second = await context.newPage();
+  await second.route('**/api/events', (route) => route.abort());
   await openStep(page, id, 'explore');
-  await openStep(other, id, 'explore');
-  await inSet(other, 0);
-  await add(page, 'Untergrund');
+  await openStep(second, id, 'explore');
+  await inSet(second, 0);
+  await add(page, one);
   await inSet(page, 1);
-  await add(other, 'Morning Ferry');
-  await expect(other.getByText('changed in a different window')).toBeVisible();
-  await inSet(other, 2);
+  await add(second, other);
+  await expect(second.getByText('changed in a different window')).toBeVisible();
+  await inSet(second, 2);
   await expect.poll(async () => (await sessionOf(request, id)).state.set.length).toBe(2);
 });
 
@@ -56,7 +59,7 @@ test('a change while a different session opens stays in its own session', async 
   await page.route(ACTIONS, later(500));
   await page.getByRole('button', { name: /^Session Slow first/ }).click();
   await page.getByRole('button', { name: /^Slow second/ }).first().click();
-  await add(page, 'Untergrund');
+  await add(page, one);
   await expect(page.getByRole('button', { name: /^Session Slow second/ })).toBeVisible();
   await expect.poll(async () => (await sessionOf(request, first.id)).state.set.length).toBe(1);
   await expect(page.getByRole('button', { name: /^Session Slow second/ })).toBeVisible();

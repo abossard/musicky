@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { changeGrid, changeSections } from '../../core/edits';
 import { newLink } from '../../core/graph';
-import type { Action, Library, TrackDetail } from '../../core/types';
-import { newSession, openStep, sessionOf } from './work';
+import type { Action, Track, TrackDetail } from '../../core/types';
+import { clearSongs, libraryOf, newSession, openStep, sessionOf, test } from './work';
 
 /** Three files with a check of the sound, on a computer that can be busy, in milliseconds. */
 const WRITE = 30_000;
@@ -14,8 +14,8 @@ test('the plan says what the person changed, the write puts it into the files an
     const { step } = await sessionOf(request, session.id);
     await request.post(`/api/sessions/${session.id}/actions`, { data: { action, step } });
   };
-  const { tracks } = (await (await request.get('/api/library')).json()) as Library;
-  const [first, second, third] = tracks.filter((t) => t.inVirtualDj && t.sections.length > 3);
+  const isSteady = (t: Track) => t.virtualDjGrid != null && Math.abs(t.virtualDjGrid.bpm - t.grid.bpm) < 0.1;
+  const [first, second, third] = clearSongs((await libraryOf(request)).tracks).filter((t) => isSteady(t) && t.sections.length > 3);
   await act({ type: 'add', ids: [first.id, second.id, third.id], phase: 'peak' });
   await act({ type: 'aside', ids: [third.id], aside: true });
   await act({ type: 'edit', edits: { [first.id]: { grid: changeGrid(first.grid, { beats: 2 }), sections: changeSections(first, { type: 'split', bar: 1, label: 'breakdown' }) } } });

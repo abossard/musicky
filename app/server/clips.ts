@@ -39,14 +39,18 @@ function click(accent: boolean): Float32Array {
   return Float32Array.from({ length: 0.03 * RATE }, (_, i) => volume * Math.exp(-i / (0.006 * RATE)) * Math.sin((2 * Math.PI * pitch * i) / RATE));
 }
 
+/** An excerpt that starts on a bar can start a moment after it, because the browser rounds the time. This bar still gets its click. */
+const MOMENT = 0.002;
+
 /** The sound with a click on each beat. `from` is the time of the first sample in the track. */
 export function withClicks(sound: Buffer, grid: Grid, from: number): Buffer {
   const frames = sound.length / 2 / CHANNELS;
   const clicks = new Float32Array(frames);
   const [accent, plain] = [click(true), click(false)];
   const start = (beat: number) => Math.round((grid.firstDownbeat + beat * grid.period - from) * RATE);
-  for (let beat = Math.ceil((from - grid.firstDownbeat) / grid.period); start(beat) < frames; beat++) {
-    clicks.set((beat % 4 === 0 ? accent : plain).subarray(0, frames - start(beat)), start(beat));
+  for (let beat = Math.ceil((from - MOMENT - grid.firstDownbeat) / grid.period); start(beat) < frames; beat++) {
+    const at = Math.max(0, start(beat));
+    clicks.set((beat % 4 === 0 ? accent : plain).subarray(0, frames - at), at);
   }
   const mixed = Buffer.allocUnsafe(sound.length);
   for (let i = 0; i < sound.length / 2; i++) {

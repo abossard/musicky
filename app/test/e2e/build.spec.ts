@@ -1,7 +1,7 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { routeOf } from '../../core/session';
 import type { PersonLayer } from '../../core/types';
-import { newSession, openStep, sessionOf } from './work';
+import { newSession, openStep, sessionOf, test } from './work';
 
 test.skip(({ isMobile }) => isMobile, 'The mouse and the keys of this test need a wide screen.');
 

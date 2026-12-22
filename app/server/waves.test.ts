@@ -1,10 +1,11 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { cp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { Library, ServerEvent, TrackId } from '../core/types';
-import { writeCurves } from '../test/fixtures/curves';
+import { noRealMusic, realCurve } from '../test/fixtures/real-library';
 import { readConfig } from './config';
 import type { LibraryStore } from './library';
 import { UserError } from './userError';
@@ -31,7 +32,7 @@ let server: FastifyInstance;
 let sent: ServerEvent[];
 let wave: string;
 const answers: Record<TrackId, () => Promise<void>> = {
-  good: async () => writeCurves(waveFile(folder, 'good'), { seconds: 2 }),
+  good: async () => cp(await realCurve(), waveFile(folder, 'good'), { recursive: true }),
   damaged: () => Promise.reject(new UserError('Musicky cannot draw this waveform.', 422)),
 };
 
@@ -50,12 +51,12 @@ afterEach(async () => {
 
 const ask = (id: TrackId, v = wave) => server.inject(`/api/tracks/${id}/wave?v=${v}`);
 
-test('the first question starts the work, a message says that it is ready, and the browser keeps the answer', async () => {
+test.skipIf(noRealMusic())('the first question starts the work, a message says that it is ready, and the browser keeps the answer', async () => {
   const early = await ask('good');
   expect([early.statusCode, early.json().message, early.headers['cache-control']]).toEqual([404, 'Musicky makes the waveform of this track now. It is ready in some seconds.', 'no-store']);
   await expect.poll(() => sent).toEqual([{ type: 'wave', id: 'good' }]);
   const ready = await ask('good');
-  expect([ready.statusCode, ready.rawPayload.length, ready.headers['cache-control']]).toEqual([200, 16 + 300 * 10, 'private, max-age=31536000, immutable']);
+  expect([ready.statusCode, ready.rawPayload.length, ready.headers['cache-control']]).toEqual([200, statSync(await realCurve()).size, 'private, max-age=31536000, immutable']);
   expect((await ask('good', 'v1')).headers['cache-control']).toBe('no-cache');
 });
 

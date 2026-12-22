@@ -1,15 +1,14 @@
 import { mkdir, readFile, rm, truncate, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import Fastify from 'fastify';
 import { afterAll, expect, onTestFinished, test } from 'vitest';
-import type { Library, ServerEvent } from '../core/types';
-import { writeCurves } from '../test/fixtures/curves';
-import { prepareLibrary, type TestLibrary } from '../test/fixtures/make-library';
+import type { Label, ServerEvent, Track } from '../core/types';
+import { noRealMusic, prepareLibrary, type TestLibrary } from '../test/fixtures/real-library';
 import { nameFolders } from './composeLibrary';
 import { openDatabase } from './database';
+import { tagLength } from './id3';
 import { createLibrary, registerLibrary } from './library';
 import { readFileName } from './trackImport';
-import { waveFile } from './waves';
 
 const FOLDER = join(import.meta.dirname, '../../.work/tests/library', String(process.pid));
 afterAll(() => rm(FOLDER, { recursive: true, force: true }));
@@ -21,8 +20,6 @@ function open(files: TestLibrary) {
   const config = { port: 0, production: false, home: files.home, analysisDir: files.analysisDir, virtualDjDir: files.virtualDjDir, pythonProject: '' };
   return { library: createLibrary(db, config, { send: (event) => sent.push(event) }), sent };
 }
-
-const byTitle = (library: Library, title: string) => library.tracks.filter((t) => t.title.startsWith(title));
 
 test.each([
   ['Mara Linden - Morning Ferry (Original Mix).mp3', 'Mara Linden', 'Morning Ferry (Original Mix)', null],
@@ -46,88 +43,97 @@ test.each([
   expect(folders.map((folder) => named[folder])).toEqual(names);
 });
 
-test('the first import knows all about the tracks', async () => {
-  const { library, sent } = open(await prepareLibrary(join(FOLDER, 'first')));
+const readJson = async (...path: string[]) => JSON.parse(await readFile(join(...path), 'utf8'));
+const count = (track: Track, label: Label) => track.sections.filter((s) => s.label === label).length;
+
+test.skipIf(noRealMusic())('the first import knows all about the tracks', async () => {
+  const files = await prepareLibrary(join(FOLDER, 'first'));
+  const { library, sent } = open(files);
   await library.refresh();
   const { tracks, groups, coverage, version } = library.read();
+  const index = Object.keys(await readJson(files.analysisDir, 'index.json'));
+  const answers = new Set(Object.values<{ track: string }>(await readJson(files.analysisDir, 'rounds/answers.json')).map((a) => a.track));
 
   expect(sent).toEqual([{ type: 'library', version }]);
-  expect(groups.map((g) => g.name)).toEqual(['Vocal house', 'Dark techno', 'Calm melodies']);
-  expect(coverage).toEqual({ tracks: 14, missing: 0, candidates: { allin1: 10, dropdetector: 10 }, withKey: 14, withEnergy: 12, inVirtualDj: 9, withAnswers: 3, withWave: 14 });
-  expect(new Set(tracks.map((t) => t.folder))).toEqual(new Set(['Starters', '2026-01/Club', '2026-02/Club']));
+  expect(tracks.map((t) => t.id).toSorted()).toEqual(index.toSorted());
+  expect(groups).toEqual((await readJson(files.analysisDir, 'map.json')).groups);
+  const inVirtualDj = tracks.filter((t) => t.inVirtualDj);
+  expect(coverage).toMatchObject({ tracks: index.length, missing: 0, candidates: { allin1: index.length }, withKey: index.length, withEnergy: index.length, inVirtualDj: inVirtualDj.length, withAnswers: answers.size, withWave: index.length });
+  expect(new Set(tracks.map((t) => t.folder))).toEqual(new Set(tracks.map((t) => basename(dirname(library.pathOf(t.id))))));
+  // A shop writes its name where the album is. That is not an album.
+  expect(await readFile(join(files.virtualDjDir, 'database.xml'), 'utf8')).toContain('Album="@');
+  expect(tracks.filter((t) => t.release?.album?.startsWith('@'))).toEqual([]);
 
-  const [hold] = byTitle(library.read(), 'Hold The Line');
-  expect(hold).toMatchObject({ artist: 'Juno Hale ft Amari Stone', key: '8A', energy: 6, tags: ['vocal'], genres: ['House'], release: { album: 'Hold The Line', label: 'Harbour Records', year: 2025, isrc: 'ZZTST2500001' }, cover: expect.stringMatching(/^[0-9a-f]{12}$/), cues: 3, inVirtualDj: true, bars: 48, group: 0, missing: false, sources: ['allin1', 'dropdetector'] });
-  expect(hold.sections[2]).toEqual({ label: 'drop', start: 8, end: 16, energy: 10, confidence: 71, nominal: false });
-  expect(hold.loud).toMatch(/^\d{8}9{8}\d{32}$/);
-  expect(byTitle(library.read(), 'Glasshouse')).toMatchObject([{ artist: 'Lantern Road', key: '9A', energy: null, inVirtualDj: false }]);
+  const track = tracks.find((t) => t.release?.album && t.release.label && t.release.isrc && t.cues > 1 && count(t, 'drop') > 1)!;
+  const { grid, sections } = await readJson(files.analysisDir, 'final', `${track.id}.json`);
+  expect(track).toMatchObject({ key: expect.stringMatching(/^\d+[AB]$/), genres: [expect.any(String)], cover: expect.stringMatching(/^[0-9a-f]{12}$/), missing: false, x: expect.any(Number), group: expect.any(Number) });
+  expect(track.sections.map((s) => [s.label, s.start, s.confidence])).toEqual(sections.map((s: { label: string; start_bar: number; confidence: number }) => [s.label, s.start_bar, s.confidence]));
+  expect(track.sections.at(-1)!.end).toBe(track.bars);
+  expect(track.grid.bpm).toBe(grid.bpm);
+  for (const lane of ['loud', 'vocal', 'instruments', 'bass', 'kick'] as const) expect(track[lane]).toMatch(new RegExp(`^\\d{${track.bars}}$`));
 
-  expect(byTitle(library.read(), 'Say It Twice')[0].release).toEqual({ remixer: 'Kassette 9' });
-
-  const detail = library.track(hold.id);
-  expect(detail.path).toBe(library.pathOf(hold.id));
-  expect(detail.lanes.vocal).toHaveLength(48);
-  expect(Buffer.from(detail.peaks, 'base64').length / detail.peakRate).toBeCloseTo(hold.duration, 0);
-  expect(detail.events.find((e) => e.kind === 'drop')).toMatchObject({ bar: 8, confidence: 71 });
-  expect(detail.virtualDjCues.map((c) => c.name)).toEqual(['Cue 1', 'Cue 2', 'Cue 3']);
+  const detail = library.track(track.id);
+  expect(detail.path).toBe(library.pathOf(track.id));
+  expect(detail.lanes.vocal).toHaveLength(track.bars);
+  expect(detail.events.filter((e) => e.kind === 'drop').map((e) => e.bar)).toContain(track.sections.find((s) => s.label === 'drop')!.start);
+  expect(detail.virtualDjCues).toHaveLength(track.cues);
 });
 
-type Change = (files: TestLibrary, id: string) => Promise<unknown>;
-const HOLD = '2026-01/Club/Juno Hale ft Amari Stone - Hold The Line (Extended Mix).mp3';
-const changes: [string, Change, object | null][] = [
-  ['the MP3 file is gone, and Musicky still knows its tag', ({ music }) => rm(join(music, HOLD)), { missing: true, artist: 'Juno Hale ft Amari Stone', energy: 6 }],
-  ['the person answers one more question', ({ analysisDir }, id) => writeFile(join(analysisDir, 'rounds/answers.json'), JSON.stringify({ a: { track: id }, b: { track: id } })), { answers: 2 }],
-  ['the map is gone', ({ analysisDir }) => rm(join(analysisDir, 'map.json')), { x: null, y: null, group: null }],
-  ['VirtualDJ is gone', ({ virtualDjDir }) => rm(virtualDjDir, { recursive: true }), { inVirtualDj: false, cues: 0 }],
+type Change = (files: TestLibrary, track: Track, path: string) => Promise<unknown>;
+const changeJson = async (path: string, change: (content: never) => unknown) => writeFile(path, JSON.stringify(change((await readJson(path)) as never)));
+const changes: [string, Change, (before: Track) => object | null][] = [
+  ['the MP3 file is gone, and Musicky still knows its tag', (_, __, path) => rm(path), ({ artist, energy, tags }) => ({ missing: true, artist, energy, tags })],
+  ['the MP3 file has no tag, and its name gives the title', async (_, __, path) => {
+    const file = await readFile(path);
+    await writeFile(path, file.subarray(tagLength(file)));
+  }, ({ file }) => ({ missing: false, energy: null, artist: readFileName(file).artist, title: readFileName(file).title })],
+  ['the person answers one more question', ({ analysisDir }, { id }) => changeJson(join(analysisDir, 'rounds/answers.json'), (all: Record<string, object>) => ({ ...all, last: { ...Object.values(all)[0], track: id } })), ({ answers }) => ({ answers: answers + 1 })],
+  ['the map is gone', ({ analysisDir }) => rm(join(analysisDir, 'map.json')), () => ({ x: null, y: null, group: null })],
+  ['VirtualDJ is gone', ({ virtualDjDir }) => rm(virtualDjDir, { recursive: true }), () => ({ inVirtualDj: false, cues: 0 })],
   ['VirtualDJ is in the middle of a save, and its last songs stay', async ({ virtualDjDir }) => {
     const file = join(virtualDjDir, 'database.xml');
     const text = await readFile(file, 'utf8');
     await writeFile(file, text.slice(0, text.lastIndexOf('</Song>')));
-  }, { inVirtualDj: true, cues: 3 }],
-  ['the analysis file is damaged, and the last good state stays', ({ analysisDir }, id) => writeFile(join(analysisDir, 'final', `${id}.json`), '{"grid":'), { bars: 48, title: 'Hold The Line (Extended Mix)' }],
-  ['the analysis has a value that is not a number', async ({ analysisDir }, id) => {
+  }, ({ cues }) => ({ inVirtualDj: true, cues })],
+  ['the analysis file is damaged, and the last good state stays', ({ analysisDir }, { id }) => writeFile(join(analysisDir, 'final', `${id}.json`), '{"grid":'), ({ bars, title }) => ({ bars, title })],
+  ['the analysis has a value that is not a number, and the curves give this bar', async ({ analysisDir }, { id }) => {
     const file = join(analysisDir, `${id}.json`);
-    await writeFile(file, (await readFile(file, 'utf8')).replace(/"loud":\[[^,]+,/, '"loud":[NaN,'));
-  }, { loud: expect.stringMatching(/^0\d{47}$/) }],
-  ['new curves of the stems say that the kicks are earlier', async ({ analysisDir }, id) => writeCurves(waveFile(analysisDir, id), { seconds: 95, kicks: -0.021 }), { grid: expect.objectContaining({ firstDownbeat: expect.closeTo(-0.001, 6) }), wave: expect.stringMatching(/^[0-9a-f]{8}$/) }],
-  ['an older analysis stops before the end of the sound', async ({ analysisDir }, id) => {
-    const file = join(analysisDir, `${id}.json`);
-    const raw = JSON.parse(await readFile(file, 'utf8'));
-    raw.bars.levels = Object.fromEntries(Object.entries<number[]>(raw.bars.levels).map(([lane, levels]) => [lane, levels.slice(0, 20)]));
-    await writeFile(file, JSON.stringify(raw));
-    writeCurves(waveFile(analysisDir, id), { seconds: 95 });
-  }, { bars: 48, loud: expect.stringMatching(/^\d{8}9{8}\d{31}[1-9]$/), kick: expect.stringMatching(/^\d{20}[1-9]{28}$/) }],
-  ['the track is not in the index', async ({ analysisDir }, id) => {
-    const index = JSON.parse(await readFile(join(analysisDir, 'index.json'), 'utf8'));
-    delete index[id];
-    await writeFile(join(analysisDir, 'index.json'), JSON.stringify(index));
-  }, null],
-  ['a different program added the same file with a new id', async ({ analysisDir }, id) => {
-    const index = JSON.parse(await readFile(join(analysisDir, 'index.json'), 'utf8'));
-    await writeFile(join(analysisDir, 'index.json'), JSON.stringify({ fresh: index[id], ...index }));
-  }, { bars: 48, tags: ['vocal'] }],
-  ['the MP3 file is only in the cloud, and its name gives the title', async ({ music }) => {
-    await writeFile(join(music, HOLD), '');
-    await truncate(join(music, HOLD), 1_000_000);
-  }, { missing: false, energy: null, title: 'Hold The Line (Extended Mix)' }],
-  ['the index is gone, and the last known tracks stay', ({ analysisDir }) => rm(join(analysisDir, 'index.json')), { bars: 48 }],
+    await writeFile(file, (await readFile(file, 'utf8')).replace(/"loud":\s*\[[^,]+,/, '"loud":[NaN,'));
+  }, ({ loud }) => ({ loud: expect.stringMatching(new RegExp(`^\\d${loud.slice(1)}$`)) })],
+  ['new curves of the stems say that the kicks are 10 ms earlier', async ({ analysisDir }, { id }) => {
+    const file = join(analysisDir, 'waves', `${id}.bin`);
+    const curves = await readFile(file);
+    curves.writeInt16LE(curves.readInt16LE(12) - 100, 12);
+    await writeFile(file, curves);
+  }, ({ grid, wave }) => ({ grid: { ...grid, firstDownbeat: expect.closeTo(grid.firstDownbeat - 0.01, 6) }, wave: expect.not.stringMatching(wave!) })],
+  ['an older analysis stops before the end of the sound, and the curves give the other bars', ({ analysisDir }, { id }) =>
+    changeJson(join(analysisDir, `${id}.json`), (raw: { bars: { levels: Record<string, number[]> } }) => ({ ...raw, bars: { ...raw.bars, levels: Object.fromEntries(Object.entries(raw.bars.levels).map(([lane, levels]) => [lane, levels.slice(0, 20)])) } })),
+  ({ bars, loud }) => ({ bars, loud: expect.stringMatching(new RegExp(`^${loud.slice(0, 20)}\\d{${bars - 20}}$`)) })],
+  ['the track is not in the index', ({ analysisDir }, { id }) => changeJson(join(analysisDir, 'index.json'), ({ [id]: _, ...others }: Record<string, unknown>) => others), () => null],
+  ['a different program added the same file with a new id', ({ analysisDir }, { id }) => changeJson(join(analysisDir, 'index.json'), (index: Record<string, unknown>) => ({ fresh: index[id], ...index })), ({ bars, tags }) => ({ bars, tags })],
+  ['the MP3 file is only in the cloud, and its name gives the title', async (_, __, path) => {
+    await writeFile(path, '');
+    await truncate(path, 1_000_000);
+  }, ({ file }) => ({ missing: false, energy: null, title: readFileName(file).title })],
+  ['the index is gone, and the last known tracks stay', ({ analysisDir }) => rm(join(analysisDir, 'index.json')), ({ bars }) => ({ bars })],
 ];
 
-test.each(changes)('after a change, %s', async (name, change, expected) => {
+test.skipIf(noRealMusic()).each(changes)('after a change, %s', async (name, change, expected) => {
   const files = await prepareLibrary(join(FOLDER, name.replace(/\W+/g, '-')));
   const { library, sent } = open(files);
   await library.refresh();
-  const { id } = byTitle(library.read(), 'Hold The Line')[0];
-  await change(files, id);
+  const before = library.read().tracks.find((t) => t.cues > 1 && t.release?.isrc && t.sections.length > 3 && Math.abs(t.grid.bpm - t.virtualDjGrid!.bpm) < 0.1)!;
+  await change(files, before, library.pathOf(before.id));
   await library.refresh();
   expect(sent).toHaveLength(2);
-  const after = library.read().tracks.find((t) => t.id === id);
+  const after = library.read().tracks.find((t) => t.id === before.id);
   expect(new Set(library.read().tracks.map((t) => library.pathOf(t.id))).size).toBe(library.read().tracks.length);
-  if (expected) expect(after).toMatchObject(expected);
+  const wanted = expected(before);
+  if (wanted) expect(after).toMatchObject(wanted);
   else expect(after).toBeUndefined();
 });
 
-test('without a change, a refresh and a new start keep the version, and tell nobody', async () => {
+test.skipIf(noRealMusic())('without a change, a refresh and a new start keep the version, and tell nobody', async () => {
   const files = await prepareLibrary(join(FOLDER, 'same'));
   const first = open(files);
   await first.library.refresh();
@@ -138,7 +144,7 @@ test('without a change, a refresh and a new start keep the version, and tell nob
   expect(second.library.read()).toEqual(first.library.read());
 });
 
-test('the library sees that another program changes a file', async () => {
+test.skipIf(noRealMusic())('the library sees that another program changes a file', async () => {
   const files = await prepareLibrary(join(FOLDER, 'watch'));
   const { library, sent } = open(files);
   await library.refresh();

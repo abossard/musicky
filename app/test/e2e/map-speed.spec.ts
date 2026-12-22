@@ -1,28 +1,26 @@
-import { expect, test, type Page } from '@playwright/test';
-import type { Library, Track } from '../../core/types';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import type { Library } from '../../core/types';
+import { libraryOf, test } from './work';
 
 const COUNT = 10_000;
-const PICTURE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQSJkPAAGmAS07mhVFAAAAAElFTkSuQmCC', 'base64');
 /** The full version of Chromium uses the graphics card, also without a window. */
 test.use({ channel: 'chromium' });
 test.skip(({ browserName, isMobile }) => browserName !== 'chromium' || isMobile, 'One desktop browser is enough for this measurement.');
 
-/** 10,000 tracks in 12 clouds, the same in each run. */
-function largeLibrary(): Library {
+/** 10,000 tracks: the real ones again and again, each time at a place near the first one, and with 900 different covers. */
+function repeat(library: Library): Library {
   let seed = 7;
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const clouds = Array.from({ length: 12 }, (_, id) => ({ id, name: `Cloud ${id + 1}`, words: [], x: 0.1 + 0.8 * random(), y: 0.1 + 0.8 * random() }));
-  const tracks = Array.from({ length: COUNT }, (_, i): Track => {
-    const cloud = clouds[i % clouds.length];
-    const near = (middle: number) => Math.min(1, Math.max(0, middle + (random() + random() + random() - 1.5) * 0.2));
-    return {
-      id: `track-${i}`, file: `${i}.mp3`, folder: 'large', artist: `Artist ${i % 700}`, title: `Track ${i}`, cover: `cover-${i % 900}`, key: `${1 + (i % 12)}A`, energy: 4 + (i % 5), duration: 300,
-      grid: { bpm: 120 + (i % 12), period: 0.5, firstDownbeat: 0, confidence: 99 }, bars: 100, sections: [{ label: 'drop', start: 32, end: 100, energy: 10, confidence: 90, nominal: false }],
-      loud: '5'.repeat(100), x: near(cloud.x), y: near(cloud.y), group: cloud.id, tags: [], cues: 0, inVirtualDj: false, answers: 0, sources: [], missing: false,
-    };
+  const near = (middle: number) => Math.min(1, Math.max(0, middle + ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 0.15));
+  const tracks = Array.from({ length: COUNT }, (_, i) => {
+    const track = library.tracks[i % library.tracks.length];
+    return { ...track, id: `${track.id}-${i}`, title: `${track.title} ${i}`, cover: `${track.id}-${i % 900}`, x: near(track.x!), y: near(track.y!) };
   });
-  const coverage = { tracks: COUNT, missing: 0, candidates: {}, withKey: COUNT, withEnergy: COUNT, inVirtualDj: 0, withAnswers: 0, withWave: 0 };
-  return { tracks, groups: clouds.map(({ id, name, words }) => ({ id, name, words })), coverage, version: 'large' };
+  return { ...library, tracks, coverage: { ...library.coverage, tracks: COUNT }, version: 'large' };
+}
+
+async function coversOf(request: APIRequestContext, library: Library): Promise<Map<string, Buffer>> {
+  const pictures = await Promise.all(library.tracks.map(async ({ id, cover }) => [id, await (await request.get(`/api/tracks/${id}/cover?size=96&v=${cover}`)).body()] as const));
+  return new Map(pictures);
 }
 
 /** Records the time between frames while `work` runs. */
@@ -41,12 +39,15 @@ async function framesDuring(page: Page, work: () => Promise<unknown>): Promise<n
   return times.slice(1).map((time, i) => time - times[i]).sort((a, b) => a - b);
 }
 
-test('the sound map stays fast with 10,000 tracks', async ({ page }, testInfo) => {
-  await page.route('**/api/library', (route) => route.fulfill({ json: largeLibrary() }));
+test('the sound map stays fast with 10,000 tracks', async ({ page, request }, testInfo) => {
+  const library = await libraryOf(request);
+  const pictures = await coversOf(request, library);
+  await page.route('**/api/library', (route) => route.fulfill({ json: repeat(library) }));
   let covers = 0;
   await page.route('**/cover?*', (route) => {
     covers++;
-    return route.fulfill({ contentType: 'image/png', body: PICTURE });
+    const [, id] = /tracks\/(\w+)-\d+\/cover/.exec(route.request().url())!;
+    return route.fulfill({ contentType: 'image/jpeg', body: pictures.get(id) });
   });
   await page.goto('/#explore');
   await expect(page.getByText('10000 tracks').last()).toBeVisible();

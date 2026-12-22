@@ -1,11 +1,11 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { graphOf } from '../../core/graph';
 import { routeOf } from '../../core/session';
-import type { Library, PersonLayer, SetItem, Track, TrackId } from '../../core/types';
+import type { PersonLayer, SetItem, Track, TrackId } from '../../core/types';
 import { curveBetween, fullView, pointOn, roomIn, toScreen, type Camera } from '../../web/views/build/river/camera';
 import { contentOf } from '../../web/views/build/river/content';
 import { layoutRiver, type Layout } from '../../web/views/build/river/layout';
-import { newSession, openStep, sessionOf } from './work';
+import { libraryOf, newSession, openStep, sessionOf, test } from './work';
 
 test.use({ hasTouch: true });
 test.skip(({ isMobile }) => isMobile, 'The places in this test are for a wide screen.');
@@ -14,7 +14,7 @@ const PHASES = ['starter', 'buildup', 'peak', 'release', 'feature'];
 
 /** Opens a set with two songs in the starter, two in the peak, one in the release, and one aside in the peak. */
 async function openRiver(page: Page, request: APIRequestContext, name: string) {
-  const { tracks } = (await (await request.get('/api/library')).json()) as Library;
+  const { tracks } = await libraryOf(request);
   const songs = tracks.filter((t) => t.energy != null && t.key && !t.missing).toSorted((a, b) => a.energy! - b.energy! || a.id.localeCompare(b.id));
   const picked = [0, 1, 0.6, 0.7, 0.4, 0.99].map((part) => songs[part >= 0.99 ? songs.length - (part === 1 ? 2 : 1) : part === 0 ? 0 : Math.floor(part * songs.length)]);
   const set: SetItem[] = [['starter', 0], ['starter', 4], ['peak', 2], ['peak', 3], ['release', 1]].map(([phase, i]) => ({ id: picked[i as number].id, phase: phase as string }));
@@ -113,7 +113,7 @@ test('a song moves in time with a drag, and a pull of the route to a song puts i
 
 test('the keys go along the links, link the song under the pointer, and find the dead ends', async ({ page, request }) => {
   const { set, songAt, showAll } = await openRiver(page, request, 'Keys');
-  const { tracks } = (await (await request.get('/api/library')).json()) as Library;
+  const { tracks } = await libraryOf(request);
   const title = (id: TrackId) => tracks.find((t) => t.id === id)!.title.replace(/\s*[([].*$/, '');
   const said = page.locator('.river-said');
   await page.keyboard.press('ArrowRight');

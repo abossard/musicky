@@ -78,7 +78,8 @@ export function createOnline(db: Database, config: Config): Online {
   const addresses = config.services ?? ADDRESS;
   const running = new Map<string, Promise<unknown>>();
 
-  const allowed = () => (JSON.parse(read.get(PERMISSION)?.value ?? 'null') as boolean | null);
+  /** A search that still runs when the server closes gets a no. */
+  const allowed = () => (db.open ? (JSON.parse(read.get(PERMISSION)?.value ?? 'null') as boolean | null) : false);
 
   function entry<T>(key: string): { answer: T | null; isOld: boolean } | undefined {
     const row = read.get(key);

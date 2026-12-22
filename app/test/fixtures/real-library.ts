@@ -74,7 +74,7 @@ async function chooseSongs(paths: string[], newPath: (path: string) => string): 
   const wanted = new Map(paths.map((path) => [short(path).normalize(), newPath(path)]));
   const plain = (text: string) => text.replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&amp;/g, '&');
   const coded = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&apos;').replace(/</g, '&lt;');
-  const songs = [...xml.matchAll(/ <Song FilePath="([^"]*)"[\s\S]*?<\/Song>\r\n/g)].flatMap(([song, file]) => {
+  const songs = [...xml.matchAll(/ <Song FilePath="([^"]*)"[\s\S]*?<\/Song> *\r\n/g)].flatMap(([song, file]) => {
     const path = wanted.get(short(plain(file)).normalize());
     return path ? [song.replace(`FilePath="${file}"`, `FilePath="${coded(path)}"`)] : [];
   });
@@ -125,17 +125,26 @@ async function collect(): Promise<void> {
   await save(join(CACHE, 'ready'), '');
 }
 
+/** One call of macOS clones the full folder. `cp` makes one call for each file, and that takes half a minute on a busy disk. */
+const CLONE_FOLDER = 'import ctypes, os, sys; sys.exit(ctypes.CDLL(None).clonefile(os.fsencode(sys.argv[1]), os.fsencode(sys.argv[2]), 0) != 0)';
+
 /** A fresh, writable copy of the real test library in `targetDir`. */
 export async function prepareLibrary(targetDir: string): Promise<TestLibrary> {
   if (!existsSync(join(CACHE, 'ready'))) await collect();
   await rm(targetDir, { recursive: true, force: true });
   await mkdir(dirname(targetDir), { recursive: true });
-  await clone(CACHE, targetDir);
+  await run('python3', ['-c', CLONE_FOLDER, CACHE, targetDir]);
   const root = await realpath(targetDir);
   const [music, home, analysisDir, virtualDjDir] = ['Music', 'home', 'analysis', 'VirtualDJ'].map((name) => join(root, name));
   await mkdir(home);
-  const files = [join(virtualDjDir, 'database.xml')];
-  for await (const file of glob('{*,final/*}.json', { cwd: analysisDir })) files.push(join(analysisDir, file));
-  await Promise.all(files.map(async (file) => writeFile(file, (await readFile(file, 'utf8')).replaceAll(`${CACHE}/`, `${root}/`))));
+  // The server takes the places of the files only from these two.
+  await Promise.all([join(virtualDjDir, 'database.xml'), join(analysisDir, 'index.json')].map(async (file) => writeFile(file, (await readFile(file, 'utf8')).replaceAll(`${CACHE}/`, `${root}/`))));
   return { music, home, analysisDir, virtualDjDir, env: { MUSICKY_HOME: home, MUSICKY_ANALYSIS_DIR: analysisDir, MUSICKY_VIRTUALDJ_DIR: virtualDjDir } };
+}
+
+/** The path of the fine curves of one real track, only to read. */
+export async function realCurve(): Promise<string> {
+  if (!existsSync(join(CACHE, 'ready'))) await collect();
+  for await (const file of glob('waves/*.bin', { cwd: join(CACHE, 'analysis') })) return join(CACHE, 'analysis', file);
+  throw new Error('The analysis made no curves.');
 }

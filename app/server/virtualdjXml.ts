@@ -94,7 +94,7 @@ export function newSong({ path, artist, title, duration, size }: NewSong, second
   return [
     `<Song FilePath="${encode(path)}" FileSize="${size}">`,
     `  <Tags Author="${encode(artist)}" Title="${encode(title)}" Flag="2" />`,
-    `  <Infos SongLength="${duration.toFixed(6)}" LastModified="${seconds}" FirstSeen="${seconds}" />`,
+    `  <Infos SongLength="${decimal(duration)}" LastModified="${seconds}" FirstSeen="${seconds}" />`,
     ' </Song>',
   ].join('\r\n');
 }
@@ -152,6 +152,9 @@ const decode = (text: string) =>
 // eslint-disable-next-line no-control-regex
 const encode = (text: string) => text.replace(/[\0-\x1f]/g, ' ').replace(/[&<>"']/g, (mark) => MARKS[mark]);
 
+/** VirtualDJ writes six digits, and of the zeros at the end only one: "0.476190" and "0.50". */
+const decimal = (seconds: number) => seconds.toFixed(6).replace(/0+$/, '0');
+
 const rawAttribute = (element: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(element)?.[1];
 const attribute = (element: string, name: string) => {
   const raw = rawAttribute(element, name);
@@ -182,7 +185,7 @@ function withCues(song: string, wanted: Cue[], ours: Known[]): string {
   const clean = open.replace(new RegExp(`[ \\t]*<Poi${ATTRIBUTES}/>\\r?\\n?`, 'g'), (line) => (cuesOf(line).some(isOurs) ? '' : line));
   const last = Math.max(0, ...[...clean.matchAll(POI)].map(([poi]) => numberOf(poi) ?? 0));
   const lines = wanted.map(
-    (cue, i) => `  <Poi Name="${encode(cue.name)}" Pos="${cue.time.toFixed(6)}" Num="${last + i + 1}" Color="${0xff000000 + cue.color}" Type="cue" />\r\n`,
+    (cue, i) => `  <Poi Name="${encode(cue.name)}" Pos="${decimal(cue.time)}" Num="${last + i + 1}" Color="${0xff000000 + cue.color}" Type="cue" />\r\n`,
   );
   const at = placeForCues(clean);
   return clean.slice(0, at) + lines.join('') + clean.slice(at);
@@ -202,8 +205,8 @@ const setAttribute = (element: string, name: string, value: string) =>
 /** VirtualDJ writes the beat grid two times: in the result of its analysis, and as a mark in the song. */
 function withGrid(song: string, { period, phase }: BeatGrid): string {
   const { grid } = factsOf(song);
-  if (!grid || (grid.period.toFixed(6) === period.toFixed(6) && grid.phase.toFixed(6) === phase.toFixed(6))) return song;
+  if (!grid || (decimal(grid.period) === decimal(period) && decimal(grid.phase) === decimal(phase))) return song;
   return song
-    .replace(child(song, 'Scan'), (scan) => setAttribute(setAttribute(scan, 'Bpm', period.toFixed(6)), 'Phase', phase.toFixed(6)))
-    .replace(POI, (poi) => (attribute(poi, 'Type') === 'beatgrid' ? setAttribute(poi, 'Pos', phase.toFixed(6)) : poi));
+    .replace(child(song, 'Scan'), (scan) => setAttribute(setAttribute(scan, 'Bpm', decimal(period)), 'Phase', decimal(phase)))
+    .replace(POI, (poi) => (attribute(poi, 'Type') === 'beatgrid' ? setAttribute(poi, 'Pos', decimal(phase)) : poi));
 }

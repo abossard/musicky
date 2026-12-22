@@ -1,9 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { changeGrid } from '../../core/edits';
-import type { Library, Probe, Round, Track } from '../../core/types';
-import { newSession, step } from './work';
+import type { Probe, Round, Track } from '../../core/types';
+import { libraryOf, newSession, step, test } from './work';
 
-/** The questions of the Python service, without the service. The answers are in the returned list. */
+/** Questions about real tracks, in the form of the Python service and without it. The answers are in the returned list. */
 async function fakeRound(page: Page, tracks: Track[]): Promise<string[]> {
   const answers: string[] = [];
   const withDrop = tracks.filter((t) => t.sections.some((s) => s.label === 'drop')).slice(0, 3);
@@ -28,7 +28,7 @@ async function fakeRound(page: Page, tracks: Track[]): Promise<string[]> {
 }
 
 test('answer the questions with the keys, hear each one, and go back to change an answer', async ({ page, request, browserName }) => {
-  const { tracks } = (await (await request.get('/api/library')).json()) as Library;
+  const { tracks } = await libraryOf(request);
   const answers = await fakeRound(page, tracks);
   await page.goto('/#check');
   const place = page.getByText(/^Question \d of 3$/);
@@ -62,7 +62,7 @@ test('answer the questions with the keys, hear each one, and go back to change a
 });
 
 test('a question is about the analysis, also when the person changed the beat grid', async ({ page, request }) => {
-  const { tracks } = (await (await request.get('/api/library')).json()) as Library;
+  const { tracks } = await libraryOf(request);
   const answers = await fakeRound(page, tracks);
   const track = tracks.find((t) => t.sections.some((s) => s.label === 'drop'))!;
   const { id, step: known } = await newSession(request, 'Check');
