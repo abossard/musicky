@@ -112,11 +112,10 @@ export function River(props: RiverProps) {
     return () => removeEventListener('keydown', listen, true);
   }, []);
 
-  const ends = content.songs.filter((s) => s.isDeadEnd).length;
   const links = content.lines.filter((l) => l.rating).length;
   return (
     <div className="river" ref={box}>
-      <canvas ref={canvas} tabIndex={0} role="img" aria-label={`River with ${count(content.songs.length, 'song')} and ${count(links, 'link')}. The list shows the same songs.`} />
+      <canvas ref={canvas} role="img" aria-label={`River with ${count(content.songs.length, 'song')} and ${count(links, 'link')}. The list shows the same songs.`} />
       {!content.songs.length && (
         <div className="river-start">
           <h2>Your river starts here</h2>
@@ -127,7 +126,6 @@ export function River(props: RiverProps) {
       <div className="river-tag" ref={tag} hidden />
       {content.songs.length > 0 && (
         <div className="river-tools">
-          {ends > 0 && links > 0 && <button className="river-ends" title="Go to the next dead end (D)" onClick={() => travel({ type: 'dead end', by: 1 })}>{count(ends, 'dead end')}</button>}
           <button className="icon" aria-label="Show the full river" title="Show the full river (F)" onClick={() => stage.current!.showAll()}><IconFocusCentered size={18} stroke={1.75} /></button>
         </div>
       )}

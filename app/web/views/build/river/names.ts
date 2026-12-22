@@ -1,0 +1,129 @@
+import { count } from '../../../../core/session';
+import { DIM, GROUND, INK } from '../../../draw/strip';
+import { toScreen, type Camera, type Size } from './camera';
+import type { Layout } from './layout';
+
+const COLOUR = { bad: '#ff8a75', way: '#2b3a42', edge: '#413d34' };
+const BODY = '"Sofia Sans Variable", sans-serif';
+export const NAME = '"Sofia Sans Extra Condensed Variable", "Arial Narrow", sans-serif';
+/** Fewer ways than this into a phase is a thin place. */
+const FEW_WAYS = 3;
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Text that is easy to read on lines and covers. */
+export function halo(g: CanvasRenderingContext2D, text: string, x: number, y: number, colour: string) {
+  g.lineWidth = 5;
+  g.lineJoin = 'round';
+  g.strokeStyle = GROUND;
+  g.strokeText(text, x, y);
+  g.fillStyle = colour;
+  g.fillText(text, x, y);
+}
+
+/** The names of the phases and the numbers of the energy stay at the edge of the view, above all songs. `waysInto` has a number for each phase, and `landing` is the phase that gets the song in the hand. */
+export function drawNames(g: CanvasRenderingContext2D, size: Size, camera: Camera, layout: Layout, waysInto: number[], landing?: string) {
+  /** Where the part of the phase starts and ends that is in the view. */
+  const span = (i: number) => {
+    const axis = camera.upright ? 'y' : 'x';
+    return [toScreen(camera, { t: layout.areas[i].from, e: 0 })[axis], toScreen(camera, { t: layout.areas[i].to, e: 0 })[axis]];
+  };
+  const nameFont = `800 22px ${NAME}`;
+  g.textBaseline = 'middle';
+
+  if (camera.upright) {
+    layout.areas.forEach((area, i) => {
+      const [from, to] = span(i);
+      if (to < 0 || from > size.height) return;
+      const y = Math.min(Math.max(from, 0) + 16, to - 14);
+      g.font = nameFont;
+      g.textAlign = 'left';
+      halo(g, capital(area.phase), 12, y, landing && landing !== area.phase ? DIM : INK);
+      const width = g.measureText(capital(area.phase)).width;
+      g.font = `400 14px ${BODY}`;
+      halo(g, area.songs ? count(area.songs, 'song') : 'empty', 20 + width, y + 1, DIM);
+      if (i && from > 0 && hasSongsOnBothSides(layout, i)) waysChip(g, waysInto[i], size.width - 12, from, 'right');
+    });
+    g.fillStyle = GROUND;
+    g.fillRect(0, size.height - 24, size.width, 24);
+    g.font = `600 14px ${BODY}`;
+    g.textAlign = 'left';
+    g.fillStyle = DIM;
+    g.fillText('Energy', 10, size.height - 11);
+    g.textAlign = 'center';
+    for (const band of layout.bands) {
+      const { x } = toScreen(camera, { t: 0, e: (band.from + band.to) / 2 });
+      if (x > 70 && x < size.width - 8) g.fillText(String(band.energy), x, size.height - 11);
+    }
+    return;
+  }
+
+  g.fillStyle = GROUND;
+  g.fillRect(0, 0, size.width, 34);
+  g.fillStyle = COLOUR.edge;
+  g.fillRect(0, 33, size.width, 1);
+  // A chip with the ways stands on the border of two phases. The name of the phase starts after it.
+  const chips = layout.areas.map((_, i) => {
+    const [from] = span(i);
+    return i && hasSongsOnBothSides(layout, i) && from > 0 && from < size.width ? waysChip(g, waysInto[i], from, 17, 'center') : null;
+  });
+  layout.areas.forEach((area, i) => {
+    const [from, to] = span(i);
+    if (to < 0 || from > size.width) return;
+    const start = chips[i]?.right ?? Math.max(from, 0);
+    const end = Math.min(chips[i + 1]?.left ?? to, size.width);
+    const name = capital(area.phase);
+    const songs = area.songs ? count(area.songs, 'song') : 'empty';
+    g.font = nameFont;
+    const nameWidth = g.measureText(name).width;
+    g.font = `400 14px ${BODY}`;
+    const songsWidth = g.measureText(songs).width;
+    const isFull = end - start >= nameWidth + songsWidth + 28;
+    // In a wide phase, the name is at the start. In a narrow phase, it is in the middle of its space.
+    const x = Math.max(start + 8, Math.min(start + 14, end - nameWidth - (isFull ? songsWidth + 8 : 0) - 8));
+    g.save();
+    g.beginPath();
+    g.rect(start, 0, Math.max(0, end - start), 33);
+    g.clip();
+    if (landing === area.phase) {
+      g.fillStyle = COLOUR.way;
+      g.fillRect(from, 0, to - from, 33);
+    }
+    g.textAlign = 'left';
+    g.font = nameFont;
+    g.fillStyle = area.songs || landing === area.phase ? INK : DIM;
+    g.fillText(name, x, 18);
+    g.font = `400 14px ${BODY}`;
+    g.fillStyle = DIM;
+    if (isFull) g.fillText(songs, x + nameWidth + 8, 19);
+    g.restore();
+  });
+  // On top of the shade of the phase.
+  layout.areas.forEach((_, i) => chips[i] && waysChip(g, waysInto[i], span(i)[0], 17, 'center'));
+
+  g.font = `600 14px ${BODY}`;
+  g.textAlign = 'left';
+  halo(g, 'Energy', 8, 48, DIM);
+  for (const band of layout.bands) {
+    const { y } = toScreen(camera, { t: 0, e: (band.from + band.to) / 2 });
+    if (y > 64 && y < size.height - 8) halo(g, String(band.energy), 10, y, DIM);
+  }
+}
+
+const hasSongsOnBothSides = ({ areas }: Layout, i: number) => areas[i].songs > 0 && areas.slice(0, i).some((a) => a.songs > 0);
+
+/** The number of ways into a phase. A thin place has the warning colour. */
+function waysChip(g: CanvasRenderingContext2D, ways: number, x: number, y: number, align: 'center' | 'right'): { left: number; right: number } {
+  g.font = `700 14px ${BODY}`;
+  const text = count(ways, 'way');
+  const width = g.measureText(text).width + 14;
+  const left = align === 'right' ? x - width : x - width / 2;
+  g.beginPath();
+  g.roundRect(left, y - 10, width, 20, 10);
+  g.fillStyle = ways < FEW_WAYS ? COLOUR.bad : COLOUR.way;
+  g.fill();
+  g.fillStyle = ways < FEW_WAYS ? GROUND : INK;
+  g.textAlign = 'center';
+  g.fillText(text, left + width / 2, y + 1);
+  return { left: left - 4, right: left + width + 4 };
+}

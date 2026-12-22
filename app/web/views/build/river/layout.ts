@@ -56,16 +56,14 @@ export interface Layout {
 }
 
 /** The space of one song, with its words and the gap to the next song. */
-export const CELL = { wide: { time: 96, energy: 88 }, upright: { time: 92, energy: 63 } } as const;
+export const CELL = { wide: { time: 96, energy: 88 }, upright: { time: 84, energy: 56 } } as const;
 type Cell = { time: number; energy: number };
 /** A small set does not get larger covers than this. */
 export const MOST_ZOOM = 1.25;
-/** Each try is longer than the one before by this factor. Large steps keep the picture stable. */
-const LONGER = 1.12;
-/** A phase without songs is this wide, in cells. The space between the phases is a part of it. */
-const PHASE = { wide: 1.15, upright: 1.35 };
-/** A song on the route gets more time, so that the route is easy to follow. */
-const ROUTE_TIME = 1.5;
+/** The least distance in time, in cells: from a song to the next one, along a link, and along the route, so that the route is easy to follow. */
+const STEP = { next: 0.2, link: 0.45, route: 0.8 };
+/** Free space before the first song and after the last song of a phase, in cells. On a phone, the name of the phase is above its first song. */
+const EDGE = { wide: { start: 0.6, end: 0.6 }, upright: { start: 0.95, end: 0.72 } };
 /** The bands that are always there, so that the height has a meaning in a small set too. */
 const BANDS = { low: 5, high: 8 };
 const EMPTY_BAND = 0.45;
@@ -81,22 +79,34 @@ export function layoutRiver(map: RiverMap, room: Room): Layout {
   const low = Math.min(BANDS.low, ...levels);
   const high = Math.max(BANDS.high, ...levels);
 
-  // Make the river longer until it is not higher than the screen.
-  let length = room.upright ? room.time : room.time / MOST_ZOOM;
-  const mostHeight = () => (room.upright ? room.energy : (length * room.energy) / room.time);
-  let flat = along(map.phases, rows, length, cell, room.upright);
-  let stack = stackSongs(map.songs, flat.times, low, high, cell);
-  while (stack.height > mostHeight() && length < (map.songs.length + 2 * map.phases.length) * cell.time) {
-    length *= LONGER;
-    flat = along(map.phases, rows, length, cell, room.upright);
-    stack = stackSongs(map.songs, flat.times, low, high, cell);
+  /** The river when each band has space for this number of songs at the same time. */
+  const riverWith = (layers: number[]) => {
+    const flat = along(map, rows, layers, low, cell, room.upright);
+    return { layers, ...flat, ...stackSongs(map.songs, flat.times, low, high, cell) };
+  };
+  type River = ReturnType<typeof riverWith>;
+  const zoomOf = ({ length, height }: River) => Math.min(room.time / length, room.energy / height, MOST_ZOOM);
+  /** On a wide screen, the full river has the largest covers. On a phone, the river has the width of the screen, and it is as short as possible. */
+  const isBetter = (a: River, b: River) => (room.upright ? a.height <= room.energy && a.length < b.length : zoomOf(a) > zoomOf(b));
+
+  // More layers make the river shorter and higher. Each step helps the band that makes it so long.
+  let river = riverWith(Array.from({ length: high - low + 1 }, () => 1));
+  let best = river;
+  while (room.upright ? river.height < room.energy : room.time / river.length < room.energy / river.height) {
+    const next = river.layers.map((n, i) => riverWith(river.layers.with(i, n + 1))).reduce((a, b) => (b.length < a.length - 1e-6 || (b.length < a.length + 1e-6 && b.height < a.height) ? b : a));
+    if (next.length > river.length - 1e-6) break;
+    river = next;
+    if (isBetter(river, best)) best = river;
   }
-  const height = Math.max(stack.height, mostHeight());
-  const stretch = height / stack.height;
-  const bands = stack.bands.map(({ energy, from, to }): Band => ({ energy, from: from * stretch, to: to * stretch }));
-  const places = new Map([...stack.places].map(([id, { t, e }]) => [id, { t, e: e * stretch }]));
+
+  const zoom = room.upright ? 1 : zoomOf(best);
+  const [length, height] = [Math.max(best.length, room.time / zoom), Math.max(best.height, room.energy / zoom)];
+  const [longer, higher] = [length / best.length, height / best.height];
+  const bands = best.bands.map(({ energy, from, to }): Band => ({ energy, from: from * higher, to: to * higher }));
+  const areas = best.areas.map((area): Area => ({ ...area, from: area.from * longer, to: area.to * longer }));
+  const places = new Map([...best.places].map(([id, { t, e }]) => [id, { t: t * longer, e: e * higher }]));
   settle(map, places, bands, cell);
-  return { places, areas: flat.areas, bands, length, height };
+  return { places, areas, bands, length, height };
 }
 
 /**
@@ -123,31 +133,34 @@ export function inTime(songs: PlacedSong[], links: RiverMap['links']): PlacedSon
   return [...order];
 }
 
-/** Phases and songs in the direction of time. */
-function along(phases: string[], rows: PlacedSong[][], length: number, cell: Cell, upright: boolean) {
-  const share = (song: PlacedSong) => (song.onRoute ? ROUTE_TIME : 1);
-  const shares = rows.map((row) => row.reduce((sum, s) => sum + share(s), 0));
-  const empty = Math.min(cell.time * (upright ? PHASE.upright : PHASE.wide), length / phases.length);
-  const all = shares.reduce((sum, n) => sum + n, 0);
-  const free = all ? (length - empty * phases.length) / all : 0;
-  // The first and the last cover stay inside the phase. On a phone, the name of the phase is above its first song.
-  const [head, end] = upright ? [empty * 0.62, empty * 0.38] : [empty / 2, empty / 2];
+/** Phases and songs in the direction of time, as short as possible. `layers` is the number of songs of each band that can be at the same time. */
+function along({ phases, links }: RiverMap, rows: PlacedSong[][], layers: number[], low: number, cell: Cell, upright: boolean) {
+  const edge = upright ? EDGE.upright : EDGE.wide;
+  const into = Map.groupBy(links, (l) => l.to);
   const times = new Map<TrackId, number>();
   let from = 0;
   const areas = phases.map((phase, i): Area => {
-    const to = from + (all ? empty + shares[i] * free : length / phases.length);
-    let t = from + head;
-    const width = to - from - head - end;
-    for (const song of rows[i]) {
-      const part = (share(song) / shares[i]) * width;
-      times.set(song.id, t + part / 2);
-      t += part;
-    }
-    const area = { phase, from, to, songs: rows[i].length };
-    from = to;
+    const inBand = layers.map((): number[] => []);
+    const start = from + edge.start * cell.time;
+    let last = start;
+    let route = -Infinity;
+    rows[i].forEach((song, n) => {
+      const band = inBand[Math.round(song.energy) - low];
+      let t = Math.max(last + (n ? STEP.next * cell.time : 0), (band.at(-layers[Math.round(song.energy) - low]) ?? -Infinity) + cell.time);
+      if (song.onRoute) t = route = Math.max(t, route + STEP.route * cell.time);
+      for (const link of into.get(song.id) ?? []) {
+        const before = times.get(link.from);
+        if (before != null && before >= start) t = Math.max(t, before + STEP.link * cell.time);
+      }
+      if (song.onRoute) route = t;
+      times.set(song.id, (last = t));
+      band.push(t);
+    });
+    const area = { phase, from, to: last + edge.end * cell.time, songs: rows[i].length };
+    from = area.to;
     return area;
   });
-  return { areas, times };
+  return { areas, times, length: from };
 }
 
 const areBeside = (a: Place, b: Place, cell: Cell) => Math.abs(a.t - b.t) < cell.time - 1e-6;

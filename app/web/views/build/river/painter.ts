@@ -1,5 +1,4 @@
 import { keyColour } from '../../../../core/key';
-import { count } from '../../../../core/session';
 import type { TrackId } from '../../../../core/types';
 import { DIM, GROUND, INK } from '../../../draw/strip';
 import type { Point } from '../../../gestures';
@@ -8,6 +7,7 @@ import type { Content, RiverLine, RiverSong, Way } from './content';
 import type { Focus } from './focus';
 import type { Hand } from './hand';
 import { heightOf, type Layout, type Place } from './layout';
+import { drawNames, halo, NAME } from './names';
 import { FOOT, TITLE, type Pictures } from './pictures';
 import type { Water } from './water';
 
@@ -27,16 +27,14 @@ export interface Scene {
   isShaping: boolean;
 }
 
-const COLOUR = { quiet: '#8f9a9d', bad: '#ff8a75', wish: '#f2c14e', way: '#2b3a42', edge: '#413d34' };
+const COLOUR = { bank: '#1b2226', water: '#222e35', quiet: '#8f9a9d', bad: '#ff8a75', wish: '#f2c14e' };
 const BODY = '"Sofia Sans Variable", sans-serif';
-const NAME = '"Sofia Sans Extra Condensed Variable", "Arial Narrow", sans-serif';
-/** Fewer ways than this into a phase is a thin place. */
-const FEW_WAYS = 3;
 const LEAST_TITLE = 58;
+/** With fewer songs than this, the picture shows free places too. */
+const FEW_SONGS = 3;
 /** From this size on, the foot has words. */
 const WORDS = 41;
 
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const trace = (g: CanvasRenderingContext2D, c: Curve) => {
   g.moveTo(c[0], c[1]);
   g.bezierCurveTo(c[2], c[3], c[4], c[5], c[6], c[7]);
@@ -50,7 +48,7 @@ export const wishPlace = ({ bands, length }: Layout, wish: number[], part: numbe
   return { t: part * length, e: heightOf(bands, wish[left] + (at - left) * (wish[left + 1] - wish[left])) };
 };
 
-/** Draws one frame. It keeps nothing between two frames. From back to front: water, steps of energy, links, route, songs, words, the hand, names. */
+/** Draws one frame. It keeps nothing between two frames. From back to front: water, steps of energy, links, route, songs, words, the hand, names of the phases. */
 export function paint(canvas: HTMLCanvasElement, size: Size, camera: Camera, scene: Scene, water: Water, pictures: Pictures) {
   const density = devicePixelRatio || 1;
   const [wide, high] = [Math.round(size.width * density), Math.round(size.height * density)];
@@ -71,35 +69,50 @@ export function paint(canvas: HTMLCanvasElement, size: Size, camera: Camera, sce
   const present = focus.is === 'song' ? focus.song : focus.is === 'way' ? focus.from : null;
   const wayTo = focus.is === 'way' ? focus.to : null;
   const lit = brightSongs(content.lines, present, ways);
+  const fresh = ways.filter((w) => w.isNew && places.has(w.song.id)).map((w) => w.song);
+  const inView = content.songs.filter((s) => {
+    const p = screen(s.id);
+    return p.x > -side && p.y > -side && p.x < size.width + side && p.y < size.height + side;
+  });
+  const isHeld = (id: TrackId) => hand.is === 'song' && hand.far && hand.song === id;
   const brightness = (id: TrackId) => (match ? 0.16 + 0.84 * (match.get(id) ?? 1) : hand.is === 'route' || !lit || lit.has(id) ? 1 : 0.2);
+  const isBright = (id: TrackId) => brightness(id) > 0.5 && !isHeld(id);
 
   g.globalAlpha = lit || match ? 0.6 : 1;
   water.paint(g, camera);
   g.globalAlpha = 1;
   drawSteps(g, size, camera, layout);
-  if (!scene.isShaping && content.songs.length) drawWish(g, camera, layout, scene.wish, false);
-  drawLinks();
+  if (content.songs.length < FEW_SONGS && !lit) drawPromise(g, camera, layout, scene.wish, half, content.songs.map((s) => screen(s.id)));
+  else if (!scene.isShaping) drawWish(g, camera, layout, scene.wish, false);
+  drawLinks('quiet');
   drawRoute();
-  drawSongs();
+  drawSongs(inView.filter((s) => !isBright(s.id)));
+  // The lines of the song in focus go over all songs that are dim, and under all songs that are bright.
+  drawLinks('strong');
+  drawDotted();
+  drawSongs([...inView.filter((s) => isBright(s.id)), ...fresh]);
+  drawWords();
   if (scene.isShaping || hand.is === 'wish') drawWish(g, camera, layout, hand.is === 'wish' ? hand.line : scene.wish, true);
-  drawWays();
   drawHand();
-  drawNames(g, size, camera, scene);
+  drawNames(g, size, camera, layout, content.waysInto, hand.is === 'song' ? hand.landing?.phase : undefined);
 
   /** Lines with the same look are one path, so 300 links are fast. */
-  function drawLinks() {
+  function drawLinks(which: 'quiet' | 'strong') {
     const looks = new Map<string, { path: Path2D; arrows: Path2D; colour: string; alpha: number; width: number }>();
     // Many lines are more quiet than a few lines, so the picture keeps its calm.
     const many = Math.max(0.42, Math.min(1, 7 / Math.sqrt(content.lines.length + 1)));
     for (const line of content.lines) {
       if (line.step != null && !lit && !match) continue;
       if (!line.rating) continue;
-      const isLit = line.from === present || line.to === present;
-      const strong = !match && isLit;
-      const look = `${strong} ${!!line.weak} ${line.rating}`;
+      const isOut = !match && line.from === present;
+      const isIn = !match && line.to === present;
+      const strong = isOut || isIn;
+      if (strong !== (which === 'strong')) continue;
+      const look = `${isOut} ${isIn} ${!!line.weak} ${line.rating}`;
       let l = looks.get(look);
       if (!l) {
-        const alpha = strong ? 1 : lit || match ? 0.13 : (line.weak ? 0.55 : 0.4 + line.rating * 0.13) * many;
+        // The ways out are brighter than the ways in.
+        const alpha = isOut ? 1 : isIn ? 0.6 : lit || match ? 0.13 : (line.weak ? 0.55 : 0.4 + line.rating * 0.13) * many;
         looks.set(look, (l = { path: new Path2D(), arrows: new Path2D(), alpha, colour: line.weak ? COLOUR.bad : strong ? INK : COLOUR.quiet, width: [0, 1.2, 2, 3.4][line.rating] * Math.max(0.75, Math.min(1.4, camera.zoom)) }));
       }
       const c = curve(line.from, line.to);
@@ -141,34 +154,45 @@ export function paint(canvas: HTMLCanvasElement, size: Size, camera: Camera, sce
     g.globalAlpha = 1;
   }
 
-  function drawSongs() {
-    const inView = content.songs.filter((s) => {
-      const p = screen(s.id);
-      return p.x > -side && p.y > -side && p.x < size.width + side && p.y < size.height + side;
-    });
-    const bright = inView.filter((s) => brightness(s.id) > 0.4 && !(hand.is === 'song' && hand.far && hand.song === s.id));
-    for (const song of inView) {
+  function drawSongs(songs: RiverSong[]) {
+    for (const song of songs) {
       const { x, y } = screen(song.id);
-      const held = hand.is === 'song' && hand.far && hand.song === song.id;
-      g.globalAlpha = held ? 0.4 : brightness(song.id);
+      const bright = isHeld(song.id) ? 0.4 : brightness(song.id);
+      if (bright < 1) {
+        // No line is visible through a song that is dim.
+        g.fillStyle = GROUND;
+        g.fillRect(x - half, y - half, side, side + below);
+      }
+      g.globalAlpha = bright;
       drawSong(song, x, y);
       if (song.isDeadEnd) deadEnd(x, y);
+      g.globalAlpha = 1;
       if (scene.chosen.has(song.id)) frame(x, y, DIM, 2);
+      if (song.id === present) frame(x, y, INK, 3);
+      if (song.id === wayTo) frame(x, y, INK, 2);
     }
-    g.globalAlpha = 1;
-    if (present && places.has(present)) {
-      const { x, y } = screen(present);
-      frame(x, y, INK, 3);
-    }
+  }
+
+  /** Titles, the numbers of the route, the keys of the ways out, and the reasons of weak matches are above all covers. */
+  function drawWords() {
+    const bright = [...inView.filter((s) => isBright(s.id)), ...fresh];
     for (const { song, width } of titleSpaces(bright, screen, half, below)) pictures.title(g, song, screen(song.id).x, screen(song.id).y + half + below + 1, width);
-    for (const song of inView) {
-      if (song.order == null || (present && ways.some((w) => w.song === song))) continue;
-      const { x, y } = screen(song.id);
-      g.globalAlpha = Math.max(0.3, brightness(song.id));
-      badge(String(song.order), x - half, y - half);
+    const keys = new Map(ways.slice(0, 9).map((w, i) => [w.song.id, i + 1]));
+    for (const { id, order } of inView) {
+      if (order == null || keys.has(id)) continue;
+      const { x, y } = screen(id);
+      g.globalAlpha = Math.max(0.3, brightness(id));
+      badge(String(order), x - half, y - half);
     }
     g.globalAlpha = 1;
-    if (present) for (const line of content.lines) if (line.weak && line.rating && (line.from === present || line.to === present)) note(line.weak, pointOn(curve(line.from, line.to), 0.5));
+    for (const [id, key] of keys) if (places.has(id)) keyCap(String(key), screen(id).x - half, screen(id).y - half);
+    if (!present || match) return;
+    for (const line of content.lines) {
+      if (!line.weak || !line.rating || (line.from !== present && line.to !== present)) continue;
+      const [a, b] = [screen(line.from), screen(line.to)];
+      // A short line has no space for words.
+      if (Math.hypot(a.x - b.x, a.y - b.y) > side * 2.6) note(line.weak, pointOn(curve(line.from, line.to), 0.5));
+    }
   }
 
   function drawSong(song: RiverSong, x: number, y: number) {
@@ -185,15 +209,15 @@ export function paint(canvas: HTMLCanvasElement, size: Size, camera: Camera, sce
     if (words) g.drawImage(words.bitmap, Math.round((x - words.width / 2) * density) / density, Math.round((top + side) * density) / density, words.bitmap.width / density, words.bitmap.height / density);
   }
 
-  /** The songs that can come next: a dotted line where there is no link yet, and the key of each one. */
-  function drawWays() {
-    if (!present || !places.has(present)) return;
+  /** From the song in focus to each song that can come next, where there is no link yet. */
+  function drawDotted() {
+    if (!present || !places.has(present) || match) return;
     const linked = new Set(content.lines.filter((l) => l.from === present && l.rating).map((l) => l.to));
     g.lineCap = 'round';
     for (const { song, weak } of ways) {
       if (!places.has(song.id)) continue;
-      if (linked.has(song.id) && song.id !== wayTo) continue;
       const isChosen = song.id === wayTo;
+      if (linked.has(song.id) && !isChosen) continue;
       Object.assign(g, { strokeStyle: weak ? COLOUR.bad : INK, lineWidth: isChosen ? 3.5 : 1.8, globalAlpha: isChosen ? 1 : 0.6 });
       g.setLineDash(linked.has(song.id) ? [] : [1, isChosen ? 7 : 5.5]);
       g.beginPath();
@@ -202,20 +226,6 @@ export function paint(canvas: HTMLCanvasElement, size: Size, camera: Camera, sce
     }
     g.setLineDash([]);
     g.globalAlpha = 1;
-    const fresh = ways.filter((w) => w.isNew && places.has(w.song.id));
-    for (const { song } of fresh) drawSong(song, screen(song.id).x, screen(song.id).y);
-    // The lines go under these two covers, too.
-    const { x, y } = screen(present);
-    drawSong(content.byId.get(present) ?? fresh[0].song, x, y);
-    frame(x, y, INK, 3);
-    for (const { song, width } of titleSpaces(fresh.map((w) => w.song), screen, half, below)) pictures.title(g, song, screen(song.id).x, screen(song.id).y + half + below + 1, width);
-    ways.forEach(({ song, isNew }, i) => {
-      if (!places.has(song.id)) return;
-      const p = screen(song.id);
-      if (!isNew) drawSong(song, p.x, p.y);
-      if (song.id === wayTo) frame(p.x, p.y, INK, 2);
-      if (i < 9) keyCap(String(i + 1), p.x - half, p.y - half);
-    });
   }
 
   function drawHand() {
@@ -474,119 +484,33 @@ function drawWish(g: CanvasRenderingContext2D, camera: Camera, layout: Layout, w
   });
 }
 
-function halo(g: CanvasRenderingContext2D, text: string, x: number, y: number, colour: string) {
-  g.lineWidth = 5;
-  g.lineJoin = 'round';
-  g.strokeStyle = GROUND;
-  g.strokeText(text, x, y);
-  g.fillStyle = colour;
-  g.fillText(text, x, y);
-}
-
-/** The names of the phases and the numbers of the energy stay at the edge of the view, above all songs. */
-function drawNames(g: CanvasRenderingContext2D, size: Size, camera: Camera, { content, layout, hand }: Scene) {
-  const landing = hand.is === 'song' ? hand.landing?.phase : null;
-  /** Where the part of the phase starts and ends that is in the view. */
-  const span = (i: number) => {
-    const axis = camera.upright ? 'y' : 'x';
-    return [toScreen(camera, { t: layout.areas[i].from, e: 0 })[axis], toScreen(camera, { t: layout.areas[i].to, e: 0 })[axis]];
-  };
-  const nameFont = `800 22px ${NAME}`;
-  g.textBaseline = 'middle';
-
-  if (camera.upright) {
-    layout.areas.forEach((area, i) => {
-      const [from, to] = span(i);
-      if (to < 0 || from > size.height) return;
-      const y = Math.min(Math.max(from, 0) + 16, to - 14);
-      g.font = nameFont;
-      g.textAlign = 'left';
-      halo(g, capital(area.phase), 12, y, landing && landing !== area.phase ? DIM : INK);
-      const width = g.measureText(capital(area.phase)).width;
-      g.font = `400 14px ${BODY}`;
-      halo(g, area.songs ? count(area.songs, 'song') : 'empty', 20 + width, y + 1, DIM);
-      if (i && from > 0 && hasSongsOnBothSides(layout, i)) waysChip(g, content.waysInto[i], size.width - 12, from, 'right');
-    });
-    g.fillStyle = GROUND;
-    g.fillRect(0, size.height - 24, size.width, 24);
-    g.font = `600 14px ${BODY}`;
-    g.textAlign = 'left';
-    g.fillStyle = DIM;
-    g.fillText('Energy', 10, size.height - 11);
-    g.textAlign = 'center';
-    for (const band of layout.bands) {
-      const { x } = toScreen(camera, { t: 0, e: (band.from + band.to) / 2 });
-      if (x > 70 && x < size.width - 8) g.fillText(String(band.energy), x, size.height - 11);
-    }
-    return;
-  }
-
-  g.fillStyle = GROUND;
-  g.fillRect(0, 0, size.width, 34);
-  g.fillStyle = COLOUR.edge;
-  g.fillRect(0, 33, size.width, 1);
-  // A chip with the ways stands on the border of two phases. The name of the phase starts after it.
-  const chips = layout.areas.map((_, i) => {
-    const [from] = span(i);
-    return i && hasSongsOnBothSides(layout, i) && from > 0 && from < size.width ? waysChip(g, content.waysInto[i], from, 17, 'center') : null;
+/** An empty set shows the river that can be: water along the energy line, with a few free places. A place that is `taken` by a song does not show. */
+function drawPromise(g: CanvasRenderingContext2D, camera: Camera, layout: Layout, wish: number[], half: number, taken: Point[]) {
+  const inside = ({ t, e }: Place): Place => ({ t, e: Math.max(layout.height * 0.1, Math.min(layout.height * 0.9, e)) });
+  const places = Array.from({ length: 7 }, (_, i) => toScreen(camera, inside(wishPlace(layout, wish, (i + 0.5) / 7))));
+  const path = new Path2D();
+  places.slice(1).forEach((to, i) => {
+    const from = places[i];
+    const c = camera.upright ? [from.x, (from.y + to.y) / 2, to.x, (from.y + to.y) / 2] : [(from.x + to.x) / 2, from.y, (from.x + to.x) / 2, to.y];
+    path.moveTo(from.x, from.y);
+    path.bezierCurveTo(c[0], c[1], c[2], c[3], to.x, to.y);
   });
-  layout.areas.forEach((area, i) => {
-    const [from, to] = span(i);
-    if (to < 0 || from > size.width) return;
-    const start = chips[i]?.right ?? Math.max(from, 0);
-    const end = Math.min(chips[i + 1]?.left ?? to, size.width);
-    const name = capital(area.phase);
-    const songs = area.songs ? count(area.songs, 'song') : 'empty';
-    g.font = nameFont;
-    const nameWidth = g.measureText(name).width;
-    g.font = `400 14px ${BODY}`;
-    const songsWidth = g.measureText(songs).width;
-    const isFull = end - start >= nameWidth + songsWidth + 28;
-    // In a wide phase, the name is at the start. In a narrow phase, it is in the middle of its space.
-    const x = Math.max(start + 8, Math.min(start + 14, end - nameWidth - (isFull ? songsWidth + 8 : 0) - 8));
-    g.save();
+  g.lineCap = 'round';
+  for (const [colour, width] of [[COLOUR.bank, half * 5], [COLOUR.water, half * 2.8]] as const) {
+    Object.assign(g, { strokeStyle: colour, lineWidth: width });
+    g.stroke(path);
+  }
+  Object.assign(g, { strokeStyle: '#f4efe366', lineWidth: 2 });
+  g.setLineDash([1, 7]);
+  g.stroke(path);
+  g.setLineDash([5, 6]);
+  g.fillStyle = COLOUR.bank;
+  for (const { x, y } of places) {
+    if (taken.some((p) => Math.hypot(p.x - x, p.y - y) < half * 3)) continue;
     g.beginPath();
-    g.rect(start, 0, Math.max(0, end - start), 33);
-    g.clip();
-    if (landing === area.phase) {
-      g.fillStyle = COLOUR.way;
-      g.fillRect(from, 0, to - from, 33);
-    }
-    g.textAlign = 'left';
-    g.font = nameFont;
-    g.fillStyle = area.songs || landing === area.phase ? INK : DIM;
-    g.fillText(name, x, 18);
-    g.font = `400 14px ${BODY}`;
-    g.fillStyle = DIM;
-    if (isFull) g.fillText(songs, x + nameWidth + 8, 19);
-    g.restore();
-  });
-  // On top of the shade of the phase.
-  layout.areas.forEach((_, i) => chips[i] && waysChip(g, content.waysInto[i], span(i)[0], 17, 'center'));
-
-  g.font = `600 14px ${BODY}`;
-  g.textAlign = 'left';
-  halo(g, 'Energy', 8, 48, DIM);
-  for (const band of layout.bands) {
-    const { y } = toScreen(camera, { t: 0, e: (band.from + band.to) / 2 });
-    if (y > 64 && y < size.height - 8) halo(g, String(band.energy), 10, y, DIM);
+    g.roundRect(x - half, y - half, half * 2, half * 2, 6);
+    g.fill();
+    g.stroke();
   }
-}
-
-const hasSongsOnBothSides = ({ areas }: Layout, i: number) => areas[i].songs > 0 && areas.slice(0, i).some((a) => a.songs > 0);
-
-/** The number of ways into a phase. A thin place has the warning colour. */
-function waysChip(g: CanvasRenderingContext2D, ways: number, x: number, y: number, align: 'center' | 'right'): { left: number; right: number } {
-  g.font = `700 14px ${BODY}`;
-  const text = count(ways, 'way');
-  const width = g.measureText(text).width + 14;
-  const left = align === 'right' ? x - width : x - width / 2;
-  g.beginPath();
-  g.roundRect(left, y - 10, width, 20, 10);
-  g.fillStyle = ways < FEW_WAYS ? COLOUR.bad : COLOUR.way;
-  g.fill();
-  g.fillStyle = ways < FEW_WAYS ? GROUND : INK;
-  g.textAlign = 'center';
-  g.fillText(text, left + width / 2, y + 1);
-  return { left: left - 4, right: left + width + 4 };
+  g.setLineDash([]);
 }

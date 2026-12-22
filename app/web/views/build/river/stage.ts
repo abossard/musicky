@@ -194,6 +194,7 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
       if (move) move.to = new Map([...places, ...fresh]);
       fresh.forEach((p, id) => places.set(id, p));
     }
+    if (hand.is === 'free') hoverOff();
     if (last && present && JSON.stringify(last.focus) !== JSON.stringify(next.focus)) visit(next.focus);
     refresh();
   }
@@ -420,6 +421,8 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
       };
     },
     onTap(at) {
+      // The text comes back when the pointer moves again.
+      hoverOff();
       const adds = pointer?.adds ?? false;
       const song = songAt(at, 6);
       if (adds) return void (song && content.byId.has(song) && on.onChoose(toggled(data!.chosen, song)));
