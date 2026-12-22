@@ -1,6 +1,7 @@
 """Analyze one track into a versioned JSON document."""
 
 import json
+import os
 import re
 import tempfile
 from pathlib import Path
@@ -29,8 +30,8 @@ def filename_tags(path):
 
 
 def write_atomic(path, text):
-    """Musicky and QLC+ read these files while a job rewrites them."""
-    tmp = path.with_name(path.name + ".tmp")
+    """Musicky and QLC+ read these files while a job rewrites them, and both can write at the same time."""
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     tmp.write_text(text)
     tmp.replace(path)
 

@@ -73,6 +73,16 @@ def test_the_only_group_gets_a_real_name_when_a_second_one_comes(tmp_path):
     assert "All tracks" not in [g["name"] for g in write_map(tmp_path)["groups"]]
 
 
+def test_a_new_group_never_gets_the_id_of_a_group_that_is_gone(tmp_path):
+    save(tmp_path, 40)
+    gone = {spot[2] for tid, spot in write_map(tmp_path)["tracks"].items() if tid[0] == "1"}
+    for f in tmp_path.glob("1*.json"):
+        f.unlink()
+    save(tmp_path, 1, of=[0], seed=1)
+    ids = {g["id"] for g in write_map(tmp_path)["groups"]}
+    assert len(ids) == 2 and ids.isdisjoint(gone)
+
+
 def test_two_groups_never_have_the_same_name():
     same = np.linspace(2, 1, len(WORDS))
     names = [name for name, _ in group_names({g: same * (1 - g / 10) for g in range(4)}, taken=["Strong kick, fast tempo"]).values()]

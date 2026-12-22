@@ -1,8 +1,8 @@
 """The sound map: <out>/map.json puts tracks that sound similar near each other, in groups with plain names.
 
-{"version": 1, "tracks": {id: [x, y, group]}, "groups": [{"id", "name", "words"}]}, with x and y from 0 to 1.
+{"version": 1, "tracks": {id: [x, y, group]}, "groups": [{"id", "name", "words"}], "free": id}, with x and y from 0 to 1.
 A new map starts from the last one, so the picture that the person knows stays: old tracks move a little, and
-groups keep their id and name. docs/decisions/sound-map.md says why the features and the layout are these.
+groups keep their id and name. Sessions keep the ids too, so a new group never gets an old id: "free" is the next one. docs/decisions/sound-map.md says why the features and the layout are these.
 """
 
 import json
@@ -138,19 +138,22 @@ def _settled(P, groups):
     return ids[KMeans(len(ids), init=np.array([P[groups == g].mean(axis=0) for g in ids]), n_init=1).fit_predict(P)]
 
 
-def regroup(P, old):
+def regroup(P, old, free):
     """A group id for each position. `old` holds the last group ids, -1 for none. An old track keeps its group and a new one joins
-    the nearest; when the library asks for more groups, the widest one splits and its larger part keeps the id."""
+    the nearest; when the library asks for more groups, the widest one splits and its larger part keeps the id.
+    The smaller part gets the next `free` id."""
     wanted = int(np.clip(round((len(P) / GROUP_GROWTH) ** 0.5), 1, MAX_GROUPS))
     first_map = (old < 0).all()
-    ids = [0] if first_map else np.unique(old[old >= 0])
+    ids = [free] if first_map else np.unique(old[old >= 0])
     middles = [P.mean(axis=0)] if first_map else [P[old == g].mean(axis=0) for g in ids]
     nearest = np.array(ids)[np.argmin([np.linalg.norm(P - middle, axis=1) for middle in middles], axis=0)]
     groups = np.where(old < 0, nearest, old)
+    free = max(free, groups.max() + 1)
     while len(np.unique(groups)) < wanted:
         widest = max(np.unique(groups), key=lambda g: np.square(P[groups == g] - P[groups == g].mean(axis=0)).sum())
         rows = np.flatnonzero(groups == widest)
-        groups[rows[_halves(P[rows])]] = next(i for i in range(len(P)) if i not in groups)
+        groups[rows[_halves(P[rows])]] = free
+        free += 1
         groups = _settled(P, groups) if first_map else groups
     return groups
 
@@ -184,18 +187,19 @@ def keeps_name(was, now):
 def sound_map(ids, blocks, measures, last=None):
     """The map document. blocks: place_features per track, measures: word_features per track, last: the last map document."""
     if not ids:
-        return {"version": 1, "tracks": {}, "groups": []}
+        return {**(last or {}), "version": 1, "tracks": {}, "groups": []}
     last = last or {"tracks": {}, "groups": []}
     before = [last["tracks"].get(tid, (np.nan, np.nan, -1)) for tid in ids]
     P = layout(sound_space(blocks), np.array([b[:2] for b in before], float))
     old = np.array([b[2] for b in before], int)
-    groups = old if (old >= 0).all() else regroup(P, old)
+    free = last.get("free", max((g["id"] + 1 for g in last["groups"]), default=0))
+    groups = old if (old >= 0).all() else regroup(P, old, free)
     Z = standard(measures)
     kept = {g["id"]: g for g in last["groups"] if g["words"] and keeps_name(old == g["id"], groups == g["id"])}
     fresh = group_names({g: Z[groups == g].mean(axis=0) for g in map(int, np.unique(groups)) if g not in kept}, [g["name"] for g in kept.values()])
     named = {**kept, **{g: {"id": g, "name": name, "words": words} for g, (name, words) in fresh.items()}}
     return {"version": 1, "tracks": {tid: [round(float(x), 4), round(float(y), 4), int(g)] for tid, (x, y), g in zip(ids, P, groups)},
-            "groups": [named[g] for g in sorted(named) if (groups == g).any()]}
+            "groups": [named[g] for g in sorted(named) if (groups == g).any()], "free": max(free, int(groups.max()) + 1)}
 
 
 def _load(out_dir, path):
