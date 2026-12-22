@@ -26,7 +26,10 @@ export function placeAt(blocks: Block[], y: number): Place & { line: number } {
 
 const START_DISTANCE = 5;
 const EDGE = 56;
-const FASTEST = 18;
+/** The speed of the scroll at the edge in pixels for each second. It grows while the pointer stays there. */
+const SPEED = 1100;
+const FASTER = 3;
+const SECONDS_TO_FASTER = 1.5;
 
 const measure = (list: HTMLElement): Block[] =>
   [...list.querySelectorAll<HTMLElement>('[data-block]')].map((e) => ({
@@ -44,6 +47,13 @@ function scrollerOf(element: HTMLElement): HTMLElement {
   return document.documentElement;
 }
 
+/** The browser can send a click after a drag. */
+function skipNextClick() {
+  const skip = (event: Event) => event.stopPropagation();
+  addEventListener('click', skip, true);
+  setTimeout(() => removeEventListener('click', skip, true));
+}
+
 interface RowDrag {
   list: RefObject<HTMLElement | null>;
   /** The line that shows where the tracks will go. */
@@ -56,7 +66,7 @@ interface RowDrag {
 }
 
 /**
- * Drag rows with the mouse, or with a finger on the handle. Escape cancels.
+ * Drag rows with the mouse, or with a finger on the handle. Escape cancels. A drag never counts as a click.
  * The line and the label move without a render, so a long set stays smooth.
  */
 export function useRowDrag({ list, line, label, together, onDrop }: RowDrag) {
@@ -68,7 +78,7 @@ export function useRowDrag({ list, line, label, together, onDrop }: RowDrag) {
     const target = down.target as HTMLElement;
     const id = target.closest<HTMLElement>('[data-id]')?.dataset.id;
     const byHandle = target.closest('[data-handle]');
-    if (!id || down.button !== 0 || target.closest('button, input') || (down.pointerType !== 'mouse' && !byHandle)) return;
+    if (!id || down.button !== 0 || (down.pointerType !== 'mouse' && !byHandle)) return;
 
     const box = list.current!;
     const ids = together(id);
@@ -76,6 +86,8 @@ export function useRowDrag({ list, line, label, together, onDrop }: RowDrag) {
     let blocks: Block[] | null = null;
     let place: Place | null = null;
     let frame = 0;
+    let now = performance.now();
+    let atEdge = 0;
 
     const show = () => {
       const found = placeAt(blocks!, pointer.y - box.getBoundingClientRect().top);
@@ -86,12 +98,17 @@ export function useRowDrag({ list, line, label, together, onDrop }: RowDrag) {
     const follow = (scroller: HTMLElement) => {
       const { top, bottom } = scroller.getBoundingClientRect();
       const over = pointer.y < top + EDGE ? pointer.y - top - EDGE : Math.max(0, pointer.y - bottom + EDGE);
-      if (over) scroller.scrollTop += Math.max(-FASTEST, Math.min(FASTEST, over / 3));
+      const seconds = (performance.now() - now) / 1000;
+      now += seconds * 1000;
+      atEdge = over ? atEdge + seconds : 0;
+      const speed = SPEED * Math.min(FASTER, 1 + ((FASTER - 1) * atEdge) / SECONDS_TO_FASTER);
+      if (over) scroller.scrollTop += Math.max(-1, Math.min(1, over / EDGE)) * speed * seconds;
       show();
       frame = requestAnimationFrame(() => follow(scroller));
     };
     const begin = () => {
       blocks = measure(box);
+      now = performance.now();
       box.setPointerCapture(down.pointerId);
       setDragged(ids);
       follow(scrollerOf(box));
@@ -115,13 +132,16 @@ export function useRowDrag({ list, line, label, together, onDrop }: RowDrag) {
       if (event.pointerId !== down.pointerId) return;
       const target = place;
       end();
-      if (target) onDrop(ids, target);
+      if (!target) return;
+      skipNextClick();
+      onDrop(ids, target);
     };
     const key = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !blocks) return;
       event.preventDefault();
       event.stopPropagation();
       end();
+      addEventListener('pointerup', skipNextClick, { once: true });
     };
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);

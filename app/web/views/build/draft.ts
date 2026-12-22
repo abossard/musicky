@@ -9,13 +9,17 @@ export interface Goal {
 export const LIMITS = { tracks: { min: 2, max: 200 }, minutes: { min: 10, max: 720 } };
 
 const meanSeconds = (tracks: Track[]) => tracks.reduce((sum, t) => sum + t.duration, 0) / Math.max(1, tracks.length);
-const countFor = (goal: Goal, seconds: number) => (goal.unit === 'tracks' ? goal.amount : Math.max(1, Math.round((goal.amount * 60) / seconds)));
 
 /** A quick answer to "how many tracks is that?", before the draft exists. */
-export const estimateCount = (goal: Goal, pool: Track[]) => (pool.length ? countFor(goal, meanSeconds(pool)) : 0);
+export function estimateCount({ amount, unit }: Goal, pool: Track[]): number {
+  if (!pool.length) return 0;
+  return unit === 'tracks' ? amount : Math.max(1, Math.round((amount * 60) / meanSeconds(pool)));
+}
 
 /** The largest tempo change, in percent, from the usual tempo of the pool to a track of the draft. */
 const TEMPO_RANGE = 6;
+
+const TRIES = 4;
 
 /** The tracks around the usual tempo. A draft that starts at a rare tempo soon finds no track that fits. */
 function nearUsualTempo(pool: Track[], count: number): Track[] {
@@ -26,12 +30,18 @@ function nearUsualTempo(pool: Track[], count: number): Track[] {
 
 export function draft(goal: Goal, pool: Track[], phases: string[]): SetItem[] {
   const make = (count: number) => draftSet(nearUsualTempo(pool, count), phases, count);
-  const first = make(estimateCount(goal, pool));
-  if (goal.unit === 'tracks' || !first.length) return first;
-  // The picked tracks can be longer or shorter than the average of the pool.
+  let best = make(estimateCount(goal, pool));
+  if (goal.unit === 'tracks') return best;
+  // The picked tracks can be longer or shorter than the average of the pool, so try again with more or fewer tracks.
   const byId = new Map(pool.map((t) => [t.id, t]));
-  const count = countFor(goal, meanSeconds(first.map((s) => byId.get(s.id)!)));
-  return count === first.length ? first : make(count);
+  const missing = (set: SetItem[]) => goal.amount * 60 - set.reduce((sum, s) => sum + byId.get(s.id)!.duration, 0);
+  for (let set = best, tries = 0; set.length && tries < TRIES; tries++) {
+    const more = Math.round(missing(set) / meanSeconds(set.map((s) => byId.get(s.id)!)));
+    if (!more) break;
+    set = make(Math.max(1, set.length + more));
+    if (Math.abs(missing(set)) < Math.abs(missing(best))) best = set;
+  }
+  return best;
 }
 
 export const WISHES = ['calmer', 'same', 'more'] as const;

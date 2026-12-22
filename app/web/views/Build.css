@@ -1,12 +1,20 @@
 .view.build { overflow: hidden; padding-bottom: 0; }
 .build-set { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; }
 .build-head { display: flex; align-items: center; gap: 4px 14px; min-height: 40px; }
+.build-head > .dim, .build-head button { flex: none; }
 .build-list { margin-top: 8px; padding-bottom: 24px; }
 .build-list, .next-list { margin-right: calc(-1 * var(--gutter) / 2); padding-right: calc(var(--gutter) / 2); }
+.build-sides { display: none; }
 
-/* One column: the whole view scrolls */
+/* One column: one part at a time, and the whole view scrolls */
 @media (max-width: 900px) {
-  .view.two.build { display: block; height: 100%; overflow: auto; }
+  .view.two.build { display: block; height: 100%; overflow: auto; padding-top: 0; }
+  .build-sides { position: sticky; top: 0; z-index: 3; display: flex; margin-inline: calc(-1 * var(--gutter)); padding: 8px var(--gutter); background: var(--panel); }
+  .build-sides button { flex: 1; }
+  .build[data-side='set'] > .next, .build[data-side='next'] > .build-set { display: none; }
+  .build-head h2, .build-order svg { display: none; }
   .build-set { display: block; }
+  .build .phase-head:not([data-block]) { top: 56px; }
+  .build .set-row { scroll-margin-top: 112px; }
   .build-list, .build .next-list { overflow: visible; margin-right: 0; padding-right: 0; }
 }

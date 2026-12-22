@@ -1,19 +1,20 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import type { Action, SessionState, TrackId } from '../../../core/types';
-import { focusIsFree } from '../../focus';
 import { registerKeys } from '../../Help';
 import { player } from '../../player';
-import { act, getState, load, useStore } from '../../store';
+import { act, getState, useStore } from '../../store';
 import { afterRemoval, extend, keepPresent, only, step, toggle, type Choice } from './choice';
 import { moveOne, moveTo, moveToPhase, parts, type Place } from './order';
+import { useReach } from './useReach';
+import { useSetSound } from './useSetSound';
 
 registerKeys('build', [
-  { keys: 'Up, Down', text: 'Go to the track before or after' },
+  { keys: 'Up, Down', text: 'Go to the track before or after. It plays if a track plays now.' },
   { keys: 'Shift Up, Shift Down', text: 'Choose more tracks' },
   { keys: 'Cmd A', text: 'Choose all tracks' },
   { keys: 'Cmd Up, Cmd Down', text: 'Move the chosen tracks' },
   { keys: 'Cmd Left, Cmd Right', text: 'Move the chosen tracks to the phase before or after' },
-  { keys: 'Enter', text: 'Play the track from the drop' },
+  { keys: 'Enter', text: 'Hear the change into the track, or stop it' },
   { keys: 'Delete', text: 'Remove the chosen tracks from the set' },
   { keys: 'Esc', text: 'Choose only one track' },
 ]);
@@ -36,14 +37,15 @@ export function useSetEditor() {
   });
   const choice = useMemo(() => keepPresent(wanted, ids), [wanted, ids]);
   const reach = useReach(list, choice.cursor ? rowOf(choice.cursor) : '[data-id]');
+  const sound = useSetSound(byId);
+  const hear = (id: TrackId) => sound.hear(id, ids[ids.indexOf(id) - 1]);
 
-  const select = (next: Choice) => {
-    setWanted(next);
-    if (next.cursor) load(next.cursor);
-  };
-  const choose = (next: Choice) => {
-    select(next);
-    if (next.cursor) reach(rowOf(next.cursor));
+  /** `next` starts the sound of the new track when a different track sounds now. */
+  const choose = (choice: Choice, next?: (id: TrackId) => void) => {
+    setWanted(choice);
+    if (!choice.cursor) return;
+    sound.follow(choice.cursor, next);
+    reach(rowOf(choice.cursor));
   };
   const run = (change: (state: SessionState, ids: TrackId[]) => Action | null, moved = [...choice.chosen]) => {
     const action = change(getState().session.state, moved);
@@ -55,13 +57,7 @@ export function useSetEditor() {
     if (!removed.size) return;
     const next = afterRemoval(ids, removed);
     act({ type: 'remove', ids: [...removed] });
-    choose(only(next));
-  };
-  const play = (id: TrackId) => {
-    const track = byId.get(id);
-    if (!track) return;
-    choose(choice.chosen.has(id) ? { ...choice, cursor: id } : only(id));
-    player.play(track);
+    choose(only(next), removed.has(player.state().id ?? '') ? sound.play : undefined);
   };
 
   const onKey = useEffectEvent((event: KeyboardEvent) => {
@@ -77,10 +73,10 @@ export function useSetEditor() {
     const withCommand = metaKey || ctrlKey;
     const upDown = ({ ArrowUp: -1, ArrowDown: 1 } as const)[key];
     const leftRight = ({ ArrowLeft: -1, ArrowRight: 1 } as const)[key];
-    if (upDown) return withCommand ? () => run((s, chosen) => moveOne(s, chosen, upDown)) : () => choose(step(choice, ids, upDown, shiftKey));
+    if (upDown) return withCommand ? () => run((s, chosen) => moveOne(s, chosen, upDown)) : () => choose(step(choice, ids, upDown, shiftKey), player.state().mode === 'transition' ? hear : sound.play);
     if (leftRight && withCommand) return () => run((s, chosen) => moveToPhase(s, chosen, leftRight));
     if (withCommand) return key === 'a' ? () => choose({ cursor: choice.cursor ?? ids[0], anchor: ids[0], chosen: new Set(ids) }) : undefined;
-    if (key === 'Enter' && !onButton && choice.cursor) return () => play(choice.cursor!);
+    if (key === 'Enter' && !onButton && choice.cursor) return () => hear(choice.cursor!);
     if (key === 'Delete' || key === 'Backspace') return () => remove();
     if (key === 'Escape' && choice.chosen.size > 1) return () => choose(only(choice.cursor));
   };
@@ -101,58 +97,26 @@ export function useSetEditor() {
     /** The tracks that move together with this one. */
     together: (id: TrackId) => (choice.chosen.has(id) ? ids.filter((x) => choice.chosen.has(x)) : [id]),
     chooseNone: () => setWanted(only(null)),
-    pick: (id: TrackId, how: Pick = 'one') => choose(how === 'range' ? extend(choice, ids, id) : how === 'toggle' ? toggle(choice, id) : only(id)),
+    /** One track plays its drop, or stops. */
+    pick: (id: TrackId, how: Pick) => {
+      if (how !== 'one') return choose(how === 'range' ? extend(choice, ids, id) : toggle(choice, id));
+      choose(only(id));
+      sound.playOrStop(id);
+    },
     /** Choose a track from outside of the list, and bring it to the middle. The focus stays where it is. */
-    show: (id: TrackId, scroll = true) => {
-      select(only(id));
-      if (scroll) reach(rowOf(id), false, 'center');
+    show: (id: TrackId) => {
+      setWanted(only(id));
+      sound.follow(id);
+      reach(rowOf(id), false, 'center');
     },
     drop: (moved: TrackId[], place: Place) => run((s, chosen) => moveTo(s, chosen, place), moved),
     run,
     remove,
-    play,
+    sound,
+    hear,
     /** Bring an element of the list into view after the next render. */
     reach,
   };
 }
 
 export type SetEditor = ReturnType<typeof useSetEditor>;
-
-/**
- * Focus and scroll after a render. When the element with the focus disappears, the focus goes to `home`,
- * so that the keys always continue to work.
- */
-function useReach(list: React.RefObject<HTMLElement | null>, home: string) {
-  const wanted = useRef<{ selector: string; focus: boolean; block: ScrollLogicalPosition } | null>(null);
-  const inside = useRef(false);
-  const [, again] = useState(0);
-
-  useEffect(() => {
-    const box = list.current!;
-    if (focusIsFree()) box.querySelector<HTMLElement>('[role=row][tabindex="0"]')?.focus({ preventScroll: true });
-    const enter = () => void (inside.current = true);
-    const leave = (event: FocusEvent) => void (inside.current = !(event.target as HTMLElement).isConnected || box.contains(event.relatedTarget as Node));
-    inside.current = box.contains(document.activeElement);
-    box.addEventListener('focusin', enter);
-    box.addEventListener('focusout', leave);
-    return () => {
-      box.removeEventListener('focusin', enter);
-      box.removeEventListener('focusout', leave);
-    };
-  }, [list]);
-
-  useLayoutEffect(() => {
-    const lost = inside.current && document.activeElement === document.body;
-    const { selector, focus, block } = wanted.current ?? { selector: home, focus: lost, block: 'nearest' as const };
-    if (!wanted.current && !lost) return;
-    wanted.current = null;
-    const element = list.current?.querySelector<HTMLElement>(selector);
-    if (focus) element?.focus({ preventScroll: true });
-    element?.scrollIntoView({ block });
-  });
-
-  return (selector: string, focus = true, block: ScrollLogicalPosition = 'nearest') => {
-    wanted.current = { selector, focus, block };
-    again((n) => n + 1);
-  };
-}

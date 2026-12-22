@@ -94,10 +94,18 @@ function change(state: SessionState, action: Action): SessionState {
     case 'renameGroup':
       return { ...state, groups: { ...state.groups, names: { ...state.groups.names, [action.group]: action.name } } };
     case 'mergeGroup':
-      return { ...state, groups: regroup(state.groups, action.ids, action.into) };
+      return { ...state, groups: merge(state.groups, action.from, action.into) };
     case 'splitGroup': {
-      const groups = { ...state.groups, added: [...new Set([...state.groups.added, action.into])] };
-      return { ...state, groups: { ...regroup(groups, action.ids, action.into), names: { ...groups.names, [action.into]: action.name } } };
+      const { names, moves, added } = state.groups;
+      return {
+        ...state,
+        groups: withoutEmpty({
+          ...state.groups,
+          names: { ...names, [action.into]: action.name },
+          moves: { ...moves, ...Object.fromEntries(action.ids.map((id) => [id, action.into])) },
+          added: [...new Set([...added, action.into])],
+        }),
+      };
     }
     case 'targets':
       return { ...state, targets: action.targets };
@@ -106,11 +114,24 @@ function change(state: SessionState, action: Action): SessionState {
   }
 }
 
-/** Put tracks into a group. A group that the person made goes away with its last track. */
-function regroup(groups: SessionState['groups'], ids: TrackId[], into: GroupId): SessionState['groups'] {
-  const moves = { ...groups.moves, ...Object.fromEntries(ids.map((id) => [id, into])) };
-  const used = new Set(Object.values(moves));
-  return { ...groups, moves, added: groups.added.filter((id) => used.has(id)) };
+type Groups = SessionState['groups'];
+
+/** All that went into `from` goes into `into`. */
+function merge(groups: Groups, from: GroupId, into: GroupId): Groups {
+  if (from === into) return groups;
+  const follow = (targets: Record<string, GroupId>) => Object.fromEntries(Object.entries(targets).map(([key, to]) => [key, to === from ? into : to]));
+  const merged: Record<GroupId, GroupId> = { ...follow(groups.merged ?? {}), [from]: into };
+  delete merged[into]; // The group is itself again.
+  return withoutEmpty({ ...groups, moves: follow(groups.moves), merged });
+}
+
+/** A group that the person made goes away with its last track. Its number can come back later with other tracks. */
+function withoutEmpty(groups: Groups): Groups {
+  const used = new Set([...Object.values(groups.moves), ...Object.values(groups.merged ?? {})]);
+  const gone = groups.added.filter((id) => !used.has(id));
+  if (!gone.length) return groups;
+  const merged = Object.fromEntries(Object.entries(groups.merged ?? {}).filter(([from]) => !gone.includes(Number(from))));
+  return { ...groups, added: groups.added.filter((id) => used.has(id)), merged };
 }
 
 /** "1 track", "3 tracks". Give `words` when the plural is not only an s. */
@@ -124,7 +145,7 @@ export function describe(action: Action): string {
     case 'remove': return `remove ${count(action.ids.length, 'track')}`;
     case 'move': return `move ${count(action.ids.length, 'track')}`;
     case 'phase': return `set phase ${action.phase}`;
-    case 'replaceSet': return action.set.length ? `draft ${count(action.set.length, 'track')}` : 'clear the set';
+    case 'replaceSet': return action.set.length ? `arrange ${count(action.set.length, 'track')}` : 'clear the set';
     case 'addPhase': return `add phase ${action.name}`;
     case 'renamePhase': return `rename phase to ${action.to}`;
     case 'removePhase': return `remove phase ${action.name}`;
@@ -190,8 +211,12 @@ export function otherChanges(before: SessionState, after: SessionState): string[
 
 /** The library as the session shows it: with the person's own groups, names and tags. */
 export function sessionTracks(tracks: Track[], state: SessionState): Track[] {
-  const { moves } = state.groups;
-  return tracks.map((t) => (t.id in moves || t.id in state.tags ? { ...t, group: moves[t.id] ?? t.group, tags: state.tags[t.id] ?? t.tags } : t));
+  const { moves, merged = {} } = state.groups;
+  return tracks.map((t) => {
+    const group = moves[t.id] ?? merged[t.group ?? NaN] ?? t.group;
+    const tags = state.tags[t.id] ?? t.tags;
+    return group === t.group && tags === t.tags ? t : { ...t, group, tags };
+  });
 }
 
 /** The groups that have tracks, with the names of the person. A merged group has no tracks. `tracks` comes from sessionTracks. */

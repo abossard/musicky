@@ -1,9 +1,8 @@
 import { IconArrowDown, IconArrowUp, IconX } from '@tabler/icons-react';
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useRef, type MouseEvent } from 'react';
 import { count } from '../../../core/session';
 import type { TrackId } from '../../../core/types';
-import { player, usePlaying } from '../../player';
-import { act, getState, load, notify, useStore } from '../../store';
+import { act, getState, notify, useStore } from '../../store';
 import { useMenu, type MenuItem } from './Menu';
 import { moveOne, moveToEnd } from './order';
 import { PhaseField, PhaseHead, phaseMenu } from './PhaseHead';
@@ -25,23 +24,12 @@ const button = (phase: string) => `[data-head="${CSS.escape(phase)}"] button`;
 
 /** The set in play order. The phases are its parts. */
 export function SetList({ editor, naming, setNaming }: SetListProps) {
-  const { list, parts, state, choice, active } = editor;
+  const { list, parts, state, choice, active, sound } = editor;
   const byId = useStore((s) => s.byId);
-  const playing = usePlaying();
-  const [heard, setHeard] = useState<TrackId | null>(null);
   const [menu, openMenu] = useMenu();
   const line = useRef<HTMLDivElement>(null);
   const label = useRef<HTMLDivElement>(null);
   const { dragged, onPointerDown } = useRowDrag({ list, line, label, together: editor.together, onDrop: editor.drop });
-
-  const heardNow = playing.playing && playing.mode === 'transition' ? heard : null;
-  const playingNow = playing.playing && playing.mode === 'track' ? playing.id : null;
-
-  // The deck shows the track that sounds: first the one before the change, then the one after it.
-  const inDeck = heardNow && playing.id;
-  useEffect(() => {
-    if (inDeck) load(inDeck);
-  }, [inDeck]);
 
   const saveName = (text: string) => {
     if (state.phases.includes(text)) {
@@ -90,16 +78,6 @@ export function SetList({ editor, naming, setNaming }: SetListProps) {
     ]);
   };
 
-  const hear = (id: TrackId) => {
-    const before = byId.get(state.set[editor.ids.indexOf(id) - 1]?.id);
-    const track = byId.get(id);
-    if (heardNow === id) player.stop();
-    else if (before && track) {
-      setHeard(id);
-      player.playTransition(before, track);
-    }
-  };
-
   const onClick = (event: MouseEvent) => {
     const target = event.target as HTMLElement;
     const doer = target.closest<HTMLElement>('[data-do]');
@@ -108,19 +86,15 @@ export function SetList({ editor, naming, setNaming }: SetListProps) {
     if (phase && doer?.dataset.do === 'phase-menu') openPhaseMenu(doer, phase);
     if (!id) return;
     switch (doer?.dataset.do) {
-      case 'play': return playingNow === id ? player.stop() : editor.play(id);
-      case 'hear': return hear(id);
+      case 'hear': return editor.hear(id);
       case 'menu': return openRowMenu(doer, id);
-      case 'remove': return editor.remove(new Set(editor.together(id)));
-      default: editor.pick(id, event.shiftKey ? 'range' : event.metaKey || event.ctrlKey ? 'toggle' : 'one');
     }
+    const how = event.shiftKey ? 'range' : event.metaKey || event.ctrlKey ? 'toggle' : 'one';
+    // The second click of a double click must not stop the sound.
+    if (how !== 'one' || event.detail < 2) editor.pick(id, how);
   };
   const onDoubleClick = (event: MouseEvent) => {
-    const target = event.target as HTMLElement;
-    if (target.closest('button, input')) return;
-    const id = target.closest<HTMLElement>('[data-id]')?.dataset.id;
-    const phase = target.closest('[data-do="rename"]')?.textContent;
-    if (id) editor.play(id);
+    const phase = (event.target as HTMLElement).closest('[data-do="rename"]')?.textContent;
     if (phase) setNaming({ at: state.phases.indexOf(phase), from: phase });
   };
 
@@ -153,8 +127,8 @@ export function SetList({ editor, naming, setNaming }: SetListProps) {
               active={active === id}
               cursor={choice.cursor === id}
               dragged={dragged.includes(id)}
-              playing={playingNow === id}
-              heard={heardNow === id}
+              playing={sound.played === id}
+              heard={sound.heard === id}
             />
           )),
         ])}

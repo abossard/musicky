@@ -1,4 +1,4 @@
-import { IconClipboardText, IconDots, IconPlus, IconTrash, IconWand } from '@tabler/icons-react';
+import { IconArrowsSort, IconClipboardText, IconDots, IconPlus, IconTrash, IconWand } from '@tabler/icons-react';
 import { useState } from 'react';
 import { clock } from '../../core/bars';
 import { count } from '../../core/session';
@@ -6,6 +6,7 @@ import type { TrackId } from '../../core/types';
 import { Dialog } from '../Dialog';
 import { act, addToSet, attempt, getState, notify, useStore } from '../store';
 import './Build.css';
+import { changesToCheck, inGoodOrder } from './build/arrange';
 import { Curve } from './build/Curve';
 import { DraftForm } from './build/DraftForm';
 import { EmptySet } from './build/EmptySet';
@@ -26,11 +27,23 @@ async function copyList() {
   notify('The track list is in the clipboard.');
 }
 
+function putInGoodOrder() {
+  const { session: { state }, byId } = getState();
+  const set = inGoodOrder(state, byId);
+  act({ type: 'replaceSet', set });
+  notify(`${count(changesToCheck(set, byId), 'change')} to check in the new order. It was ${changesToCheck(state.set, byId)}.`);
+}
+
+/** The order gets its own button when this part of the changes needs a check. */
+const MANY = 1 / 3;
+
 function SetWork() {
   const editor = useSetEditor();
   const byId = useStore((s) => s.byId);
   const [naming, setNaming] = useState<Naming>(null);
   const [drafting, setDrafting] = useState(false);
+  /** On a small screen, one of the two parts shows at a time. */
+  const [side, setSide] = useState<'set' | 'next'>('set');
   const [menu, openMenu] = useMenu();
   const { parts, ids, choice, state } = editor;
 
@@ -40,30 +53,36 @@ function SetWork() {
   const at = choice.cursor ? ids.indexOf(choice.cursor) : ids.length - 1;
   // A track that left the library tells nothing about its sound.
   const after = rows.slice(0, at + 1).findLast((r) => r.track)?.track;
+  const isRough = ids.length > 3 && changesToCheck(state.set, byId) / (ids.length - 1) > MANY;
 
   const insert = (id: TrackId) => {
     addToSet([id], at + 1);
-    // In one column, a scroll to the new row moves the good next tracks out of view.
-    const oneColumn = matchMedia('(max-width: 900px)').matches;
-    editor.show(id, !oneColumn);
-    if (oneColumn) notify(`Track ${at + 2} of the set: ${byId.get(id)?.title}`);
+    editor.show(id);
+    if (side === 'next') notify(`Track ${at + 2} of the set: ${byId.get(id)?.title}`);
   };
 
   return (
-    <div className="view two build">
+    <div className="view two build" data-side={side}>
+      <div className="segments build-sides" role="group" aria-label="Part of this step">
+        <button aria-pressed={side === 'set'} onClick={() => { setSide('set'); if (choice.cursor) editor.show(choice.cursor); }}>Set</button>
+        <button aria-pressed={side === 'next'} onClick={() => setSide('next')}>Next tracks</button>
+      </div>
       <section className="build-set" aria-labelledby="set-title">
         <div className="build-head">
           <h2 id="set-title">Set</h2>
           <span className="dim" role="status">
             {count(counted.length, 'track')}{counted !== rows && ' chosen'}, {clock(seconds)}
           </span>
+          <span className="push" />
+          {isRough && <button className="build-order" onClick={putInGoodOrder}><IconArrowsSort size={18} stroke={1.75} />Put in a good order</button>}
           <button
-            className="quiet icon push"
+            className="quiet icon"
             aria-haspopup="menu"
             aria-label="More for this set"
             title="More for this set"
             onClick={(event) =>
               openMenu(event.currentTarget, [
+                { label: 'Put in a good order', icon: IconArrowsSort, disabled: ids.length < 3, run: putInGoodOrder },
                 { label: 'Draft a new set', icon: IconWand, run: () => setDrafting(true) },
                 { label: 'Copy the track list', icon: IconClipboardText, run: () => void attempt(copyList) },
                 { label: 'Add a phase', icon: IconPlus, run: () => setNaming({ at: state.phases.length }) },
@@ -77,14 +96,17 @@ function SetWork() {
         <Curve
           parts={parts}
           present={choice.cursor}
-          onTrack={editor.show}
+          onTrack={(id) => {
+            editor.show(id);
+            editor.sound.playOrStop(id);
+          }}
           onPhase={(phase) => editor.reach(`[data-head="${CSS.escape(phase)}"]`, false, 'start')}
         />
         <div className="build-list scroll">
           <SetList editor={editor} naming={naming} setNaming={setNaming} />
         </div>
       </section>
-      {after && <NextTracks after={after} onInsert={insert} />}
+      {after && <NextTracks after={after} sound={editor.sound} onInsert={insert} />}
       {menu}
       {drafting && (
         <Dialog title="Draft a new set" onClose={() => setDrafting(false)}>

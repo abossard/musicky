@@ -117,6 +117,9 @@ export function energyCurve(count: number): number[] {
   });
 }
 
+/** The phase of the track at place `i`, when the phases get equal parts of the set. */
+export const phaseAt = (phases: string[], i: number, count: number) => phases[Math.floor((i / count) * phases.length)] ?? '';
+
 /** A first set from the pool: start calm, if possible with a known key and energy, then follow the best fit along the energy curve. */
 export function draftSet(pool: Track[], phases: string[], count: number): { id: TrackId; phase: string }[] {
   const goals = energyCurve(count);
@@ -131,5 +134,5 @@ export function draftSet(pool: Track[], phases: string[], count: number): { id: 
     if (!next) break;
     picked.push(next.track);
   }
-  return picked.map((t, i) => ({ id: t.id, phase: phases[Math.min(phases.length - 1, Math.floor((i / picked.length) * phases.length))] ?? '' }));
+  return picked.map((t, i) => ({ id: t.id, phase: phaseAt(phases, i, picked.length) }));
 }
