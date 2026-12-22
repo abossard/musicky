@@ -37,9 +37,9 @@ function next(state: State, event: Event): State
 | Layer | Content | Who changes it |
 |---|---|---|
 | Source | the analysis, the MP3 tags, VirtualDJ | never Musicky, except Export after a click on Write |
-| Person | edits of beat grid and sections, links, tags, names of groups | the person, for all sessions |
-| Session | folders, set, route, phases | the person, for one session |
+| Person | edits of beat grid and sections, links, tags, sound groups | the person, for all sessions |
+| Session | folders, set, route, phases, wish | the person, for one session |
 
-- Musicky shows the source with the layers on top. `withEdit` in `core/edits.ts` is an example.
+- Musicky shows the source with the layers on top. `core/layers.ts` does it.
 - Each changed value shows that it is changed, and one action brings the original back.
 - Each change is one step with undo, also after a restart.

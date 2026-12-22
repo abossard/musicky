@@ -3,8 +3,16 @@
 **Track**: one MP3 file with its analysis.
 **Section**: a part of a track: intro, buildup, drop, breakdown, or outro.
 **Phase**: a place in the set, such as starter or peak. A phase is not a part of a track.
-**Set**: tracks in the order in which the DJ plays them. Each track has a phase.
-**Session**: the work of the person: folders, set, phases, tags, groups. Musicky saves each change.
+**Set**: the songs of the evening, in phases. It contains the route and the songs that are aside.
+**Route**: the songs of the set that play, in this order. A set can have many ways, and the route is one of them.
+**Aside**: in the set, but not on the route. The song keeps its phase and its place, and it can come back.
+**River**: the picture of the set in Build. The phases go from left to right, and the energy goes up. The links are curves, and the route is one strong line.
+**Link**: "this song goes well into that song". The person makes it, for all sessions. It has a rating, and it can say where the first song goes out and where the second one starts.
+**Change**: the moment when one song goes into the next one. Both songs play for some bars.
+**Wish**: what the person wants from the route: its length and its energy line.
+**Edit**: a change of the beat grid or of the sections of a track. The original stays, and one action brings it back.
+**Layer**: one of three places for data, one on top of the other. The source is the analysis, the MP3 tags and VirtualDJ. The layer of the person holds edits, links, tags and sound groups, for all sessions. The session is the work on one set.
+**Session**: the work on one set: folders, set, phases, wish. Musicky saves each change.
 **Snapshot**: a named state of a session. The person can compare it and return to it.
 **Sound group**: tracks that sound similar. The analysis makes the groups. The person can rename, merge, and split them.
 **Sound map**: a picture where similar tracks are near each other.

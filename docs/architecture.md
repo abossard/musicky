@@ -9,7 +9,7 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 |---|---|---|
 | `app/core` | Types and calculations | No input, no output, no clock. The browser and the server use the same code. |
 | `app/server` | Fastify server, SQLite, MP3 and VirtualDJ files | Each file is one module with a small interface. Only `server.ts` connects them. It imports nothing from `app/web`. |
-| `app/web` | React app without a UI library | `store.ts` holds the state. Views read it with `useStore` and change it with its functions. |
+| `app/web` | React app without a UI library | `store.ts` holds the state. Views read it with `useStore` and change it with `act`. `notice.ts` shows a short message. |
 | `analysis` | Python package that does the ML | It writes result files. The server starts it when it is needed. |
 
 ## Data
@@ -18,9 +18,14 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 - The MP3 tags are the source for artist, title, key, energy, and hashtags. The hidden tag carries the analysis with the file.
 - The server answers at once, and `GET /api/library` waits for the first import. While a file is only in the cloud, Musicky does not read it, because that starts a download.
 - The database holds a copy of both for speed, and it holds the sessions. Musicky can build the library part again from the files.
-- A session is a list of steps. Each step holds the full state after one action. Undo and redo move a pointer. A closed browser loses nothing.
-- `app/web/saving.ts` keeps each change in the browser until the server has it, so a server that is away and a second window lose nothing.
-- `apply` in `app/core/session.ts` is the only code that changes a session.
+- There are three layers. The source is the library. The layer of the person holds edits, links, tags and sound groups, one time for all sessions. The session holds folders, phases, set, places to write, and the wish for the route.
+- An action is the only way to change something. `apply` in `app/core/session.ts` changes the session, and `applyToPerson` in `app/core/person.ts` changes the layer of the person. An action that does not touch a layer gives back the same object.
+- A session is a list of steps. Each step holds the full state of the session after one action, and only the touched entries of the person layer, before and after. Undo and redo move a pointer. A closed browser loses nothing.
+- Undo puts an entry of the person layer back only when nobody changed it later. Else the entry stays, and a message says so.
+- `app/core/layers.ts` shows the source with the layer of the person on top. A track keeps its object until its own entries change, so 10,000 tracks do not render again.
+- `app/web/saving.ts` keeps each change in the browser until the server has it, so a server that is away and a second window lose nothing. The person layer has a version. The server sends each change of it to all windows.
+- The set holds the route and the songs that are aside. In an action, a place such as `at` or `to` is a place on the route.
+- `app/core/change.ts` decides where one song goes into the next one. The sound, the fit and the pictures use the same place.
 
 ## Writes to files of the person
 
@@ -41,7 +46,8 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 | `GET /api/tracks/:id/clip?from&to&clicks&shift` | exact excerpt as WAV. `clicks=1` adds a click on each beat, `shift` moves the strong click by this number of beats |
 | `GET /api/tracks/:id/cover?size&v` | picture, or an empty answer (204) when there is none. `size` is 96, 192 or 384 pixels, without it the picture has its full size. With `v`, which is `Track.cover`, the browser keeps it |
 | `GET, POST /api/sessions`, `GET, PATCH, DELETE /api/sessions/:id` | `SessionInfo[]`, `Session` |
-| `POST /api/sessions/:id/actions` `{action, step}`, `/undo` `{step}`, `/redo` `{step}` | `Session`, 409 when `step` is old |
+| `POST /api/sessions/:id/actions` `{action, step}`, `/undo` `{step}`, `/redo` `{step}` | `Changed`: the session, the news of the person layer, and what undo left as it is. 409 when `step` is old |
+| `GET /api/person` | `PersonLayer`: edits, links, tags and sound groups for all sessions, with a version |
 | `POST /api/sessions/:id/snapshots` `{name}`, `DELETE .../snapshots/:snapshot` | `Session` |
 | `GET /api/sessions/:id/export`, `POST` the same | `ExportPlan`, `ExportRun` |
 | `GET /api/export-runs`, `POST /api/export-runs/:run/undo` | `ExportRun[]` of all sessions, `ExportRun` |
@@ -49,7 +55,7 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 | `GET, POST /api/jobs` `{job, folders}`, `POST /api/jobs/stop` | `JobStatus` |
 | `GET /api/folders?path` | `FolderListing` |
 | `GET /api/folders/new` | `NewFiles` |
-| `GET /api/events` | server-sent `ServerEvent`. A new connection gets the present library version and job at once |
+| `GET /api/events` | server-sent `ServerEvent`. A new connection gets the present versions of the library and the person layer, and the job, at once |
 
 An error has the form `{message}`. The message is for the person.
 
