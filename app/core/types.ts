@@ -132,9 +132,6 @@ export interface TrackDetail {
   path: string;
   /** Level of each stem for each bar, one digit per bar, 0 to 9. */
   lanes: Record<Lane, string>;
-  /** Peaks of the waveform, 0 to 255, base64. */
-  peaks: string;
-  peakRate: number;
   events: { kind: string; bar: number; time: number; confidence: number | null }[];
   virtualDjCues: { name: string; time: number; number: number | null }[];
   hiddenTag: HiddenTag | null;

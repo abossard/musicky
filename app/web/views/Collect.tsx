@@ -19,6 +19,7 @@ import { Problems } from './collect/Problems';
 export function Collect() {
   const total = useStore((s) => s.library.tracks.length);
   const busy = useStore((s) => s.job?.running ?? false);
+  const asks = useStore((s) => s.online.allowed === null);
   const [adding, setAdding] = useState(false);
   const [grids, setGrids] = useState(false);
   const fresh = useNewFiles();
@@ -28,6 +29,14 @@ export function Collect() {
       <IconFolderPlus size={18} stroke={1.75} />
       {text}
     </button>
+  );
+
+  /** Until the person answers the question, it stands first: a part of the songs has only the logo of a shop as a picture. */
+  const internet = (
+    <div className="stack">
+      <h3>From the internet</h3>
+      <Online />
+    </div>
   );
 
   if (grids) return <GridList onClose={() => setGrids(false)} />;
@@ -71,6 +80,7 @@ export function Collect() {
         <Folders />
       </section>
       <div className="stack collect-side">
+        {asks && internet}
         <section className="stack" aria-labelledby="knows-title">
           <h3 id="knows-title">What Musicky knows about {count(total, 'track')}</h3>
           <Coverage />
@@ -80,10 +90,7 @@ export function Collect() {
           <Problems />
           <GridLine onOpen={() => setGrids(true)} />
         </section>
-        <div className="stack">
-          <h3>From the internet</h3>
-          <Online />
-        </div>
+        {!asks && internet}
       </div>
       {browser}
     </div>

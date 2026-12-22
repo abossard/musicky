@@ -10,7 +10,7 @@ const MIGRATIONS: (string | ((db: Database) => void))[] = [
     id TEXT PRIMARY KEY,
     path TEXT NOT NULL,
     row TEXT NOT NULL,          -- JSON: Track, without the fields that come from other tables
-    analysis BLOB NOT NULL,     -- gzip JSON: the final analysis, the lanes and the peaks
+    analysis BLOB NOT NULL,     -- gzip JSON: the final analysis and the lanes
     stamp TEXT NOT NULL         -- state of the source files at the last import
   );
   CREATE INDEX tracks_path ON tracks(path);

@@ -33,11 +33,6 @@ function powerOf({ levels: { loud = [] }, descriptors }: RawFile['bars']): numbe
   return Math.round((mean(loudest.map((bar) => bar.sum)) / Math.sqrt(PITCHES)) * 10) / 10;
 }
 
-function peakBytes(values: number[]): string {
-  const top = values.reduce((a, b) => Math.max(a, b), 0) || 1;
-  return Buffer.from(values.map((v) => Math.round((Math.max(0, v) / top) * 255))).toString('base64');
-}
-
 /** Without marks that nobody can see, which some shops put into names. */
 const clean = (text: string | null | undefined) => (text ?? '').replace(/[\u200B-\u200F\u2060\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
 
@@ -100,5 +95,5 @@ export function importTrack(id: string, file: string, raw: RawFile, final: Final
     cover: tag?.cover ?? undefined,
   };
   const events = final.events.map((e) => ({ kind: e.kind, bar: e.bar, time: e.time + grid.firstDownbeat - final.grid.first_downbeat, confidence: e.confidence ?? null }));
-  return { row, detail: { lanes, peaks: peakBytes(raw.peaks.values), peakRate: raw.peaks.rate, events, hiddenTag: tag?.hidden ?? null } };
+  return { row, detail: { lanes, events, hiddenTag: tag?.hidden ?? null } };
 }
