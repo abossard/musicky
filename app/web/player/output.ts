@@ -20,21 +20,49 @@ export interface SoundEvents {
 /** Two loud tracks at the same time must not distort. */
 const LEVEL = 0.75;
 
-let output: { context: AudioContext; master: GainNode } | null = null;
+const VOLUME_KEY = 'musicky.volume';
+let loudness = Number(localStorage.getItem(VOLUME_KEY) ?? 1);
 
-/** The connection to the speakers. The browser allows it only after a click or a key. */
-export function speakers() {
+/** How loud Musicky plays, 0 to 1. This browser keeps it. The square makes equal steps sound equal. */
+export const volume = {
+  get: () => loudness,
+  set(value: number) {
+    loudness = value;
+    localStorage.setItem(VOLUME_KEY, String(value));
+    output?.master.gain.setTargetAtTime(LEVEL * value ** 2, output.context.currentTime, 0.015);
+  },
+};
+
+interface Output {
+  context: AudioContext;
+  master: GainNode;
+}
+
+let output: Output | null = null;
+
+/** The connection to the sound hardware. It is silent until the first click or key of the person. */
+export function connection(): Output {
   if (!output) {
     const context = new AudioContext({ latencyHint: 'interactive' });
-    const master = new GainNode(context, { gain: LEVEL });
+    const master = new GainNode(context, { gain: LEVEL * volume.get() ** 2 });
     master.connect(context.destination);
     output = { context, master };
   }
-  if (output.context.state !== 'running') void output.context.resume();
   return output;
 }
 
-/** The first start of the speakers is slow. So it begins with the first touch, before the click is complete. */
+/** The connection, ready to play. The browser allows it only after a click or a key. */
+export function speakers(): Output {
+  const now = connection();
+  if (now.context.state !== 'running') void now.context.resume();
+  return now;
+}
+
+/**
+ * The first contact with the sound hardware can take a second, and `new AudioContext` stops the page for this time.
+ * The question for the devices makes the same contact in the background. After it, the connection is quick.
+ */
+void navigator.mediaDevices?.enumerateDevices().then(connection, connection);
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, speakers, { once: true, capture: true });
 
 /** Seconds from the sound in the browser to the sound in the ear. */
@@ -43,33 +71,32 @@ export const latency = () => (output ? output.context.baseLatency + (output.cont
 export interface Gate {
   input: AudioNode;
   open(): void;
-  /** Close, then run `after` when there is silence. */
-  close(after?: () => void): void;
+  /** Close now or at a time of the clock, then run `after` when there is silence. */
+  close(after?: () => void, at?: number): void;
 }
 
 const OPEN = 0.006;
-const CLOSE = 0.03;
+export const CLOSE = 0.03;
 
 /** The valve between one sound and the speakers. Short ramps, so there is no click. */
 export function createGate(): Gate {
   const { context, master } = speakers();
   const node = new GainNode(context, { gain: 0 });
   node.connect(master);
-  const ramp = (to: number, seconds: number) => {
-    const now = context.currentTime;
-    node.gain.cancelScheduledValues(now);
-    node.gain.setValueAtTime(node.gain.value, now);
-    node.gain.linearRampToValueAtTime(to, now + seconds);
+  const ramp = (to: number, seconds: number, at = context.currentTime) => {
+    node.gain.cancelScheduledValues(at);
+    node.gain.setValueAtTime(node.gain.value, at);
+    node.gain.linearRampToValueAtTime(to, at + seconds);
   };
   return {
     input: node,
     open: () => ramp(1, OPEN),
-    close(after) {
-      ramp(0, CLOSE);
+    close(after, at = context.currentTime) {
+      ramp(0, CLOSE, at);
       setTimeout(() => {
         node.disconnect();
         after?.();
-      }, CLOSE * 1000 + 30);
+      }, (at - context.currentTime + CLOSE) * 1000 + 30);
     },
   };
 }

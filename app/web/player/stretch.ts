@@ -1,3 +1,5 @@
+import { similar } from './similar';
+
 /**
  * Change the speed of music and keep its pitch.
  * The sound is copied in pieces. Where the copy gets too early or too late, a short crossfade jumps to a similar wave nearby.
@@ -36,7 +38,7 @@ export function stretch(channels: Float32Array[], rate: number, beat: number, sa
       const last = nextSource - (end - at);
       const exact = Math.round(at * rate);
       const jumps = Math.abs(source - exact) > reach || source > last;
-      const best = jumps ? similar(input, source, Math.min(exact + reach, last), 2 * reach, fade) : source;
+      const best = jumps ? similar(input, input.subarray(source, source + fade), Math.min(exact + reach, last), 2 * reach) : source;
       copy(at, end, best, source);
       source = best + end - at;
       at = end;
@@ -47,30 +49,4 @@ export function stretch(channels: Float32Array[], rate: number, beat: number, sa
     at = end;
   }
   return output;
-}
-
-/** The place where the wave is most similar to the wave at `old`: at `last`, or less than `reach` before it. */
-function similar(wave: Float32Array, old: number, last: number, reach: number, size: number): number {
-  const COARSE = 4;
-  const score = (place: number, step: number) => {
-    let product = 0;
-    let power = 1e-9;
-    for (let i = 0; i < size; i += step) {
-      const a = wave[place + i] ?? 0;
-      product += a * (wave[old + i] ?? 0);
-      power += a * a;
-    }
-    return product / Math.sqrt(power);
-  };
-  const search = (from: number, to: number, step: number) => {
-    let best = from;
-    let top = -Infinity;
-    for (let place = from; place <= to; place += step) {
-      const value = score(place, step);
-      if (value > top) [best, top] = [place, value];
-    }
-    return best;
-  };
-  const near = search(Math.max(0, last - reach), last, COARSE);
-  return search(Math.max(0, near - COARSE), Math.min(last, near + COARSE), 1);
 }

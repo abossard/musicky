@@ -1,8 +1,10 @@
 import { barLength } from '../../core/bars';
 import type { Track } from '../../core/types';
 import { ApiError, clipUrl } from '../api';
-import { createGate, latency, speakers, type Sound, type SoundEvents } from './output';
+import { playFile, type FileSound } from './files';
+import { CLOSE, connection, createGate, latency, speakers, type Sound, type SoundEvents } from './output';
 import { dropPart, endOf, positionIn, takesOver, transitionParts, type Part } from './plan';
+import { endIn } from './similar';
 import { stretch } from './stretch';
 
 /** A ramp of this length at the start and the end of an excerpt removes the click. */
@@ -24,7 +26,7 @@ function loadClip(url: string): Promise<AudioBuffer> {
 async function fetchClip(url: string): Promise<AudioBuffer> {
   const response = await fetch(url);
   if (!response.ok) throw new ApiError(response.status, (await response.json()).message);
-  return speakers().context.decodeAudioData(await response.arrayBuffer());
+  return connection().context.decodeAudioData(await response.arrayBuffer());
 }
 
 /** An exact excerpt, played as it is. */
@@ -65,9 +67,8 @@ async function loadPart(part: Part): Promise<LoadedPart> {
   const buffer = await loadClip(clipUrl(part.track.id, part.from, part.to));
   if (part.rate === 1) return { part, buffer };
   const { sampleRate, numberOfChannels } = buffer;
-  const channels = Array.from({ length: numberOfChannels }, (_, c) => buffer.getChannelData(c));
   const beat = (barLength(part.track.grid) / 4) * sampleRate;
-  const matched = stretch(channels, part.rate, beat, sampleRate);
+  const matched = stretch(channelsOf(buffer), part.rate, beat, sampleRate);
   const copy = new AudioBuffer({ length: matched[0].length, numberOfChannels, sampleRate });
   matched.forEach((channel, c) => copy.copyToChannel(channel as Float32Array<ArrayBuffer>, c));
   return { part, buffer: copy };
@@ -99,30 +100,60 @@ const RISE = curve(Math.sin);
 const FALL = curve(Math.cos);
 const NO_BASS = -30;
 
-/** Play parts on one timeline with exact starts. */
-export function playMix(parts: AsyncGenerator<LoadedPart>, events: SoundEvents): Sound {
+const channelsOf = (buffer: AudioBuffer) => Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
+const wait = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000));
+/** The file plays this long before its excerpt takes over. Then there is enough sound to find the same place, in seconds. */
+const SETTLED = 0.12;
+
+/**
+ * Play parts on one timeline with exact starts.
+ * The excerpt of the first part needs a moment. So its file sounds at once, and the excerpt takes over at the same place.
+ */
+export function playMix(first: Part, parts: AsyncGenerator<LoadedPart>, events: SoundEvents): Sound {
   const { context } = speakers();
   const gate = createGate();
-  const sources: AudioBufferSourceNode[] = [];
+  const sources = new Set<AudioBufferSourceNode>();
+  let heardAt = 0;
+  // A file that does not play has no effect: the parts tell the person what is wrong.
+  const file: Pick<SoundEvents, 'playing' | 'waiting' | 'ended' | 'failed'> = { ...events, ended() {}, failed() {} };
+  let opening: FileSound | null = playFile(first.track.id, first.from, {
+    ...file,
+    playing() {
+      heardAt = context.currentTime;
+      events.playing();
+    },
+  });
   /** Clock time of the start of the timeline. */
   let origin = NaN;
   let current: Part | null = null;
   let stopped = false;
 
-  const reached = (time: number) => new Promise((done) => setTimeout(done, Math.max(0, origin + time - context.currentTime) * 1000));
+  const reached = (time: number) => wait(Math.max(0, origin + time - context.currentTime));
 
-  function schedule({ part, buffer }: LoadedPart) {
-    const soon = context.currentTime + 0.03;
-    if (Number.isNaN(origin)) origin = soon - part.at;
+  /** The excerpt goes on where the file is now, or it starts at its beginning. */
+  function takeOver({ part, buffer }: LoadedPart, soon: number) {
+    const now = part.track === first.track && opening?.now();
+    const clock = context.currentTime;
+    const place = now ? endIn(channelsOf(buffer), now.piece, now.end - part.from, buffer.sampleRate) : clock - soon;
+    origin = clock - place - part.at;
+    opening?.stop(now ? soon : undefined);
+    opening = null;
+  }
+
+  function schedule(loaded: LoadedPart) {
+    const { part, buffer } = loaded;
+    const soon = context.currentTime + CLOSE;
+    if (opening) takeOver(loaded, soon);
     // A part that comes too late moves all that follows.
-    origin = Math.max(origin, soon - part.at);
-    const start = origin + part.at;
+    else origin = Math.max(origin, soon - part.at);
+    const start = Math.max(soon, origin + part.at);
+    const passed = Math.max(0, start - origin - part.at);
     const end = origin + endOf(part);
     const source = new AudioBufferSourceNode(context, { buffer });
     const bass = new BiquadFilterNode(context, { type: 'lowshelf', frequency: 220, gain: part.bassIn == null ? 0 : NO_BASS });
     const level = new GainNode(context, { gain: 0 });
     source.connect(bass).connect(level).connect(gate.input);
-    level.gain.setValueCurveAtTime(RISE, start, Math.max(EDGE, part.fadeIn));
+    level.gain.setValueCurveAtTime(RISE, start, Math.max(EDGE, passed > EDGE ? CLOSE : part.fadeIn));
     level.gain.setValueCurveAtTime(FALL, end - Math.max(EDGE, part.fadeOut), Math.max(EDGE, part.fadeOut));
     const beat = barLength(part.track.grid) / 4 / part.rate;
     for (const [time, before, after] of [[part.bassIn, NO_BASS, 0], [part.bassOut, 0, NO_BASS]] as const) {
@@ -130,13 +161,15 @@ export function playMix(parts: AsyncGenerator<LoadedPart>, events: SoundEvents):
       bass.gain.setValueAtTime(before, origin + time - beat);
       bass.gain.linearRampToValueAtTime(after, origin + time);
     }
-    source.start(start);
-    sources.push(source);
+    source.start(start, passed);
+    sources.add(source);
+    source.onended = () => sources.delete(source);
   }
 
   async function run() {
     let last: Part | null = null;
     for await (const loaded of parts) {
+      if (heardAt && !last) await wait(Math.max(0, heardAt + SETTLED - context.currentTime));
       if (stopped) return;
       schedule(loaded);
       last = loaded.part;
@@ -155,9 +188,10 @@ export function playMix(parts: AsyncGenerator<LoadedPart>, events: SoundEvents):
   run().catch((error) => !stopped && events.failed(error));
 
   return {
-    time: () => (current ? positionIn(current, context.currentTime - latency() - origin) : null),
+    time: () => (current ? positionIn(current, context.currentTime - latency() - origin) : (opening?.time() ?? null)),
     stop() {
       stopped = true;
+      opening?.stop();
       gate.close(() => sources.forEach((source) => source.stop()));
     },
   };

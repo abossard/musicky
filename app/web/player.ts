@@ -4,7 +4,7 @@ import { ApiError } from './api';
 import { playFile, prepareFile } from './player/files';
 import { dropParts, playClip, playMix, transition } from './player/mix';
 import type { Sound, SoundEvents } from './player/output';
-import { startOf, transitionParts } from './player/plan';
+import { dropPart, startOf, transitionParts } from './player/plan';
 import { notify } from './store';
 
 /** What the person hears now. */
@@ -35,6 +35,8 @@ export interface Player {
   stop(): void;
   /** Play the drop of each track for some bars, on the beat, with short crossfades. */
   playDrops(tracks: Track[], onTrack: (track: Track) => void): void;
+  /** While the drops play: go on with this track, or one track forward or back. */
+  skipTo(goal: Track | 1 | -1): void;
   /** Play how `from` goes into `to`: matched tempo, aligned bars, crossfade. */
   playTransition(from: Track, to: Track): void;
   /** Play an exact excerpt from a URL. `onEnd` runs when it reaches its end. */
@@ -120,6 +122,16 @@ const isPlayable = (track: Track) => {
 
 let prepareTimer = 0;
 
+/** The tracks whose drops play, in their order. */
+let drops: { tracks: Track[]; onTrack: (track: Track) => void } = { tracks: [], onTrack: () => {} };
+
+function dropsFrom(place: number) {
+  const tracks = drops.tracks.slice(place);
+  if (!tracks.length) return player.stop();
+  const first = dropPart(tracks[0], null);
+  begin({ id: first.track.id, mode: 'drops' }, first.from, (events) => playMix(first, dropParts(tracks), events), { onTrack: drops.onTrack });
+}
+
 export const player: Player = {
   state: () => state,
   subscribe(listener) {
@@ -153,15 +165,20 @@ export const player: Player = {
     if (sound) finish();
   },
   playDrops(tracks, onTrack) {
-    const playable = tracks.filter((track) => !track.missing);
-    const [first] = playable;
-    if (!first) return notify('There is no track to play.');
-    begin({ id: first.id, mode: 'drops' }, startOf(first), (events) => playMix(dropParts(playable), events), { onTrack });
+    drops = { tracks: tracks.filter((track) => !track.missing), onTrack };
+    if (drops.tracks.length) dropsFrom(0);
+    else notify('There is no track to play.');
+  },
+  skipTo(goal) {
+    const now = drops.tracks.findIndex((track) => track.id === state.id);
+    if (typeof goal === 'number') return dropsFrom(Math.max(0, now + goal));
+    if (!drops.tracks.includes(goal)) drops.tracks = drops.tracks.toSpliced(now + 1, 0, goal);
+    dropsFrom(drops.tracks.indexOf(goal));
   },
   playTransition(from, to) {
     if (!isPlayable(from) || !isPlayable(to)) return;
-    const [start] = transitionParts(from, to);
-    begin({ id: from.id, mode: 'transition' }, start.from, (events) => playMix(transition(from, to), events));
+    const [first] = transitionParts(from, to);
+    begin({ id: from.id, mode: 'transition' }, first.from, (events) => playMix(first, transition(from, to), events));
   },
   playClip(id, url, start, onEnd) {
     begin({ id, mode: 'clip' }, start, (events) => playClip(url, start, events), { onEnd });

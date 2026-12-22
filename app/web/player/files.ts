@@ -42,13 +42,23 @@ function release(slot: Slot) {
 /** Load a file silently at the place where it will start. */
 export const prepareFile = (id: TrackId, at: number) => void take(id, at);
 
-export function playFile(id: TrackId, at: number, events: SoundEvents): Sound {
+export interface FileSound extends Sound {
+  /** The last short piece that it played, with all channels as one, and the second of the file at its end. This time can be wrong by some hundredths. */
+  now(): { piece: Float32Array; end: number } | null;
+  /** Stop now, or at a time of the sound clock. */
+  stop(at?: number): void;
+}
+
+const PIECE = 2048;
+
+export function playFile(id: TrackId, at: number, events: Pick<SoundEvents, 'playing' | 'waiting' | 'ended' | 'failed'>): FileSound {
   const slot = take(id, at);
   const { element } = slot;
   const gate: Gate = createGate();
   slot.busy = true;
   slot.source ??= speakers().context.createMediaElementSource(element);
-  slot.source.connect(gate.input);
+  const ear = new AnalyserNode(gate.input.context, { fftSize: PIECE });
+  slot.source.connect(ear).connect(gate.input);
 
   let heard = false;
   element.onplaying = () => {
@@ -63,14 +73,20 @@ export function playFile(id: TrackId, at: number, events: SoundEvents): Sound {
 
   return {
     time: () => (heard ? Math.max(at, element.currentTime - latency()) : null),
-    stop() {
+    now() {
+      if (!heard) return null;
+      const piece = new Float32Array(PIECE);
+      ear.getFloatTimeDomainData(piece);
+      return { piece, end: element.currentTime };
+    },
+    stop(when) {
       element.onplaying = element.onwaiting = element.onended = element.onerror = null;
       const end = () => {
         element.pause();
         slot.source?.disconnect();
         release(slot);
       };
-      gate.close(heard ? end : undefined);
+      gate.close(heard ? end : undefined, when);
       if (!heard) end();
     },
   };
