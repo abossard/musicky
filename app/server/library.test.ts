@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, truncate, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import Fastify from 'fastify';
 import { afterAll, expect, onTestFinished, test } from 'vitest';
@@ -90,6 +90,14 @@ const changes: [string, Change, object | null][] = [
     delete index[id];
     await writeFile(join(analysisDir, 'index.json'), JSON.stringify(index));
   }, null],
+  ['a different program added the same file with a new id', async ({ analysisDir }, id) => {
+    const index = JSON.parse(await readFile(join(analysisDir, 'index.json'), 'utf8'));
+    await writeFile(join(analysisDir, 'index.json'), JSON.stringify({ fresh: index[id], ...index }));
+  }, { bars: 48, tags: ['vocal'] }],
+  ['the MP3 file is only in the cloud, and its name gives the title', async ({ music }) => {
+    await writeFile(join(music, HOLD), '');
+    await truncate(join(music, HOLD), 1_000_000);
+  }, { missing: false, energy: null, title: 'Hold The Line (Extended Mix)' }],
   ['the index is gone, and the last known tracks stay', ({ analysisDir }) => rm(join(analysisDir, 'index.json')), { bars: 48 }],
 ];
 
@@ -102,6 +110,7 @@ test.each(changes)('after a change, %s', async (name, change, expected) => {
   await library.refresh();
   expect(sent).toHaveLength(2);
   const after = library.read().tracks.find((t) => t.id === id);
+  expect(new Set(library.read().tracks.map((t) => library.pathOf(t.id))).size).toBe(library.read().tracks.length);
   if (expected) expect(after).toMatchObject(expected);
   else expect(after).toBeUndefined();
 });

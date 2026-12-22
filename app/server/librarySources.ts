@@ -3,6 +3,7 @@ import { basename, dirname, join } from 'node:path';
 import type { TrackId } from '../core/types';
 import { nameFolders, type Surroundings } from './composeLibrary';
 import type { Config } from './config';
+import { isOnlyInCloud } from './files';
 import { readMp3Info } from './mp3';
 import { importTrack, type FinalFile, type RawFile, type StoredDetail, type TrackRow } from './trackImport';
 import { readCollection, type VirtualDjSong } from './virtualdj';
@@ -14,6 +15,8 @@ export interface TrackFile {
   /** With links resolved, as VirtualDJ knows it. */
   realPath: string;
   missing: boolean;
+  /** Only the name and the size are on this computer. Musicky does not read the file, because that starts a download. */
+  inCloud: boolean;
   /** State of the analysis files and the MP3 file. A file that is gone keeps its last state. */
   stamp: string;
 }
@@ -22,7 +25,7 @@ export interface TrackFile {
 export interface LibrarySources {
   /** Changes when the index, the map, the answers or the VirtualDJ collection change. */
   state(): Promise<string>;
-  /** The tracks of the index. Without a readable index, the `known` tracks stay. */
+  /** The tracks of the index, one for each file. Without a readable index, the `known` tracks stay. */
   files(known: Map<TrackId, { path: string; stamp: string }>): Promise<TrackFile[]>;
   /** Null when the analysis is not complete or is damaged. */
   load(file: TrackFile): Promise<{ row: TrackRow; detail: StoredDetail } | null>;
@@ -44,6 +47,13 @@ async function parseFile<T>(path: string): Promise<T> {
 async function stampOf(...paths: string[]): Promise<string | null> {
   const states = await Promise.all(paths.map((path) => stat(path).catch(() => null)));
   return states.includes(null) ? null : states.map((s) => `${s!.mtimeMs}:${s!.size}`).join('|');
+}
+
+/** QLC+ can add a file again with a new id after an export. The id that the sessions know stays. */
+function oneForEachFile(index: Record<TrackId, { path: string }>, known: ReadonlyMap<TrackId, unknown>): [TrackId, string][] {
+  const ids = new Map<string, TrackId>();
+  for (const [id, { path }] of Object.entries(index)) if (!ids.has(path) || (known.has(id) && !known.has(ids.get(path)!))) ids.set(path, id);
+  return [...ids].map(([path, id]) => [id, path]);
 }
 
 function countEach<T>(values: T[]): Map<T, number> {
@@ -87,26 +97,31 @@ export function createLibrarySources(config: Config, readers = { readMp3Info, re
     async files(known) {
       const index = await parseFile<Record<TrackId, { path: string }>>(indexFile).catch(() => Object.fromEntries(known));
       return Promise.all(
-        Object.entries(index).map(async ([id, { path }]) => {
-          const [, oldAnalysis = '', oldMp3 = ''] = known.get(id)?.stamp.split(' ') ?? [];
+        oneForEachFile(index, known).map(async ([id, path]) => {
+          const last = known.get(id)?.stamp;
+          const [, oldAnalysis = '', oldMp3 = ''] = last?.split(' ') ?? [];
           const analysis = await stampOf(rawFile(id), finalFile(id));
           const mp3 = await stampOf(path);
+          const inCloud = await stat(path).then(isOnlyInCloud, () => false);
+          const stamp = [IMPORT_RULES, analysis ?? oldAnalysis, mp3 ?? oldMp3].join(' ');
           return {
             id,
             path,
             realPath: await realpath(path).catch(() => path),
             missing: mp3 == null,
-            stamp: [IMPORT_RULES, analysis ?? oldAnalysis, mp3 ?? oldMp3].join(' '),
+            inCloud,
+            // An import without the tag gets its own stamp, so Musicky reads the tag after the download.
+            stamp: inCloud && stamp !== last ? `${stamp} cloud` : stamp,
           };
         }),
       );
     },
 
-    async load({ id, path, missing }) {
+    async load({ id, path, missing, inCloud }) {
       const file = basename(path);
       try {
         const [raw, final] = await Promise.all([parseFile<RawFile>(rawFile(id)), parseFile<FinalFile>(finalFile(id))]);
-        const tag = missing ? null : await readers.readMp3Info(path).catch(() => null);
+        const tag = missing || inCloud ? null : await readers.readMp3Info(path).catch(() => null);
         return importTrack(id, file, raw, final, tag);
       } catch (error) {
         console.warn(`The analysis of "${file}" cannot be read. ${(error as Error).message}`);
