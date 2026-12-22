@@ -23,6 +23,9 @@ export interface Block {
 export const blocksOf = ({ sections, grid, duration }: Pick<Track, 'sections' | 'grid' | 'duration'>): Block[] =>
   sections.map((section) => ({ section, from: section.start ? barTime(grid, section.start) : Math.min(0, grid.firstDownbeat), to: Math.min(duration, barTime(grid, section.end)) }));
 
+/** Where the analysis stops, in seconds. */
+const endOf = ({ grid, bars, duration }: Track) => Math.min(duration, barTime(grid, bars));
+
 const crisp = (v: number) => Math.round(v * 2) / 2;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -62,6 +65,11 @@ export function drawGround(g: Context, scale: Scale, track: Track, share: number
   clipped(g, box, () => {
     g.fillStyle = GROUND;
     g.fillRect(box.x, box.y, box.width, box.height);
+    const end = Math.max(box.x, xOf(scale, endOf(track)));
+    // A part without a section has the ground of the picture, only a little lighter.
+    const start = Math.max(box.x, xOf(scale, 0));
+    g.fillStyle = mix(GROUND, DIM, 0.12);
+    if (end > start) g.fillRect(start, box.y, Math.min(end, box.x + box.width) - start, box.height);
     const blocks = blocksOf(track);
     for (const { section, from, to } of blocks) {
       const [a, b] = [xOf(scale, from), xOf(scale, to)];
@@ -77,7 +85,6 @@ export function drawGround(g: Context, scale: Scale, track: Track, share: number
       g.lineTo(b, box.y + box.height);
       g.fill();
     }
-    const end = Math.max(box.x, xOf(scale, blocks.at(-1)?.to ?? 0));
     const last = Math.min(box.x + box.width, xOf(scale, track.duration));
     if (last - end > 6) hatch(g, end, last - end, box.height, 1, box.y);
   });
@@ -124,7 +131,7 @@ export function drawNames(g: Context, scale: Scale, track: Track, difference: Di
         g.fillRect(a, below ? top + height - 4 : top, Math.max(1, b - a - 1), 4);
       }
     });
-    const end = xOf(scale, blocks.at(-1)?.to ?? 0);
+    const end = xOf(scale, endOf(track));
     if (strong && end < right) {
       g.fillStyle = GROUND;
       g.fillRect(end, top, right - end, height);
@@ -330,6 +337,58 @@ export function drawNote(g: Context, x: number, y: number, text: string, box: Bo
   g.fillStyle = GROUND;
   g.textBaseline = 'middle';
   g.fillText(text, left + 7, y + 11.5);
+}
+
+/** Darker outside of the parts that the person hears. */
+export function drawHeard(g: Context, scale: Scale, heard: (readonly [number, number])[]) {
+  const { box } = scale;
+  g.fillStyle = `${GROUND}99`;
+  let from = box.x;
+  for (const [a, b] of [...heard].sort((x, y) => x[0] - y[0])) {
+    if (xOf(scale, a) > from) g.fillRect(from, box.y, Math.min(box.x + box.width, xOf(scale, a)) - from, box.height);
+    from = Math.max(from, xOf(scale, b));
+  }
+  if (from < box.x + box.width) g.fillRect(from, box.y, box.x + box.width - from, box.height);
+}
+
+/** A place that a question is about: a strong line with a letter, or with an arrow when there is only one. */
+export function drawQuestion(g: Context, x: number, top: number, bottom: number, name: string) {
+  g.fillStyle = GROUND;
+  g.fillRect(x - 3.5, top + 12, 7, bottom - top - 12);
+  g.fillStyle = INK;
+  g.fillRect(x - 1.5, top + 12, 3, bottom - top - 12);
+  g.beginPath();
+  if (!name) {
+    g.moveTo(x - 9, top + 6);
+    g.lineTo(x + 9, top + 6);
+    g.lineTo(x, top + 18);
+    g.fill();
+    return;
+  }
+  g.font = STRONG;
+  g.roundRect(x - 11, top, 22, 20, 4);
+  g.fill();
+  g.fillStyle = GROUND;
+  g.textBaseline = 'middle';
+  g.fillText(name, x - g.measureText(name).width / 2, top + 11);
+}
+
+/** A frame around one bar, with a label below its top or at its bottom. */
+export function drawBar(g: Context, scale: Scale, grid: Grid, bar: number, name: string, light: boolean) {
+  const { box } = scale;
+  const [a, b] = [xOf(scale, barTime(grid, bar)), xOf(scale, barTime(grid, bar + 1))];
+  if (b < box.x || a > box.x + box.width) return;
+  g.fillStyle = `${INK}2e`;
+  if (light) g.fillRect(a, box.y, b - a, box.height);
+  for (const [color, wide] of [[GROUND, 5], [INK, 2.5]] as const) {
+    g.strokeStyle = color;
+    g.lineWidth = wide;
+    g.beginPath();
+    g.roundRect(a, box.y + 1.5, b - a, box.height - 3, 4);
+    g.stroke();
+  }
+  g.font = STRONG;
+  drawNote(g, (a + b) / 2 - g.measureText(name).width / 2 - 17, light ? box.y + box.height - 26 : box.y + 5, name, box);
 }
 
 /** The words for a start in the hand of the person: where it is, and how far from the source. */

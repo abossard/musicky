@@ -2,8 +2,8 @@ import { useCallback } from 'react';
 import { bpmText } from '../../../core/bars';
 import type { Track } from '../../../core/types';
 import { Canvas } from '../../Canvas';
-import { drawStrip } from '../../draw/strip';
 import { useStore } from '../../store';
+import { drawStrip } from '../../wave';
 import type { Point, Size } from './camera';
 
 const WIDTH = 272;

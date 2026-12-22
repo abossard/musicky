@@ -3,9 +3,9 @@ import { compareSets, count, otherChanges } from '../../core/session';
 import type { SetItem, Snapshot, TrackId } from '../../core/types';
 import { Canvas } from '../Canvas';
 import { Dialog } from '../Dialog';
-import { drawStrip } from '../draw/strip';
 import { notify } from '../notice';
 import { act, useStore } from '../store';
+import { drawStrip } from '../wave';
 import { when } from './when';
 
 /** What changed between a snapshot and now, and the way back to the snapshot. */

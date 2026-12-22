@@ -4,8 +4,8 @@ import { describeFit, fit } from '../../../core/fit';
 import type { Track, TrackId } from '../../../core/types';
 import { Canvas } from '../../Canvas';
 import { Cover } from '../../Cover';
-import { drawStrip } from '../../draw/strip';
 import { player } from '../../player';
+import { drawStrip } from '../../wave';
 import { Numbers } from './Numbers';
 
 interface SetRowProps {

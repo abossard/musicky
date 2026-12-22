@@ -6,7 +6,7 @@ import { differenceOf, type Difference } from './compare';
 import { readCurve, type Curve } from './curve';
 import { drawCurve, type CurvePicture } from './gpu';
 import { DIM, FONT, GROUND, INK, STEM } from './look';
-import { blocksOf, borderNote, drawBorders, drawGrid, drawGround, drawNames, drawNote, drawOtherGrid, drawPhrases, drawPlayhead, placeNote, RULER } from './marks';
+import { blocksOf, borderNote, drawBar, drawBorders, drawGrid, drawGround, drawHeard, drawNames, drawNote, drawOtherGrid, drawPhrases, drawPlayhead, drawQuestion, placeNote, RULER } from './marks';
 import { phrasesOfBars, phrasesOfCurve, type Phrase } from './phrases';
 import { moveSpan, scaleOf, secondsAt, xOf, type Box, type Scale } from './scale';
 import { createStage } from './stage';
@@ -22,6 +22,17 @@ export interface Picture {
   curve?: ArrayBuffer | null;
   /** Another beat grid, to compare it with the one of the track. */
   otherGrid?: Pick<Grid, 'firstDownbeat' | 'period'> | null;
+  /** What a question of Check is about. */
+  question?: Question;
+}
+
+export interface Question {
+  /** The places with a strong line, in seconds. The name is one letter, or empty when there is only one place. */
+  places: { seconds: number; name: string }[];
+  /** The parts that the person hears, in seconds. The rest is darker. */
+  heard: Span[];
+  /** The bar that the person named, or null. */
+  answer: number | null;
 }
 
 /** What the person looks at now. It can change with each frame. */
@@ -41,7 +52,9 @@ export type Touch =
   /** The beat grid is open for a change, so its lines are strong. */
   | { on: 'grid' }
   /** A place under the pointer. */
-  | { on: 'place'; seconds: number };
+  | { on: 'place'; seconds: number }
+  /** One full bar under the pointer. */
+  | { on: 'bar'; bar: number };
 
 /** What is under a point of the picture. */
 export interface Spot {
@@ -165,6 +178,8 @@ export function createWave(canvas: HTMLCanvasElement, parts: 'both' | 'detail' |
     const gridIsOpen = touch?.on === 'grid';
     drawGround(g, scale, track, 0.26);
     drawStems(g, ready!, scale, stage.ratio);
+    const question = picture!.question;
+    if (question) drawHeard(g, scale, question.heard);
     drawGrid(g, scale, track.grid, gridIsOpen);
     if (picture!.otherGrid) drawOtherGrid(g, scale, picture!.otherGrid);
     else if (gridIsOpen && picture!.source && picture!.source.grid !== track.grid) drawOtherGrid(g, scale, picture!.source.grid, DIM);
@@ -175,6 +190,9 @@ export function createWave(canvas: HTMLCanvasElement, parts: 'both' | 'detail' |
     g.beginPath();
     g.rect(box.x, 0, box.width, stage.height);
     g.clip();
+    for (const { seconds, name } of question?.places ?? []) drawQuestion(g, xOf(scale, seconds), 0, box.y + box.height, name);
+    if (question?.answer != null) drawBar(g, scale, track.grid, question.answer, 'your bar', false);
+    if (touch?.on === 'bar') drawBar(g, scale, track.grid, touch.bar, `bar ${touch.bar + 1}`, true);
     if (playhead != null) drawPlayhead(g, xOf(scale, playhead), box.y, box.y + box.height + 4);
     if (touch?.on === 'place') {
       g.fillStyle = INK;
