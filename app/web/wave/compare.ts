@@ -1,4 +1,4 @@
-import { barAt, barTime } from '../../core/bars';
+import { barTime, nearestBar } from '../../core/bars';
 import type { Label, Section, Track } from '../../core/types';
 
 /** What the person changed about one section. */
@@ -20,7 +20,7 @@ export interface Difference {
 
 /** The sections of a track against the source of the same track. The bars of the source can be different bars, because the person can change the beat grid. */
 export function differenceOf(track: Track, source: Track): Difference {
-  const toBar = (bar: number) => Math.max(0, Math.min(track.bars, Math.round(barAt(track.grid, barTime(source.grid, bar)))));
+  const toBar = (bar: number) => Math.max(0, Math.min(track.bars, nearestBar(track.grid, barTime(source.grid, bar))));
   const before = source.grid === track.grid ? source.sections : source.sections.map((s) => ({ label: s.label, start: s.start && toBar(s.start), end: toBar(s.end) }));
   const free = new Set(before);
   const matches = track.sections.map((s) => {

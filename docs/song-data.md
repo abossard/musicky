@@ -70,7 +70,7 @@ Musicky writes and reads these files. `decisions/shared-phases.md` has the idea,
 | `song.audio` | the SHA-256 of the MPEG audio frames: without the ID3v2, ID3v1 and APEv2 tags, without zero bytes after the first tag, and without a first frame that has the word Xing, Info or VBRI in its first 200 bytes. It finds the song again after the file moved. It is missing while the file is only in the cloud |
 | `grid` | missing when the person did not decide it in this program. `first_downbeat` can be any bar 1 of the song. The first bar is the bar 1 that is nearest to the first bar of the analysis, in the file |
 | `sections` | only the parts that the person changed or confirmed in this program, in order. They do not overlap |
-| `start`, `end` | seconds. The reader puts them on the nearest bar |
+| `start`, `end` | seconds. The reader puts them on the nearest bar, and exactly between two bars on the later one |
 | `label` | `intro`, `buildup`, `drop`, `breakdown` or `outro` |
 
 - A program can add its own fields. A reader ignores fields that it does not know.

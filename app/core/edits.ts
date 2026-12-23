@@ -1,4 +1,4 @@
-import { barAt, barTime, level } from './bars';
+import { barAt, barTime, level, nearestBar } from './bars';
 import type { Grid, Label, Lane, Section, Track, TrackDetail } from './types';
 
 /**
@@ -91,7 +91,7 @@ const mean = (lane: string, from: number, to: number) => {
 
 /** The bars of a part. A part that is shorter than half a bar can have none. */
 const barsOf = ({ start, end }: Part, grid: Grid, bars: number) =>
-  [start, end].map((at) => Math.max(0, Math.min(bars, Math.round(barAt(grid, at))))) as [number, number];
+  [start, end].map((at) => Math.max(0, Math.min(bars, nearestBar(grid, at)))) as [number, number];
 
 /** One name for some bars, and who says it. */
 interface Said {
@@ -132,10 +132,10 @@ export function withEdit(track: Track, edit: TrackEdit | undefined, order = orde
   if (!decided && !corrections.length) return track;
 
   const grid = decided ? { ...gridOf(track, decided.grid!), by: decided.by } : track.grid;
-  const bars = decided ? Math.max(1, Math.round(barAt(grid, barTime(track.grid, track.bars)))) : track.bars;
+  const bars = decided ? Math.max(1, nearestBar(grid, barTime(track.grid, track.bars))) : track.bars;
   const move = (lane: string) => (decided ? moveLane(lane, track.grid, grid, bars) : lane);
   const loud = move(track.loud);
-  const toBar = (bar: number) => (decided ? Math.max(0, Math.min(bars, Math.round(barAt(grid, barTime(track.grid, bar))))) : bar);
+  const toBar = (bar: number) => (decided ? Math.max(0, Math.min(bars, nearestBar(grid, barTime(track.grid, bar)))) : bar);
   const originals = track.sections.map((section, i) => {
     const [from, to] = [i ? toBar(section.start) : section.start && toBar(section.start), i === track.sections.length - 1 && section.end === track.bars ? bars : toBar(section.end)];
     return { said: { label: section.label, original: { ...section, start: from } }, from, to };
@@ -171,7 +171,7 @@ export const checkedIn = ({ sections }: Pick<Track, 'sections'>) => sections.fil
 export function withGrid(detail: TrackDetail, from: Grid, { grid, bars }: Track): TrackDetail {
   if (from === grid) return detail;
   const lanes = Object.fromEntries(Object.entries(detail.lanes).map(([name, lane]) => [name, moveLane(lane, from, grid, bars)])) as Record<Lane, string>;
-  return { ...detail, lanes, events: detail.events.map((e) => ({ ...e, bar: Math.max(0, Math.round(barAt(grid, e.time))) })) };
+  return { ...detail, lanes, events: detail.events.map((e) => ({ ...e, bar: Math.max(0, nearestBar(grid, e.time)) })) };
 }
 
 export type SectionChange =

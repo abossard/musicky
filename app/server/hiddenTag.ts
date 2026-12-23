@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { barAt, barTime } from '../core/bars';
+import { barTime, nearestBar } from '../core/bars';
 import { moveToGrid, OWN, tidy, VIRTUALDJ_GRID, type TrackEdit } from '../core/edits';
 import type { Link } from '../core/graph';
 import type { HiddenTag, Section, Track, TrackDetail } from '../core/types';
@@ -46,7 +46,7 @@ export function makeHiddenTag({ source, final, events, track, edit, links, phase
     key: track.key,
     energy: track.energy,
     sections: track.sections.map(({ label, start, end, energy, confidence, nominal, by }): Section => ({ label, start, end, energy, confidence, nominal, ...(by && { by }) })),
-    events: events.map(({ kind, bar, time }) => ({ kind, bar: isMoved ? Math.max(0, Math.round(barAt(grid, time))) : bar, time })),
+    events: events.map(({ kind, bar, time }) => ({ kind, bar: isMoved ? Math.max(0, nearestBar(grid, time)) : bar, time })),
     bars: { energy: move(final.bars.energy), ramp: move(final.bars.ramp) },
     phase: phase || null,
     group,

@@ -4,6 +4,9 @@ export const barLength = (grid: Grid) => grid.period * 4;
 export const barTime = (grid: Grid, bar: number) => grid.firstDownbeat + bar * barLength(grid);
 export const barAt = (grid: Grid, seconds: number) => (seconds - grid.firstDownbeat) / barLength(grid);
 
+/** Exactly between two bars, the later one is nearest. Numbers have small errors, so a millionth of a bar less counts as between too: else two places at the same time can go to different bars. */
+export const nearestBar = (grid: Grid, seconds: number) => Math.round(barAt(grid, seconds) + 1e-6);
+
 export const sectionAt = (sections: Section[], bar: number): Section | undefined =>
   sections.find((s) => bar >= s.start && bar < s.end) ?? sections[bar < 0 ? 0 : sections.length - 1];
 

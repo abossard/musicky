@@ -1,6 +1,6 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import type { Track, TrackDetail } from '../../core/types';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { barTime } from '../../core/bars';
 import { gridQuestions } from '../../web/deck/grids';
@@ -172,7 +172,8 @@ test('the corrections of a different program show at once, the person decides wh
   await load(page, track.title);
   const { path } = (await (await request.get(`/api/tracks/${track.id}`)).json()) as TrackDetail;
   const folder = join(path.split('/Music/')[0], 'home/corrections', track.id);
-  const own = () => (JSON.parse(readFileSync(join(folder, 'musicky.json'), 'utf8')) as { sections: { label: string }[] }).sections.map((s) => s.label);
+  const ownFile = join(folder, 'musicky.json');
+  const own = () => (existsSync(ownFile) ? (JSON.parse(readFileSync(ownFile, 'utf8')) as { sections: { label: string }[] }).sections.map((s) => s.label) : null);
   const { start, end } = track.sections[1];
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, 'bossylights.json'), JSON.stringify({ schema: 'song-corrections/1', sections: [{ start: barTime(track.grid, start), end: barTime(track.grid, end), label: 'outro' }] }));
