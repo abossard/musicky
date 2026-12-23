@@ -1,6 +1,6 @@
 import { MOST_BARS } from '../core/change';
 import type { Part } from '../core/edits';
-import { LABELS, type Action, type SessionState } from '../core/types';
+import { LABELS, PAD_PLACES, type Action, type SessionState } from '../core/types';
 
 type Check = (value: unknown) => boolean;
 
@@ -53,9 +53,9 @@ const ACTIONS: Record<Action['type'], Check> = {
   cover: shape({ ids, from: oneOf('file', 'artwork') }),
   order: shape({ orders: map(orNull(list(text, 1)), 1) }),
   tag: shape({ ids, tag: text, on: flag, before: map(names) }),
-  renameGroup: shape({ group: whole, name: text }),
-  mergeGroup: shape({ from: whole, into: whole }),
-  splitGroup: shape({ into: whole, ids, name: text }),
+  padRow: shape({ row: oneOf(0, 1, 2), to: shape({ name: text, words: (v) => list(orNull(text))(v) && (v as unknown[]).length === PAD_PLACES }) }),
+  answerWord: shape({ ids, word: text }),
+  answerOffers: shape({ ids, link: flag }),
   targets: shape({ targets }),
   restore: shape({ state, name: text }),
   together: shape({ name: text, actions: list((v) => isAction(v) && v.type !== 'together', 1) }),

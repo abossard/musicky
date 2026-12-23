@@ -1,6 +1,6 @@
-"""Measures ways to draw the sound map on an analysed library: uv run --project analysis python analysis/experiments/sound_map.py <analysis folder>
+"""Measures ways to draw the sound map and to compare sounds on an analysed library: uv run --project analysis python analysis/experiments/sound_map.py <analysis folder>
 
-Two questions, each on the finished 2D picture: is a different version of the same song under the 10 nearest tracks, and which
+Two questions, on the finished 2D picture and on the sounds that the map document has: is a different version of the same song under the 10 nearest tracks, and which
 share of the 10 nearest tracks has the same genre tag? The numbers are in docs/decisions/sound-map.md.
 """
 
@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 from threadpoolctl import threadpool_limits
 
-from edm_analysis.soundmap import WEIGHTS, neighbours, place_features, principal, sound_map, sound_space, standard, word_features
+from edm_analysis.soundmap import SOUND_WEIGHTS, WEIGHTS, neighbours, place_features, principal, sound_map, sound_space, standard
 from edm_analysis.tags import read_tags
 
 GENRES = ("bass house", "tech house", "afro house", "deep house", "future house", "electro house", "progressive house", "melodic house", "hip hop",
@@ -51,7 +51,9 @@ def versions(titles):
 
 
 def score(P, songs, genres):
-    distance = np.square(P[:, None] - P[None]).sum(axis=-1)
+    """For positions on the picture or for sounds: one row per track."""
+    size = np.square(P).sum(axis=1)
+    distance = size[:, None] + size[None] - 2 * P @ P.T
     np.fill_diagonal(distance, np.inf)
     order = np.argsort(distance, axis=1)
     rank = np.argsort(order, axis=1)
@@ -64,29 +66,34 @@ def score(P, songs, genres):
 def main(folder):
     paths = [f for f in sorted(Path(folder).glob("*.json")) if re.fullmatch(r"[0-9a-f]{16}\.json", f.name)]
     docs = [json.loads(f.read_text()) for f in paths]
-    sections = [json.loads((Path(folder) / "final" / f.name).read_text())["sections"] for f in paths]
     songs, genres = versions([d["track"]["title"] for d in docs]), [genre_of(read_tags(d["track"]["path"]).genre) for d in docs]
-    blocks, measures = [place_features(d) for d in docs], [word_features(d, s) for d, s in zip(docs, sections)]
+    blocks = [place_features(d) for d in docs]
     mfcc = [np.nan_to_num(np.array(d["bars"].get("descriptors", {}).get("mfcc", np.zeros((2, 13))), float)) for d in docs]
     timbre = standard([np.concatenate([m.mean(axis=0), m.std(axis=0)]) for m in mfcc])
-    descriptors, bars, plain = np.hstack([standard(measures), 0.45 * timbre]), sound_space(blocks), sound_space(blocks, dict.fromkeys(WEIGHTS, 1.0))
+    bars, plain = sound_space(blocks), sound_space(blocks, dict.fromkeys(WEIGHTS, 1.0))
     print(f"{len(docs)} tracks, {len(songs)} with another version, {sum(map(bool, genres))} with a clear genre tag\n| way | version | genre | seconds |\n|---|---|---|---|")
     print(f"| chance | {score(np.random.default_rng(1).random((len(docs), 2)), songs, genres)} | |")
-    for name, X, draw in (("track descriptors, PCA", descriptors, principal), ("track descriptors, t-SNE", descriptors, neighbours), ("timbre only, t-SNE", timbre, neighbours),
+    for name, X, draw in (("timbre only, t-SNE", timbre, neighbours),
                           ("bar data, PCA", bars, principal), ("bar data without weights, t-SNE", plain, neighbours), ("bar data, t-SNE (chosen)", bars, neighbours)):
         began = time.process_time()
         P = draw(X)
         print(f"| {name} | {score(P, songs, genres)} | {time.process_time() - began:.0f} |", flush=True)
-    print("\n| added tracks | median move | 90 % move less than | tracks that change group | version | genre |\n|---|---|---|---|---|---|")
     ids, order = [f.stem for f in paths], np.random.default_rng(3).permutation(len(docs))
-    part = lambda rows, last=None: sound_map([ids[i] for i in rows], [blocks[i] for i in rows], [measures[i] for i in rows], last)
+    sounds = sound_map(ids, blocks)["sounds"]
+    print("\n| sounds, direct distance | version | genre |\n|---|---|---|")
+    print(f"| chosen weights | {score(np.array([sounds[t] for t in ids], float), songs, genres)} |")
+    for name, weights in (("all weights 1", dict.fromkeys(SOUND_WEIGHTS, 1.0)), ("less change of the tone", {**SOUND_WEIGHTS, "timbre_change": 0.5}),
+                          ("more loud tone and stems", {**SOUND_WEIGHTS, "stems": 2.0, "timbre_loud": 2.5})):
+        print(f"| {name} | {score(sound_space(blocks, weights), songs, genres)} |")
+    print("\n| added tracks | median move | 90 % move less than | version | genre |\n|---|---|---|---|---|")
+    part = lambda rows, last=None: sound_map([ids[i] for i in rows], [blocks[i] for i in rows], last)
     for share in (0.02, 0.1, 0.3):
         first = part(sorted(order[int(share * len(ids)):]))
         after = part(range(len(ids)), first)
         was, now = (np.array([m["tracks"][t] for t in first["tracks"]]) for m in (first, after))
-        moved = np.linalg.norm(was[:, :2] - now[:, :2], axis=1)
-        P = np.array([after["tracks"][t][:2] for t in ids])
-        print(f"| {share:.0%} | {np.median(moved):.3f} | {np.quantile(moved, 0.9):.3f} | {np.mean(was[:, 2] != now[:, 2]):.1%} | {score(P, songs, genres)} |", flush=True)
+        moved = np.linalg.norm(was - now, axis=1)
+        P = np.array([after["tracks"][t] for t in ids])
+        print(f"| {share:.0%} | {np.median(moved):.3f} | {np.quantile(moved, 0.9):.3f} | {score(P, songs, genres)} |", flush=True)
 
 
 if __name__ == "__main__":

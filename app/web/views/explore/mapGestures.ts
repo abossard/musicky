@@ -2,12 +2,12 @@ import type { TrackId } from '../../../core/types';
 import { watchGestures } from '../../gestures';
 import { panBy, zoomAt, type Point } from './camera';
 import { watchLongPress } from './longPress';
-import type { Hit, Stage } from './stage';
+import type { Stage } from './stage';
 
 export interface MapHandlers {
   /** The track under the pointer changed. `isOnItsWay`: the pointer left the track, and it can go to the card beside it. */
   onHover(id: TrackId | null, isOnItsWay: boolean): void;
-  onTap(hit: Hit): void;
+  onTap(id: TrackId | null): void;
   /** The person wants this track in the choice, or out of it. */
   onChoose(id: TrackId): void;
   /** The person drew a line around these tracks. `add`: they go to the present choice. */
@@ -29,9 +29,8 @@ export function watchMap(stage: Stage, paper: HTMLElement, on: MapHandlers): () 
     paper.addEventListener(name, handler, { signal: stop.signal });
   const startsLasso = (event: PointerEvent) => event.button === 0 && (event.shiftKey || on.drawsLasso());
 
-  function point(hit: Hit, isOnItsWay = false) {
-    paper.style.cursor = on.drawsLasso() ? 'crosshair' : hit ? 'pointer' : stage.camera().zoom > 1 ? 'grab' : 'default';
-    const id = hit?.kind === 'track' ? hit.id : null;
+  function point(id: TrackId | null, isOnItsWay = false) {
+    paper.style.cursor = on.drawsLasso() ? 'crosshair' : id ? 'pointer' : stage.camera().zoom > 1 ? 'grab' : 'default';
     if (id === under) return;
     under = id;
     on.onHover(id, isOnItsWay);
@@ -59,14 +58,14 @@ export function watchMap(stage: Stage, paper: HTMLElement, on: MapHandlers): () 
     if (event.type === 'pointercancel') return;
     const hit = stage.hit(drawn[0]);
     if (drawn.length > 3) on.onLasso(stage.tracksInside(drawn), event.shiftKey);
-    else if (hit?.kind === 'track') on.onChoose(hit.id);
+    else if (hit) on.onChoose(hit);
   };
   listen('pointerup', finish);
   listen('pointercancel', finish);
 
   const press = watchLongPress(paper, (event) => {
     const hit = stage.hit(place(event));
-    if (hit?.kind === 'track' && !line) on.onChoose(hit.id);
+    if (hit && !line) on.onChoose(hit);
   });
 
   const stopGestures = watchGestures(paper, {

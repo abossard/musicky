@@ -2,7 +2,7 @@
 
 Decision type: decided with options. We built each option and measured it on 931 tracks (December 2026).
 
-**Decision:** features from the bar data, a t-SNE layout, and groups on the finished picture.
+**Decision:** features from the bar data and a t-SNE layout. Musicky makes no groups: the person sorts the library ([curation](curation.md)).
 
 ## The numbers
 
@@ -25,15 +25,35 @@ Decision type: decided with options. We built each option and measured it on 931
 
 ## The picture stays
 
-A new map starts from the positions of the last one. An old track keeps its group. A group splits only when the library needs more groups. The picture has a width of 1.
+A new map starts from the positions of the last one, also from a map of an older version. The picture has a width of 1.
 
-| Added tracks | Median move | 90 % of the tracks move less than | Tracks that change group | Version | Genre |
-|---|---|---|---|---|---|
-| 2 % | 0.009 | 0.016 | 0 % | 0.350 | 0.282 |
-| 10 % | 0.011 | 0.022 | 0 % | 0.335 | 0.281 |
-| 30 % | 0.020 | 0.043 | 10 % (one group splits) | 0.343 | 0.267 |
+| Added tracks | Median move | 90 % of the tracks move less than | Version | Genre |
+|---|---|---|---|---|
+| 2 % | 0.010 | 0.019 | 0.346 | 0.284 |
+| 10 % | 0.011 | 0.023 | 0.362 | 0.286 |
+| 30 % | 0.020 | 0.046 | 0.339 | 0.267 |
 
 A map without a start position moves tracks 0.03 (2 % added) to 0.14 (30 % added).
+
+## Sounds like
+
+"Sounds like" and "Suggest a group" do not use the picture. They use the direct distance of the `sounds` in the map document: 41 numbers for each track, without tempo (December 2026, the same 931 tracks).
+
+| Way | Version | Genre |
+|---|---|---|
+| Chance | 0.035 | 0.114 |
+| The picture | 0.343 | 0.285 |
+| **Sounds, direct distance** | **0.366** | **0.236** |
+| The same, numbers not rounded | 0.374 | 0.234 |
+| All weights 1, not rounded | 0.374 | 0.233 |
+| Half weight for the change of the tone, not rounded | 0.358 | 0.232 |
+| More weight for the loud tone and the stems, not rounded | 0.358 | 0.234 |
+| With tempo, not rounded | 0.366 | 0.279 |
+
+- The direct distance finds another version of a song more often than the picture does.
+- Its genre value is lower because it has no tempo. With tempo, it is almost the value of the picture. Tempo is left out on purpose: it is a fact on each line and hides nothing.
+- No variant of the weights is clearly better, so the sounds have the weights of the picture.
+- The limits for the reasons and for a group are in `app/core/similar.ts`, with the values that they come from.
 
 ## Look at this again when
 

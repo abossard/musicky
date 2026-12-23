@@ -48,27 +48,9 @@
 .tag-filter { gap: 6px; }
 .tag-filter button { min-height: 34px; padding: 3px 12px; }
 
-.sound-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
-.sound-groups li { position: relative; display: grid; border-bottom: 1px solid var(--line); }
-.sound-group { justify-content: space-between; min-height: 38px; padding: 4px 8px; border: 0; border-radius: 0; background: none; font: 800 19px/1.1 var(--title); letter-spacing: 0.01em; }
-.sound-group small { flex: none; font: 400 15px/1 var(--body); }
-/* Two groups can differ only in their last word, so a long name gets a second line. */
-.sound-group .cut { white-space: normal; text-wrap: balance; text-align: left; }
-.sound-group:hover:not([aria-pressed='true']) { background: var(--raised); }
-.sound-group:active:not(:disabled) { transform: none; }
-/* The tools take the place of the number, so nothing moves. */
-.group-tools { position: absolute; right: 0; top: 0; min-height: 38px; height: 38px; width: 38px; opacity: 0; }
-button.quiet.group-tools:hover { border-color: transparent; background: none; }
-.group-tools:active:not(:disabled) { transform: none; }
-.sound-groups li:is(:hover, :focus-within) .group-tools, .sound-group[aria-pressed='true'] ~ .group-tools, .group-tools:has(+ :popover-open) { opacity: 1; }
-.sound-groups li:is(:hover, :focus-within) .sound-group small, .sound-group[aria-pressed='true'] small, .sound-groups li:has(:popover-open) .sound-group small { visibility: hidden; }
-.sound-groups input.group-name { min-height: 38px; padding: 4px 7px; border-radius: 4px; font: 800 19px/1.1 var(--title); }
-
 .tool-menu { position: fixed; position-area: bottom span-left; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; inset: auto; margin: 4px 0; padding: 6px; min-width: 210px; max-height: 60dvh; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); color: var(--ink); box-shadow: 0 8px 28px #000a; scrollbar-width: thin; }
 .tool-menu > button { display: flex; width: 100%; justify-content: flex-start; border-color: transparent; background: none; }
 .tool-menu > button:hover:not(:disabled) { border-color: transparent; background: var(--line); }
-.tool-menu > p { display: flex; gap: 8px; align-items: center; margin-top: 6px; padding: 10px 14px 4px; border-top: 1px solid var(--line); color: var(--dim); }
-.tool-menu > .merge-into { padding-left: 40px; min-height: 36px; }
 .tag-form { display: grid; gap: 8px; width: 300px; max-width: 84vw; padding: 8px; }
 .tag-form .row:not(.tag-choice) { flex-wrap: nowrap; }
 .tag-choice { max-height: 180px; }
@@ -117,14 +99,8 @@ button.quiet.group-tools:hover { border-color: transparent; background: none; }
   .explore-top { padding-top: 12px; }
   .chosen-bar { bottom: 0; margin-bottom: 0; }
 }
-@media (hover: none) {
-  /* No pointer can show the tools, so they are always there, in the place of the number. */
-  .group-tools { opacity: 1; }
-  .sound-group small { visibility: hidden; }
-}
 @media (pointer: coarse) {
   .explore button, .explore input:not([type='checkbox']), .explore select { min-height: 44px; }
   .explore button.icon { width: 44px; }
-  .group-tools { height: 44px; }
   .result { grid-template-columns: 42px minmax(0, 1fr) 46px 44px; }
 }

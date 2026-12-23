@@ -14,7 +14,7 @@ Choose your music folders, also in different places, and take out what you do no
 
 ### 2. Explore
 
-Similar tracks are near each other on the map. Click a dot, and you hear its drop. Press **Play the drops** and listen to a full group, one drop after the other, on the beat. Draw a line around the tracks that you like, and add them to your set.
+Similar tracks are near each other on the map. Click a dot, and you hear its drop. Press **Play the drops** and listen to the tracks, one drop after the other, on the beat. Draw a line around the tracks that you like, and add them to your set.
 
 ### 3. Check
 

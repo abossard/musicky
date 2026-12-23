@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { plain } from '../../core/names';
 import { withoutCopies } from '../../core/songs';
 import type { Library } from '../../core/types';
-import { act, clearSongs, exactly, inSet, libraryOf, newSession, openStep, test } from './work';
+import { act, clearSongs, inSet, libraryOf, newSession, openStep, test } from './work';
 
 let library: Library;
 let session: number;
@@ -89,37 +89,4 @@ test('a line around the map chooses all tracks for the set', async ({ page }) =>
   await page.mouse.up();
   await page.getByRole('button', { name: `Add ${count} to the set` }).click();
   await inSet(page, count);
-});
-
-test('rename, split and merge a sound group, each with one undo', async ({ page }) => {
-  const group = (name: string) => page.getByRole('list', { name: 'Sound groups' }).getByRole('button', { name: new RegExp(`^${exactly(name)}`) });
-  const change = async (name: string, action: string) => {
-    await group(name).hover();
-    await page.getByRole('button', { name: `Change the group ${name}` }).click();
-    await page.locator('[popover]:popover-open').getByRole('button', { name: action, exact: true }).click();
-  };
-  await page.getByRole('button', { name: 'Filter' }).click();
-  const groups = page.getByRole('list', { name: 'Sound groups' }).getByRole('listitem');
-  const [first, second] = library.groups.map((g) => g.name);
-  const start = library.groups.length;
-  await expect(groups).toHaveCount(start);
-
-  await change(first, 'Rename');
-  await page.getByRole('textbox', { name: `New name for ${first}` }).fill('Basement');
-  await page.keyboard.press('Enter');
-  await expect(group('Basement')).toBeVisible();
-
-  await change('Basement', 'Split in two');
-  await expect(groups).toHaveCount(start + 1);
-  await expect(group('Basement, ')).toBeVisible();
-
-  await change(second, 'Basement');
-  await expect(groups).toHaveCount(start);
-
-  for (const count of [start + 1, start]) {
-    await page.getByRole('button', { name: /^Undo/ }).click();
-    await expect(groups).toHaveCount(count);
-  }
-  await page.getByRole('button', { name: /^Undo/ }).click();
-  await expect(group(first)).toBeVisible();
 });

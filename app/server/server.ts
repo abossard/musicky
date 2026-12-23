@@ -15,6 +15,7 @@ import { createLibrary, registerLibrary } from './library';
 import { registerMedia } from './media';
 import { createOnline } from './online';
 import { createSessions, registerSessions } from './sessions';
+import { registerSounds } from './sounds';
 import { UserError } from './userError';
 import { registerWaves } from './waves';
 
@@ -61,6 +62,7 @@ export async function buildServer(config: Config): Promise<FastifyInstance> {
   const imported = library.refresh();
   imported.catch((error) => console.error('The library cannot be read.', error));
   registerLibrary(server, library, imported);
+  registerSounds(server, config);
   const covers = createCovers(join(config.home, 'covers'));
   const media = registerMedia(server, library, config, covers, artwork);
   const artists = registerArtists(server, library, online, artwork, covers, events);

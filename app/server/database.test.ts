@@ -51,17 +51,26 @@ test('tags and groups of old sessions go to the layer of the person, undo still 
   const sessions = createSessions(db);
   const state = { ...EMPTY_SESSION, set: [{ id: 'a', phase: 'peak' }] };
 
-  expect(sessions.person().person).toEqual({ edits: {}, links: {}, tags: { a: ['vocal', 'dark'], b: ['deep'] }, covers: {}, orders: {}, groups: GROUPS });
+  expect(sessions.person().person).toEqual({ edits: {}, links: {}, tags: { a: ['vocal', 'dark'], b: ['deep'] }, covers: {}, orders: {}, offers: {}, pad: {}, answered: {} });
   expect(sessions.get(1)).toMatchObject({ state, undo: 'step 2', redo: 'step 3', snapshots: [{ state }] });
   expect(Object.keys(sessions.get(1).state)).not.toContain('tags');
 
-  expect(sessions.undo(1, 2)).toMatchObject({ person: { patch: { groups: NO_GROUPS } }, stays: null });
+  expect(sessions.undo(1, 2)).toMatchObject({ person: null, stays: null });
   // Track a got a tag from the other session too, so this step cannot go back for it.
   expect(sessions.undo(1, 1)).toMatchObject({ person: null, stays: 'the tags of 1 track' });
   db.close();
 
+  // A database from the time of the sound groups has them in the layer and in the steps.
+  const grouped = new Sqlite(file);
+  grouped.prepare("INSERT INTO person (part, key, value) VALUES ('groups', '', ?)").run(JSON.stringify(GROUPS));
+  grouped.prepare('UPDATE steps SET person = ? WHERE session = 1 AND step = 1').run(JSON.stringify({ before: { tags: { c: null }, groups: NO_GROUPS }, after: { tags: { c: ['dark'] }, groups: GROUPS } }));
+  grouped.close();
+
   const again = openDatabase(file);
-  expect(createSessions(again).person().person.groups).toEqual(NO_GROUPS);
+  const later = createSessions(again);
+  expect(Object.keys(later.person().person)).not.toContain('groups');
+  expect(later.redo(1, 0)).toMatchObject({ person: { patch: { tags: { c: ['dark'] } } }, stays: null });
+  expect(later.undo(1, 1)).toMatchObject({ person: { patch: { tags: { c: null } } }, stays: null });
   expect(again.prepare<[], string>('SELECT state FROM export_runs ORDER BY id').pluck().all().map((state) => JSON.parse(state))).toEqual([
     { is: 'done', written: 3, failed: [], changedFiles: true },
     { is: 'done', written: 0, failed: FAILED, changedFiles: false },

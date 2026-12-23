@@ -1,28 +1,25 @@
 import { IconFocusCentered, IconLasso, IconMinus, IconPlus } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { GroupId, SoundGroup, Track, TrackId } from '../../../core/types';
+import type { Track, TrackId } from '../../../core/types';
 import { player, usePlaying } from '../../player';
 import { useStore } from '../../store';
 import { toScreen, WHOLE, zoomAt, type Point, type Size } from './camera';
 import { HoverCard } from './HoverCard';
 import { watchMap } from './mapGestures';
-import type { GroupName, TrackDot } from './painter';
+import type { TrackDot } from './painter';
 import { createStage, type Stage } from './stage';
 import { MEASURES, toneScale, type Measure } from './tone';
 
 interface Props {
   tracks: Track[];
-  /** The tracks that match the search, the group and the folders. All others are faint. */
+  /** The tracks that match the search and the folders. All others are faint. */
   shown: ReadonlySet<TrackId>;
   selected: ReadonlySet<TrackId>;
-  groups: SoundGroup[];
-  group: GroupId | null;
   measure: Measure;
   onMeasure(measure: Measure): void;
   /** The track under the pointer in the list. */
   pointed: TrackId | null;
   onTrack(track: Track): void;
-  onGroup(group: GroupId): void;
   onChoose(id: TrackId): void;
   onSelect(ids: TrackId[], add: boolean): void;
 }
@@ -38,7 +35,7 @@ const TO_THE_CARD = 140;
 let lastCamera = WHOLE;
 
 export function SoundMap(props: Props) {
-  const { tracks, shown, selected, groups, group, measure, onMeasure, pointed } = props;
+  const { tracks, shown, selected, measure, onMeasure, pointed } = props;
   const byId = useStore((s) => s.byId);
   const set = useStore((s) => s.session.state.set);
   const current = useStore((s) => s.current);
@@ -60,7 +57,6 @@ export function SoundMap(props: Props) {
       placed.map((t) => ({ id: t.id, title: t.title, cover: t.cover, x: t.x, y: t.y, tone: scale.tone(t), look: selected.has(t.id) ? 'chosen' : shown.has(t.id) ? 'plain' : 'faint' })),
     [placed, scale, shown, selected],
   );
-  const names = useMemo(() => groupNames(placed, groups, group), [placed, groups, group]);
 
   // The gestures always use the newest properties and state.
   const latest = useRef({ ...props, byId, lassoOn });
@@ -80,10 +76,9 @@ export function SoundMap(props: Props) {
         else setHovered(isPlaced(track) ? { track, at: toScreen(made.camera(), made.size(), track), radius: made.radiusOf(track.id), room: made.size() } : null);
         if (track) player.prepare(track);
       },
-      onTap(hit) {
-        const track = hit?.kind === 'track' ? latest.current.byId.get(hit.id) : undefined;
+      onTap(id) {
+        const track = id ? latest.current.byId.get(id) : undefined;
         if (track) latest.current.onTrack(track);
-        if (hit?.kind === 'group') latest.current.onGroup(hit.id);
       },
       onChoose: (id) => latest.current.onChoose(id),
       onLasso(ids, add) {
@@ -102,7 +97,6 @@ export function SoundMap(props: Props) {
   }, []);
 
   useEffect(() => stage.current?.show({ dots }), [dots]);
-  useEffect(() => stage.current?.show({ names }), [names]);
   useEffect(() => stage.current?.show({ set: set.map((s) => byId.get(s.id)).filter(isPlaced) }), [set, byId]);
   useEffect(() => {
     const mark = pointed ? byId.get(pointed) : hovered?.track;
@@ -185,22 +179,3 @@ const beatOf = ({ grid }: Track) => {
   const beats = (player.time() - grid.firstDownbeat) / grid.period;
   return beats - Math.floor(beats);
 };
-
-/** Each group has its name in the middle of its tracks. The chosen group and the large groups come first. One group alone is the full map, so it needs no name. */
-function groupNames(tracks: PlacedTrack[], groups: SoundGroup[], chosen: GroupId | null): GroupName[] {
-  if (groups.length < 2) return [];
-  const sums = new Map<GroupId, { x: number; y: number; count: number }>();
-  for (const { group, x, y } of tracks) {
-    if (group == null) continue;
-    const sum = sums.get(group) ?? { x: 0, y: 0, count: 0 };
-    sums.set(group, { x: sum.x + x, y: sum.y + y, count: sum.count + 1 });
-  }
-  const rank = (id: GroupId) => (id === chosen ? Infinity : sums.get(id)!.count);
-  return groups
-    .filter((g) => sums.has(g.id))
-    .sort((a, b) => rank(b.id) - rank(a.id))
-    .map(({ id, name }) => {
-      const { x, y, count } = sums.get(id)!;
-      return { id, text: name, x: x / count, y: y / count, state: id === chosen ? 'chosen' : chosen == null ? 'plain' : 'quiet' };
-    });
-}

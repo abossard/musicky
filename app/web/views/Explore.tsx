@@ -1,7 +1,7 @@
 import { IconArrowsShuffle, IconChevronDown, IconPlayerPlayFilled, IconPlayerSkipForwardFilled, IconPlayerStopFilled, IconSearch } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as KeyPress } from 'react';
 import { count } from '../../core/session';
-import type { GroupId, TrackId } from '../../core/types';
+import type { TrackId } from '../../core/types';
 import { isForView } from '../focus';
 import { registerKeys } from '../Help';
 import { ArtistHits } from '../artist';
@@ -32,7 +32,6 @@ const NOTHING: ReadonlySet<TrackId> = new Set();
 
 export function Explore() {
   const tracks = useStore((s) => s.tracks);
-  const groups = useStore((s) => s.groups);
   const current = useStore((s) => s.current);
   const playing = usePlaying();
   const { search, result, change, showAll } = useSearch();
@@ -41,7 +40,7 @@ export function Explore() {
   const [pointed, setPointed] = useState<TrackId | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const { found, inFolders, after } = result;
-  const { group, sort } = search;
+  const { sort } = search;
   const mapIsEmpty = result.unplaced > 0 && result.unplaced === inFolders.length;
 
   const chosen = useMemo(() => {
@@ -60,7 +59,6 @@ export function Explore() {
     setOnlyChosen(false);
   };
   const toggleChoice = (id: TrackId) => choose(selected.has(id) ? [...selected].filter((other) => other !== id) : [...selected, id]);
-  const toggleGroup = (id: GroupId) => change({ group: id === group ? null : id });
 
   const drops = playing.playing && playing.mode === 'drops';
   const toPlay = chosen.length ? chosen : found;
@@ -92,7 +90,7 @@ export function Explore() {
     return () => removeEventListener('keydown', onKey);
   }, []);
 
-  const { view, panel } = useListScroll(JSON.stringify([search.text, search.tags, group, sort, result.folders, onlyChosen]));
+  const { view, panel } = useListScroll(JSON.stringify([search.text, search.tags, sort, result.folders, onlyChosen]));
 
   return (
     <div ref={view} className="view two explore">
@@ -103,13 +101,10 @@ export function Explore() {
             tracks={tracks}
             shown={result.shown}
             selected={selected}
-            groups={groups}
-            group={group}
             measure={search.measure}
             onMeasure={(measure) => change({ measure })}
             pointed={pointed}
             onTrack={press}
-            onGroup={toggleGroup}
             onChoose={toggleChoice}
             onSelect={(ids, add) => {
               choose(add ? [...selected, ...ids] : ids);
@@ -158,7 +153,7 @@ export function Explore() {
         </div>
 
         <ArtistHits text={search.text} />
-        <Filters groups={groups} search={search} result={result} change={change} onGroup={toggleGroup} onClear={clearFilters} />
+        <Filters search={search} result={result} change={change} onClear={clearFilters} />
         {sort === 'next' && (
           <div className="row result-after">
             <small className="cut">{after ? `To play after ${after.title}` : 'Load a track into the deck first.'}</small>

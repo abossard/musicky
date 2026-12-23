@@ -37,7 +37,7 @@ function next(state: State, event: Event): State
 | Layer | Content | Who changes it |
 |---|---|---|
 | Source | the analysis, the MP3 tags, VirtualDJ | never Musicky, except Export after a click on Write |
-| Person | edits of beat grid and sections, links, tags, sound groups | the person, for all sessions |
+| Person | edits of beat grid and sections, links, tags | the person, for all sessions |
 | Session | folders, set, route, phases, wish | the person, for one session |
 
 - Musicky shows the source with the layers on top. `core/layers.ts` does it.

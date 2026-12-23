@@ -196,8 +196,7 @@ def repair(out_dir, track_ids):
 
 def draw_map(out_dir, folders):
     tell(message="Musicky draws the sound map")
-    groups = _draw_map(out_dir)["groups"]
-    return f"The sound map is ready. It has {_count(len(groups), 'group')}."
+    return f"The sound map is ready. It has {_count(len(_draw_map(out_dir)['tracks']))}."
 
 
 def _library_candidate(name, label):

@@ -155,7 +155,7 @@ export function createLibrarySources(config: Config, readers = { readMp3Info, re
       const answers = await parseFile<Record<string, { track: TrackId }>>(answersFile).catch(() => ({}));
       return {
         folders: nameFolders(files.map((f) => dirname(f.path)), folderNames),
-        map: await parseFile<Surroundings['map']>(mapFile).catch(() => ({ tracks: {}, groups: [] })),
+        map: await parseFile<Surroundings['map']>(mapFile).catch(() => ({ tracks: {} })),
         answers: countEach(Object.values(answers).map((a) => a.track)),
         candidates: await candidates(),
         old: new Set(await parseFile<TrackId[]>(oldFile).catch(() => [])),

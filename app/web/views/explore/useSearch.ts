@@ -2,7 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'rea
 import type { Fit } from '../../../core/fit';
 import { inScope } from '../../../core/session';
 import { withoutCopies } from '../../../core/songs';
-import type { GroupId, Track, TrackId } from '../../../core/types';
+import type { Track, TrackId } from '../../../core/types';
 import { useArtists } from '../../artist/useArtists';
 import { act, goTo, useStore } from '../../store';
 import { genresOf, matcher, sortTracks, tagsOf, type Sort } from './find';
@@ -12,7 +12,6 @@ import type { Measure } from './tone';
 export interface Search {
   text: string;
   tags: string[];
-  group: GroupId | null;
   /** Show only the tracks of this artist, by any spelling of the name. */
   artist: string | null;
   /** Show only tracks without a place on the map. */
@@ -21,7 +20,7 @@ export interface Search {
   /** The reference for the sort "Good next track". It stays the same while the person listens to the results. */
   after: TrackId | null;
   measure: Measure;
-  /** The groups, tags and genres to choose from are in view. */
+  /** The tags and genres to choose from are in view. */
   filterOpen: boolean;
 }
 
@@ -46,7 +45,7 @@ export interface Result {
   after: Track | null;
 }
 
-const ALL = { text: '', tags: [], group: null, artist: null, unplaced: false };
+const ALL = { text: '', tags: [], artist: null, unplaced: false };
 const START: Search = { ...ALL, sort: 'name', after: null, measure: 'energy', filterOpen: false };
 const KEY = 'musicky.explore';
 const NEWS = 'musicky:search';
@@ -63,7 +62,6 @@ export function showArtist(artist: string) {
 export function useSearch() {
   const tracks = useStore((s) => s.tracks);
   const byId = useStore((s) => s.byId);
-  const groups = useStore((s) => s.groups);
   const scope = useStore((s) => s.session.state.scope);
   const set = useStore((s) => s.session.state.set);
   const [wanted, setWanted] = useState(saved);
@@ -86,7 +84,6 @@ export function useSearch() {
   const unplacedCount = useMemo(() => inFolders.filter((t) => t.x == null).length, [inFolders]);
 
   const { sort } = wanted;
-  const group = groups.some((g) => g.id === wanted.group) ? wanted.group : null;
   const unplaced = wanted.unplaced && unplacedCount > 0;
   const tags = useMemo(() => wanted.tags.filter((tag) => [...allTags, ...genres].some((known) => known.tag === tag)), [wanted.tags, allTags, genres]);
   const after = byId.get(wanted.after ?? '') ?? null;
@@ -100,13 +97,13 @@ export function useSearch() {
   const shown = useMemo(() => {
     const matches = matcher(text, tags);
     const ofArtist = artist && new Set(artist.songs.map((song) => song.track.id));
-    return new Set(inFolders.filter((t) => (!ofArtist || ofArtist.has(t.id)) && (group == null || t.group === group) && (!unplaced || t.x == null) && matches(t)).map((t) => t.id));
-  }, [inFolders, text, tags, group, artist, unplaced]);
+    return new Set(inFolders.filter((t) => (!ofArtist || ofArtist.has(t.id)) && (!unplaced || t.x == null) && matches(t)).map((t) => t.id));
+  }, [inFolders, text, tags, artist, unplaced]);
   const found = useMemo(() => sorted.tracks.filter((t) => shown.has(t.id)), [sorted, shown]);
 
   const hidden = useMemo(() => songs.everywhere.filter(matcher(text, [])).length - found.length, [songs, text, found]);
 
-  const search: Search = { ...wanted, group, artist: artist?.name ?? null, unplaced, tags };
+  const search: Search = { ...wanted, artist: artist?.name ?? null, unplaced, tags };
   const result: Result = { inFolders, folders: scope, hidden, tags: allTags, genres, unplaced: unplacedCount, found, shown, fits: sorted.fits, after };
   const showAll = () => {
     change({ ...ALL, text: hidden ? wanted.text : '' });

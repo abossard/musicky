@@ -7,7 +7,7 @@ import { draftPool, draftSet } from './draft';
 
 const track = (n: number, bpm: number): Track => ({
   id: `t${n}`, file: `${n}.mp3`, folder: 'club', artist: `Artist ${n}`, title: `Title ${n}`, key: `${(n % 12) + 1}A`, energy: 3 + (n % 7), duration: 200 + (n % 5) * 60,
-  grid: { bpm, period: 60 / bpm, firstDownbeat: 0, confidence: null }, bars: 1, sections: [], loud: '9', x: null, y: null, group: null, tags: [], cues: 0,
+  grid: { bpm, period: 60 / bpm, firstDownbeat: 0, confidence: null }, bars: 1, sections: [], loud: '9', x: null, y: null, tags: [], cues: 0,
   inVirtualDj: false, answers: 0, sources: [], missing: false,
 });
 /** Most tracks are near 126 BPM. Some are at a rare tempo, and they are the first by tempo. */

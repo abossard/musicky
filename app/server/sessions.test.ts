@@ -95,7 +95,6 @@ test.each<[string, Action, Partial<Person>]>([
   ['an edit of many tracks', { type: 'edit', edits: Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`t${i}`, grid])) }, { edits: Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`t${i}`, grid])) }],
   ['a link', { type: 'link', link: newLink('a', 'b') }, { links: { 'a>b': newLink('a', 'b') } }],
   ['a tag', tag('dark', 'a', 'b'), { tags: { a: ['dark'], b: ['dark'] } }],
-  ['a group', { type: 'splitGroup', into: 1000, ids: ['a'], name: 'Deep' }, { groups: { names: { 1000: 'Deep' }, moves: { a: 1000 }, added: [1000] } }],
 ])('%s is one step, for all sessions, also after a restart', async (_, action, expected) => {
   const before = await layer();
   const s = await act(await add(await create(), 'a'), action);

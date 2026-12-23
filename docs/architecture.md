@@ -27,7 +27,7 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 - The MP3 tags are the source for artist, title, key, energy, and hashtags. The hidden tag carries the analysis with the file.
 - The server answers at once, and `GET /api/library` waits for the first import. While a file is only in the cloud, Musicky does not read it, because that starts a download.
 - The database holds a copy of both for speed, and it holds the sessions. Musicky can build the library part again from the files.
-- There are three layers. The source is the library. The layer of the person holds edits, links, tags and sound groups, one time for all sessions. The session holds folders, phases, set, places to write, and the wish for the route.
+- There are three layers. The source is the library. The layer of the person holds edits, links and tags, one time for all sessions. The session holds folders, phases, set, places to write, and the wish for the route.
 - An action is the only way to change something. `apply` in `app/core/session.ts` changes the session, and `applyToPerson` in `app/core/person.ts` changes the layer of the person. An action that does not touch a layer gives back the same object.
 - A session is a list of steps. Each step holds the full state of the session after one action, and only the touched entries of the person layer, before and after. Undo and redo move a pointer. A closed browser loses nothing.
 - Undo puts an entry of the person layer back only when nobody changed it later. Else the entry stays, and a message says so.
@@ -65,7 +65,7 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 ## The hidden tag
 
 - `app/server/hiddenTag.ts` knows its form. It is a compressed JSON file in the ID3 tag, with the type `HiddenTag`. The version is 3. Musicky also reads the versions 1 and 2.
-- It holds the beat grid, the sections, the levels, the phase, the sound group and the tags. `from` says who decided the beat grid and the sections. `links` holds the songs that this one goes well into.
+- It holds the beat grid, the sections, the levels, the phase and the tags. `from` says who decided the beat grid and the sections. `links` holds the songs that this one goes well into.
 - A new library reads the edits and the links out of the tags. So the work of the person travels with the files to a different computer. What the person has in the database always wins, and Musicky takes each tag only one time.
 
 ## Pictures and texts from the internet
@@ -90,7 +90,7 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 | `POST /api/online` `{allowed}` | `OnlineState`: may Musicky ask other computers |
 | `GET, POST /api/sessions`, `GET, PATCH, DELETE /api/sessions/:id` | `SessionInfo[]`, `Session` |
 | `POST /api/sessions/:id/actions` `{action, step}`, `/undo` `{step}`, `/redo` `{step}` | `Changed`: the session, the news of the person layer, and what undo left as it is. 409 when `step` is old |
-| `GET /api/person` | `PersonLayer`: edits, links, tags and sound groups for all sessions, with a version |
+| `GET /api/person` | `PersonLayer`: edits, links and tags for all sessions, with a version |
 | `POST /api/sessions/:id/snapshots` `{name}`, `DELETE .../snapshots/:snapshot` | `Session` |
 | `GET /api/sessions/:id/export`, `POST` the same | `ExportPlan`, `ExportRun` |
 | `GET /api/export-runs`, `POST /api/export-runs/:run/undo` | `ExportRun[]` of all sessions, `ExportRun` |

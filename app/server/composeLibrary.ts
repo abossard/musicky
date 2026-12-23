@@ -1,6 +1,6 @@
 import { dirname } from 'node:path';
 import { toCamelot } from '../core/key';
-import type { GroupId, Library, SoundGroup, Track, TrackId } from '../core/types';
+import type { Library, Track, TrackId } from '../core/types';
 import { gridOfVirtualDj } from './grids';
 import type { TrackRow } from './trackImport';
 import type { VirtualDjSong } from './virtualdj';
@@ -9,7 +9,7 @@ import type { VirtualDjSong } from './virtualdj';
 export interface Surroundings {
   /** The short name of each folder, by path. */
   folders: Record<string, string>;
-  map: { tracks: Record<TrackId, [x: number, y: number, group: GroupId]>; groups: SoundGroup[] };
+  map: { tracks: Record<TrackId, [x: number, y: number, ...rest: unknown[]]> };
   /** Number of answers of the person. */
   answers: Map<TrackId, number>;
   /** The tracks that each Candidate analysed. */
@@ -30,14 +30,13 @@ export interface KnownFile {
 export function composeLibrary(files: KnownFile[], around: Surroundings): Omit<Library, 'version'> {
   const tracks = files.map(({ path, row, missing, wave }): Track => {
     const song = around.songs.get(row.id);
-    const [x, y, group] = around.map.tracks[row.id] ?? [null, null, null];
+    const [x, y] = around.map.tracks[row.id] ?? [null, null];
     return {
       ...row,
       key: row.key ?? toCamelot(song?.key),
       folder: around.folders[dirname(path)],
       x,
       y,
-      group,
       answers: around.answers.get(row.id) ?? 0,
       cues: song?.cues.length ?? 0,
       inVirtualDj: song != null,
@@ -51,7 +50,6 @@ export function composeLibrary(files: KnownFile[], around: Surroundings): Omit<L
   const count = (has: (track: Track) => boolean) => tracks.filter(has).length;
   return {
     tracks,
-    groups: around.map.groups,
     secondsForTrack: around.secondsForTrack,
     coverage: {
       tracks: tracks.length,

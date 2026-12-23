@@ -16,7 +16,7 @@ export interface FinalFile {
 }
 
 /** What the own files of a track say. The other fields of Track come from the folders, the map, the answers and VirtualDJ. */
-export type TrackRow = Omit<Track, 'folder' | 'x' | 'y' | 'group' | 'answers' | 'cues' | 'inVirtualDj' | 'sources' | 'missing' | 'old'>;
+export type TrackRow = Omit<Track, 'folder' | 'x' | 'y' | 'answers' | 'cues' | 'inVirtualDj' | 'sources' | 'missing' | 'old'>;
 /** The analysis writes 50 % when it has nothing to compare with. That is no information, so nobody sees a number. */
 const UNKNOWN = 50;
 const known = (confidence: number | null | undefined) => (confidence === UNKNOWN ? null : (confidence ?? null));

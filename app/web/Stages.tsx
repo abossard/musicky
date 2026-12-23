@@ -11,7 +11,7 @@ function collectStatus({ job, tracks }: State): string {
 
 const STAGES: Record<View, { name: string; status: (s: State) => string }> = {
   collect: { name: 'Collect', status: collectStatus },
-  explore: { name: 'Explore', status: (s) => count(s.groups.length, 'group') },
+  explore: { name: 'Explore', status: (s) => count(s.tagCount, 'tag') },
   check: { name: 'Check', status: (s) => `${s.library.coverage.withAnswers} checked` },
   build: { name: 'Build', status: (s) => `${s.session.state.set.length} in set` },
   export: { name: 'Export', status: () => 'MP3, VirtualDJ' },

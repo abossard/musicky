@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Track } from '../../../core/types';
 import { matcher, sortTracks, tagsOf, type Sort } from './find';
-import { splitGroup } from './split';
 import { toneScale } from './tone';
 import { mixedOrder } from './tour';
 
@@ -9,7 +8,7 @@ type Change = Partial<Track> & { bpm?: number };
 const track = (id: string, { bpm = 124, ...change }: Change = {}): Track => ({
   id, file: `${id}.mp3`, folder: 'new', artist: 'Artist', title: id, key: '8A', energy: 6, duration: 300,
   grid: { bpm, period: 60 / bpm, firstDownbeat: 0, confidence: 99 }, bars: 100, sections: [], loud: '',
-  x: 0.5, y: 0.5, group: 1, tags: [], cues: 0, inVirtualDj: false, answers: 0, sources: [], missing: false, ...change,
+  x: 0.5, y: 0.5, tags: [], cues: 0, inVirtualDj: false, answers: 0, sources: [], missing: false, ...change,
 });
 
 describe('search', () => {
@@ -66,36 +65,11 @@ describe('sort', () => {
   });
 });
 
-test('the tour plays one version of each song, and the groups take turns', () => {
-  const songs = ['a', 'b', 'c', 'd', 'e', 'f'].flatMap((name, i) => [track(`${name} (Radio Edit)`, { group: i % 2 }), track(`${name} (Remix)`, { group: i % 2 })]);
+test('the tour plays one version of each song, and each next song is far away on the map', () => {
+  const songs = ['a', 'b', 'c', 'd', 'e', 'f'].flatMap((name, i) => [track(`${name} (Radio Edit)`, { x: i / 10 }), track(`${name} (Remix)`, { x: i / 10 })]);
   const tour = mixedOrder(songs);
-  expect(tour.map((t) => t.title[0]).toSorted().join('')).toBe('abcdef');
-  for (const i of [0, 2, 4]) expect(tour[i].group).not.toBe(tour[i + 1].group);
-});
-
-describe('split of a group', () => {
-  const cluster = (name: string, count: number, x: number, change: Change) =>
-    Array.from({ length: count }, (_, i) => track(`${name}${i}`, { x: x + (i % 3) * 0.01, y: 0.3 + (i % 5) * 0.01, ...change }));
-  const calm = cluster('calm', 9, 0.2, { bpm: 122, energy: 5 });
-
-  test.each<[string, Change, string[], string]>([
-    ['faster', { bpm: 130, energy: 5 }, [], 'Dark, faster'],
-    ['stronger', { bpm: 122, energy: 8 }, [], 'Dark, more energy'],
-    ['more vocal', { bpm: 122, energy: 5, vocals: 0.6 }, [], 'Dark, more vocals'],
-    ['the name is in use', { bpm: 130, energy: 8, vocals: 0.1 }, ['Dark, faster', 'Dark, more energy'], 'Dark, more vocals'],
-    ['the same sound', { bpm: 122, energy: 5 }, [], 'Dark, second part'],
-  ])('the smaller part is new: %s', (_, change, used, name) => {
-    const part = cluster('new', 5, 0.6, change);
-    const split = splitGroup([...calm, ...part, track('no place', { x: null, y: null })], 'Dark, deep', used)!;
-    expect(split.ids.toSorted()).toEqual(part.map((t) => t.id).toSorted());
-    expect(split.name).toBe(name);
-  });
-
-  test.each([
-    ['one track', calm.slice(0, 1)],
-    ['all at one place', [track('a'), track('b')]],
-    ['no places', [track('a', { x: null }), track('b', { x: null })]],
-  ])('not possible with %s', (_, tracks) => expect(splitGroup(tracks, 'Dark', [])).toBeNull());
+  expect(tour.map((t) => t.title[0]).join('')).toBe('adbecf');
+  expect(mixedOrder(songs)).toEqual(tour);
 });
 
 test('a few extreme tracks do not change the scale of the dots', () => {

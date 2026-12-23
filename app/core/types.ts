@@ -4,7 +4,6 @@ import type { RunState } from './exportRun';
 import type { Link, LinkId } from './graph';
 
 export type TrackId = string;
-export type GroupId = number;
 
 export const LABELS = ['intro', 'buildup', 'drop', 'breakdown', 'outro'] as const;
 export type Label = (typeof LABELS)[number];
@@ -108,7 +107,6 @@ export interface Track {
   /** Position on the sound map, 0 to 1. Null until the map has the track. */
   x: number | null;
   y: number | null;
-  group: GroupId | null;
   tags: string[];
   /** From the MP3 tag, such as "Tech House". Missing when the tag has none. */
   genres?: string[];
@@ -124,6 +122,8 @@ export interface Track {
   virtualDjGrid?: Omit<Grid, 'confidence'>;
   /** What the person corrected in other programs, by the name of the program. Missing when there is nothing. */
   others?: Record<string, TrackEdit>;
+  /** What the person wrote about the song in VirtualDJ. Missing when there is nothing. Words are offers, stars and plays are facts. */
+  virtualDj?: { words: string[]; stars?: number; plays?: number };
   answers: number;
   /** Changes with the curves of the stems. Missing when Musicky has none yet. */
   wave?: string;
@@ -145,13 +145,6 @@ export interface TrackDetail {
   hiddenTag: HiddenTag | null;
 }
 
-export interface SoundGroup {
-  id: GroupId;
-  name: string;
-  /** The measured differences that gave the name, strongest first. */
-  words: string[];
-}
-
 export interface Coverage {
   tracks: number;
   missing: number;
@@ -166,7 +159,6 @@ export interface Coverage {
 
 export interface Library {
   tracks: Track[];
-  groups: SoundGroup[];
   coverage: Coverage;
   /** How long the last analysis on this computer needed for one track. Null when there was none yet. */
   secondsForTrack: number | null;
@@ -190,7 +182,6 @@ export interface HiddenTag {
   events: { kind: string; bar: number; time: number }[];
   bars: { energy: number[]; ramp: number[] };
   phase: string | null;
-  group: string | null;
   tags: string[];
   /** The songs that this one goes well into. */
   links: Omit<Link, 'from'>[];
@@ -229,18 +220,15 @@ export interface SessionState {
   wish: Wish;
 }
 
-/**
- * Changes to the sound groups. `added` holds groups made by a split. `moves` holds single tracks.
- * `merged` says which group a whole group went into, so music that comes later goes there too.
- */
-export interface Groups {
-  names: Record<GroupId, string>;
-  moves: Record<TrackId, GroupId>;
-  added: GroupId[];
-  merged?: Record<GroupId, GroupId>;
-}
-
 export const ALL_SONGS = 'all';
+
+/** A row of the pad: tags that answer one question, such as "Voice". Each place has a fixed key. */
+export interface PadRow {
+  name: string;
+  /** `PAD_PLACES` places. Null: this place is empty. */
+  words: (string | null)[];
+}
+export const PAD_PLACES = 5;
 
 /** What the person knows about the songs. One layer for all sessions, on top of the source. */
 export interface Person {
@@ -252,7 +240,12 @@ export interface Person {
   covers: Record<TrackId, 'file'>;
   /** The order of the sources, the first one counts most: for one track, and under `ALL_SONGS` for all others. */
   orders: Record<TrackId | typeof ALL_SONGS, string[]>;
-  groups: Groups;
+  /** Links from files that wait for an answer. */
+  offers: Record<LinkId, Link>;
+  /** The rows of the pad that the person changed, by their place from 0. `padOf` in tags.ts gives all rows. */
+  pad: Record<string, PadRow>;
+  /** For each track, the words of VirtualDJ that the person kept or refused, in small letters. They are no offer any more. */
+  answered: Record<TrackId, string[]>;
 }
 
 /** New values for some entries of the layer. Null takes an entry away, so the original is back. */
@@ -262,7 +255,9 @@ export interface PersonPatch {
   tags?: Record<TrackId, string[] | null>;
   covers?: Record<TrackId, 'file' | null>;
   orders?: Record<string, string[] | null>;
-  groups?: Groups;
+  offers?: Record<LinkId, Link | null>;
+  pad?: Record<string, PadRow | null>;
+  answered?: Record<TrackId, string[] | null>;
 }
 
 /** The layer as the server keeps it. The version rises with each change. */
@@ -310,9 +305,13 @@ export type PersonAction =
   | { type: 'cover'; ids: TrackId[]; from: 'file' | 'artwork' }
   /** Which source of the beat grid and the sections counts most, for tracks or for ALL_SONGS. Null: as at the start. */
   | { type: 'order'; orders: Record<string, string[] | null> }
-  | { type: 'renameGroup'; group: GroupId; name: string }
-  | { type: 'mergeGroup'; from: GroupId; into: GroupId }
-  | { type: 'splitGroup'; into: GroupId; ids: TrackId[]; name: string };
+  /** Takes the offers away. With `link`, they become links. */
+  /** A row of the pad has a new name or new words. */
+  | { type: 'padRow'; row: number; to: PadRow }
+  /** The person kept or refused this word of VirtualDJ for these tracks. */
+  | { type: 'answerWord'; ids: TrackId[]; word: string }
+  /** Links from files: they become links of the person, or they go away. */
+  | { type: 'answerOffers'; ids: LinkId[]; link: boolean };
 
 export interface SessionInfo {
   id: number;

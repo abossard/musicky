@@ -27,11 +27,9 @@ export interface Knowledge {
   /** From this track to other ones. */
   links: Link[];
   phase: string;
-  /** Name of the sound group. */
-  group: string | null;
 }
 
-export function makeHiddenTag({ source, final, events, track, edit, links, phase, group }: Knowledge, written: string): HiddenTag {
+export function makeHiddenTag({ source, final, events, track, edit, links, phase }: Knowledge, written: string): HiddenTag {
   const { grid, bars } = track;
   const isMoved = grid.by != null;
   const gridFrom = grid.by === OWN ? edit!.grid!.source : grid.by === VIRTUALDJ_GRID ? 'virtualdj' : grid.by ? 'person' : 'analysis';
@@ -49,7 +47,6 @@ export function makeHiddenTag({ source, final, events, track, edit, links, phase
     events: events.map(({ kind, bar, time }) => ({ kind, bar: isMoved ? Math.max(0, nearestBar(grid, time)) : bar, time })),
     bars: { energy: move(final.bars.energy), ramp: move(final.bars.ramp) },
     phase: phase || null,
-    group,
     tags: track.tags.filter((t) => t !== phase),
     links: links.map(({ to, out, in: start, rating, note }) => ({ to, out, in: start, rating, note })).sort((a, b) => (a.to < b.to ? -1 : 1)),
   };
@@ -60,7 +57,8 @@ export const packHiddenTag = (tag: HiddenTag) => gzipSync(JSON.stringify(tag), {
 /** Null when the data is damaged, or when a newer Musicky wrote it. */
 export function unpackHiddenTag(data: Buffer): HiddenTag | null {
   try {
-    const tag = JSON.parse(gunzipSync(data).toString()) as HiddenTag | OlderTag;
+    const tag = JSON.parse(gunzipSync(data).toString()) as (HiddenTag | OlderTag) & { group?: unknown };
+    delete tag.group;
     if (tag.musicky === 1) return { ...tag, musicky: 3, from: { grid: 'analysis', sections: 'analysis' }, links: [] };
     if (tag.musicky === 2) return { ...tag, musicky: 3, sections: tag.from.sections === 'person' ? tag.sections.map((s) => ({ ...s, by: OWN })) : tag.sections };
     return tag.musicky === 3 ? tag : null;

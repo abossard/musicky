@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { graphOf, type Graph } from '../core/graph';
-import { changedParts, shownGroups, shownTrack, type ChangedPart } from '../core/layers';
-import type { JobStatus, Library, OnlineState, Person, ServerEvent, Session, SessionInfo, SoundGroup, Track, TrackId } from '../core/types';
+import { changedParts, shownTrack, type ChangedPart } from '../core/layers';
+import type { JobStatus, Library, OnlineState, Person, ServerEvent, Session, SessionInfo, Track, TrackId } from '../core/types';
 import { api } from './api';
 import { attempt, notify } from './notice';
 import { createSaving } from './saving';
@@ -17,14 +17,15 @@ export interface State {
   library: Library;
   sessions: SessionInfo[];
   session: Session;
-  /** What the person knows about the songs, for all sessions: edits, links, tags, sound groups. */
+  /** What the person knows about the songs, for all sessions: edits, links, tags. */
   person: Person;
   /** Changes that wait because the server does not answer. */
   unsaved: number;
   /** The library with the layer of the person on top. Derived, never set directly. A track keeps its object until its own data changes. */
   tracks: Track[];
   byId: Map<TrackId, Track>;
-  groups: SoundGroup[];
+  /** The number of different tags on the tracks. Derived. */
+  tagCount: number;
   /** The links of the person between the tracks of the library. Derived. */
   graph: Graph;
   view: View;
@@ -56,14 +57,14 @@ function update(change: Partial<State>) {
 function derive(next: State, { library, person, tracks }: State) {
   const isNewLibrary = next.library !== library;
   if (isNewLibrary) sources = new Map(next.library.tracks.map((t) => [t.id, t]));
-  const { edits, orders, tags, covers, groups, links } = next.person;
-  if (isNewLibrary || edits !== person?.edits || orders !== person.orders || tags !== person.tags || covers !== person.covers || groups !== person.groups) {
+  const { edits, orders, tags, covers, links } = next.person;
+  if (isNewLibrary || edits !== person?.edits || orders !== person.orders || tags !== person.tags || covers !== person.covers) {
     const shown = next.library.tracks.map((t) => shownTrack(t, next.person));
     if (isNewLibrary || shown.some((t, i) => t !== tracks[i])) {
       next.tracks = shown;
       next.byId = new Map(shown.map((t) => [t.id, t]));
+      next.tagCount = new Set(shown.flatMap((t) => t.tags)).size;
     }
-    next.groups = shownGroups(next.library.groups, next.person, next.tracks);
   }
   if (isNewLibrary || links !== person?.links) next.graph = graphOf(Object.values(links), sources.keys());
 }

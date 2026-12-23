@@ -57,7 +57,7 @@ const MIGRATIONS: (string | ((db: Database) => void))[] = [
   CREATE TABLE own_lists (session INTEGER NOT NULL, name TEXT NOT NULL COLLATE NOCASE, songs TEXT NOT NULL, PRIMARY KEY (session, name, songs)) WITHOUT ROWID;
   `,
   `
-  -- What the person knows about the songs, for all sessions: one row for each edit, link and changed tag list, and one for the sound groups.
+  -- What the person knows about the songs, for all sessions: one row for each edit, link, offer and changed tag list.
   CREATE TABLE person (part TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (part, key)) WITHOUT ROWID;
   CREATE TABLE person_version (version INTEGER NOT NULL);
   INSERT INTO person_version VALUES (0);

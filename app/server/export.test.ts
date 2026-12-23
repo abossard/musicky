@@ -90,7 +90,7 @@ describe.skipIf(noRealMusic())('with real music', () => {
     const run = await exporter.run(id);
     expect(run).toMatchObject({ state: { is: 'done', written: 3, failed: [] }, list: 'Night one two', more: null });
     const info = await readMp3Info(paths[0]);
-    expect(info).toMatchObject({ tags: ['deep house'], hidden: { id: tracks[0].id, phase: 'peak', group: library.read().groups.find((g) => g.id === tracks[0].group)!.name, sections: tracks[0].sections, grid: tracks[0].grid } });
+    expect(info).toMatchObject({ tags: ['deep house'], hidden: { id: tracks[0].id, phase: 'peak', sections: tracks[0].sections, grid: tracks[0].grid } });
     expect(library.read().tracks.find((t) => t.id === tracks[0].id)).toMatchObject({ tags: ['deep house'], cues: old.length + Math.min(8, tracks[0].sections.length) });
 
     const linesAfter = readFileSync(database, 'utf8').split('\r\n');
@@ -154,7 +154,7 @@ describe.skipIf(noRealMusic())('with real music', () => {
     const other = createSessions(db);
     const { person } = other.person();
     expect(tracks.map((t) => withEdit(t, person.edits[t.id]))).toEqual(tracks.map((t) => withEdit(t, sessions.person().person.edits[t.id])));
-    expect(person.links).toEqual({ [linkId(first.id, second.id)]: link });
+    expect([person.links, person.offers]).toEqual([{}, { [linkId(first.id, second.id)]: link }]);
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'person' }));
     // The original that the person brings back there stays, also when the file changes again.
     const { id: night } = other.create('Other');

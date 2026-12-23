@@ -1,9 +1,9 @@
-import type { GroupId, TrackId } from '../../../core/types';
+import type { TrackId } from '../../../core/types';
 import { dotRadius, toneColour, type Dot } from '../../draw/map';
-import { COLOR, DIM, GROUND, INK, prepare } from '../../draw/strip';
+import { COLOR, GROUND, INK, prepare } from '../../draw/strip';
 import { toScreen, type Camera, type Point, type Size } from './camera';
 import { createCoverPictures, type PlacedCover } from './covers';
-import { overlaps, placeNames, type Box } from './labels';
+import { overlaps, type Box } from './labels';
 
 export interface TrackDot extends Dot {
   id: TrackId;
@@ -15,17 +15,9 @@ export interface TrackDot extends Dot {
 /** A track on the map. */
 export type Place = Point & { id: TrackId };
 
-export interface GroupName extends Point {
-  id: GroupId;
-  text: string;
-  state: 'plain' | 'quiet' | 'chosen';
-}
-
 /** All that the map shows. A change of one part draws the map again. */
 export interface Scene {
   dots: readonly TrackDot[];
-  /** The most important name is first. */
-  names: readonly GroupName[];
   /** The set, in its order. */
   set: readonly Place[];
   /** The track in the deck. While it plays, the map shows its title. */
@@ -50,22 +42,12 @@ export interface View {
 }
 
 export interface Painter {
-  /** Draws the marks, and tells where the names are. */
-  paint(scene: Scene, view: View): PlacedName[];
+  /** Draws the marks. */
+  paint(scene: Scene, view: View): void;
   dispose(): void;
 }
 
-export interface PlacedName {
-  id: GroupId;
-  box: Box;
-}
-
-const NAME_FONT = '800 20px "Sofia Sans Extra Condensed Variable", "Arial Narrow", sans-serif';
-const SMALL_NAME_FONT = NAME_FONT.replace('20px', '17px');
 const TITLE_FONT = '600 14px "Sofia Sans Variable", sans-serif';
-const NAME_HEIGHT = 26;
-/** On a small map, the names of the largest groups are enough until the person comes nearer. */
-const SMALL_MAP = { width: 500, names: 4, zoom: 1.6 };
 const MAX_TITLES = 45;
 /** A set with more tracks has a quiet line, and only the way to and from the track in the deck is clear. */
 const LONG_SET = 20;
@@ -73,8 +55,6 @@ const LONG_SET = 20;
 const TITLE_SPACE = { first: 52, all: 72 };
 /** The buttons are here. No text goes behind them. */
 const TOOLS_HEIGHT = 58;
-/** With only a few tracks, the names of the groups do not cover the covers. */
-const FEW_TRACKS = 60;
 /** A cover of this side has the dot in its corner, so its tone stays in view. */
 const COVER_WITH_DOT = 24;
 /** From the middle of the track in the deck to its title. The ring is between them. */
@@ -84,7 +64,7 @@ export const stillness = matchMedia('(prefers-reduced-motion: reduce)');
 const titleOf = ({ title }: TrackDot) => (title.length > 30 ? `${title.slice(0, 29).trimEnd()}…` : title);
 
 /**
- * Draws all marks of the sound map that are not plain dots: covers, the set, rings, titles, names of groups, and the lasso.
+ * Draws all marks of the sound map that are not plain dots: covers, the set, rings, titles, and the lasso.
  * `onNews` runs when a font or a cover is ready and the map must be drawn again.
  */
 export function createPainter(paper: HTMLCanvasElement, onNews: () => void): Painter {
@@ -106,18 +86,12 @@ export function createPainter(paper: HTMLCanvasElement, onNews: () => void): Pai
     }
     return widths.get(key)!;
   }
-  void Promise.all([document.fonts.load(NAME_FONT), document.fonts.load(TITLE_FONT)]).then(() => {
+  void document.fonts.load(TITLE_FONT).then(() => {
     widths.clear();
     onNews();
   });
 
   const screen = (point: Point) => toScreen(view.camera, size, point);
-  const nameFont = () => (size.width < SMALL_MAP.width ? SMALL_NAME_FONT : NAME_FONT);
-
-  function around(point: Point, radius: number): Box {
-    const { x, y } = screen(point);
-    return { x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius };
-  }
 
   function paintLine(line: readonly Point[], width: number, alpha: number) {
     g.lineWidth = width;
@@ -228,7 +202,7 @@ export function createPainter(paper: HTMLCanvasElement, onNews: () => void): Pai
   }
 
   /** The title of the track that plays, and the titles of the brightest dots when there is enough space between the dots. */
-  function paintTitles(names: Box[], playing: Box | null) {
+  function paintTitles(playing: Box | null) {
     g.font = TITLE_FONT;
     g.textBaseline = 'middle';
     g.strokeStyle = GROUND;
@@ -242,7 +216,7 @@ export function createPainter(paper: HTMLCanvasElement, onNews: () => void): Pai
 
     const space = Math.sqrt((size.width * size.height) / Math.max(1, scene.dots.length)) * view.camera.zoom;
     const share = Math.min(1, Math.max(0, (space - TITLE_SPACE.first) / (TITLE_SPACE.all - TITLE_SPACE.first)));
-    const taken = [...names, ...drawn.values(), ...(playing ? [playing] : [])];
+    const taken = [...drawn.values(), ...(playing ? [playing] : [])];
     const most = taken.length + Math.round(share * MAX_TITLES);
     for (const dot of view.brightest) {
       if (taken.length === most) break;
@@ -251,26 +225,6 @@ export function createPainter(paper: HTMLCanvasElement, onNews: () => void): Pai
       taken.push(box);
       write(dot, box);
     }
-  }
-
-  function paintName({ text, state }: GroupName, { x, y, width, height }: Box) {
-    g.font = nameFont();
-    g.textBaseline = 'middle';
-    const at = [x + 7, y + height / 2 + 1] as const;
-    if (state === 'chosen') {
-      g.fillStyle = INK;
-      g.beginPath();
-      g.roundRect(x, y, width, height, 4);
-      g.fill();
-    } else {
-      // Only an edge around the letters, so that the dots behind the name stay in view.
-      g.strokeStyle = GROUND;
-      g.lineWidth = 6;
-      g.lineJoin = 'round';
-      g.strokeText(text, ...at);
-    }
-    g.fillStyle = { plain: INK, quiet: DIM, chosen: GROUND }[state];
-    g.fillText(text, ...at);
   }
 
   function paintLasso() {
@@ -287,7 +241,7 @@ export function createPainter(paper: HTMLCanvasElement, onNews: () => void): Pai
     g.stroke();
   }
 
-  function paint(newScene: Scene, newView: View): PlacedName[] {
+  function paint(newScene: Scene, newView: View) {
     [scene, view] = [newScene, newView];
     ({ size, dotSize } = view);
     const ratio = devicePixelRatio || 1;
@@ -299,19 +253,8 @@ export function createPainter(paper: HTMLCanvasElement, onNews: () => void): Pai
     if (scene.pointed) ring(scene.pointed, 9, 2);
     if (scene.loaded) ring(scene.loaded, 11 + (scene.beat && !stillness.matches ? 5 * (1 - scene.beat()) ** 3 : 0), 3);
     const playing = scene.loaded && scene.beat && titleBox(scene.loaded, RING_SPACE);
-    const isSmall = size.width < SMALL_MAP.width && view.camera.zoom < SMALL_MAP.zoom;
-    const names = isSmall ? scene.names.slice(0, SMALL_MAP.names) : scene.names;
-    const boxes = placeNames(
-      names.map((name) => ({ at: screen(name), width: widthOf(name.text, nameFont()) + 14 })),
-      NAME_HEIGHT,
-      { x: 0, y: TOOLS_HEIGHT, width: size.width, height: size.height - TOOLS_HEIGHT },
-      [...(playing ? [playing] : []), ...(scene.loaded ? [around(scene.loaded, 12)] : []), ...(view.brightest.length <= FEW_TRACKS ? drawn.values() : [])],
-    );
-    const placed = names.flatMap(({ id }, i) => (boxes[i] ? [{ id, box: boxes[i] }] : []));
-    paintTitles(placed.map((n) => n.box), playing);
-    names.forEach((name, i) => boxes[i] && paintName(name, boxes[i]));
+    paintTitles(playing);
     paintLasso();
-    return placed;
   }
   return { paint, dispose: pictures.dispose };
 }

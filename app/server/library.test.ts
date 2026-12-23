@@ -53,13 +53,12 @@ test.skipIf(noRealMusic())('the first import knows all about the tracks', async 
   await writeFile(join(files.analysisDir, 'old.json'), JSON.stringify([index[1]]));
   await writeFile(join(files.analysisDir, 'speed.json'), JSON.stringify({ seconds: 35.4 }));
   await library.refresh();
-  const { tracks, groups, coverage, secondsForTrack, version } = library.read();
+  const { tracks, coverage, secondsForTrack, version } = library.read();
   const answers = new Set(Object.values<{ track: string }>(await readJson(files.analysisDir, 'rounds/answers.json')).map((a) => a.track));
 
   expect(sent).toEqual([{ type: 'library', version }]);
   expect(tracks.map((t) => t.id).toSorted()).toEqual(index.toSorted());
   expect([tracks.filter((t) => t.old).map((t) => t.id), secondsForTrack]).toEqual([[index[1]], 35.4]);
-  expect(groups).toEqual((await readJson(files.analysisDir, 'map.json')).groups);
   const inVirtualDj = tracks.filter((t) => t.inVirtualDj);
   expect(coverage).toMatchObject({ tracks: index.length, missing: 0, candidates: { allin1: index.length }, withKey: index.length, withEnergy: index.length, inVirtualDj: inVirtualDj.length, withAnswers: answers.size, withWave: index.length });
   expect(new Set(tracks.map((t) => t.folder))).toEqual(new Set(tracks.map((t) => basename(dirname(library.pathOf(t.id))))));
@@ -69,7 +68,7 @@ test.skipIf(noRealMusic())('the first import knows all about the tracks', async 
 
   const track = tracks.find((t) => t.release?.album && t.release.label && t.release.isrc && t.cues > 1 && count(t, 'drop') > 1)!;
   const { grid, sections } = await readJson(files.analysisDir, 'final', `${track.id}.json`);
-  expect(track).toMatchObject({ key: expect.stringMatching(/^\d+[AB]$/), genres: [expect.any(String)], cover: expect.stringMatching(/^[0-9a-f]{12}$/), missing: false, x: expect.any(Number), group: expect.any(Number) });
+  expect(track).toMatchObject({ key: expect.stringMatching(/^\d+[AB]$/), genres: [expect.any(String)], cover: expect.stringMatching(/^[0-9a-f]{12}$/), missing: false, x: expect.any(Number) });
   expect(track.sections.map((s) => [s.label, s.start, s.confidence])).toEqual(sections.map((s: { label: string; start_bar: number; confidence: number }) => [s.label, s.start_bar, s.confidence === 50 ? null : s.confidence]));
   expect(track.sections.at(-1)!.end).toBe(track.bars);
   expect(track.grid.bpm).toBe(grid.bpm);
@@ -91,7 +90,7 @@ const changes: [string, Change, (before: Track) => object | null][] = [
     await writeFile(path, file.subarray(tagLength(file)));
   }, ({ file }) => ({ missing: false, energy: null, artist: readFileName(file).artist, title: readFileName(file).title })],
   ['the person answers one more question', ({ analysisDir }, { id }) => changeJson(join(analysisDir, 'rounds/answers.json'), (all: Record<string, object>) => ({ ...all, last: { ...Object.values(all)[0], track: id } })), ({ answers }) => ({ answers: answers + 1 })],
-  ['the map is gone', ({ analysisDir }) => rm(join(analysisDir, 'map.json')), () => ({ x: null, y: null, group: null })],
+  ['the map is gone', ({ analysisDir }) => rm(join(analysisDir, 'map.json')), () => ({ x: null, y: null })],
   ['VirtualDJ is gone', ({ virtualDjDir }) => rm(virtualDjDir, { recursive: true }), () => ({ inVirtualDj: false, cues: 0 })],
   ['VirtualDJ is in the middle of a save, and its last songs stay', async ({ virtualDjDir }) => {
     const file = join(virtualDjDir, 'database.xml');
@@ -153,7 +152,7 @@ test.skipIf(noRealMusic())('the library sees that another program changes a file
   await library.refresh();
   await rm(join(files.analysisDir, 'map.json'));
   await expect.poll(() => sent.length, { timeout: 8000 }).toBe(2);
-  expect(library.read().tracks[0].group).toBeNull();
+  expect(library.read().tracks[0].x).toBeNull();
 });
 
 test('Musicky works without an analysis folder, and explains an unknown track', async () => {
@@ -162,7 +161,7 @@ test('Musicky works without an analysis folder, and explains an unknown track', 
   const { library } = open({ home, music: home, analysisDir: join(home, 'none'), virtualDjDir: join(home, 'none'), env: {} as TestLibrary['env'] });
   const server = Fastify();
   registerLibrary(server, library, library.refresh());
-  expect((await server.inject('/api/library')).json()).toMatchObject({ tracks: [], groups: [], coverage: { tracks: 0 } });
+  expect((await server.inject('/api/library')).json()).toMatchObject({ tracks: [], coverage: { tracks: 0 } });
   const unknown = await server.inject('/api/tracks/..%2F..%2Fsecret');
   expect([unknown.statusCode, unknown.json().message]).toEqual([404, 'This track is not in the library.']);
 });

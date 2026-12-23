@@ -84,7 +84,7 @@ def test_a_wrong_request_changes_nothing_and_says_why(service, path, body, heade
 @pytest.mark.parametrize("job,folder,failed,message", [
     ("analyze", True, True, "There are no MP3 files in this folder."),
     ("round", False, True, "Round 1 still has 1 open question. Answer the rest first."),
-    ("map", False, False, "The sound map is ready. It has 1 group."),
+    ("map", False, False, "The sound map is ready. It has 1 track."),
 ])
 def test_a_job_runs_to_its_end(service, tmp_path, job, folder, failed, message):
     ask, out = service

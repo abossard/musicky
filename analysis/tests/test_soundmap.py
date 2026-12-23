@@ -5,7 +5,7 @@ import json
 import numpy as np
 import pytest
 
-from edm_analysis.soundmap import WORDS, group_names, write_map
+from edm_analysis.soundmap import write_map
 
 KINDS = [{"bpm": 87.0, "timbre": -40.0, "vocal": 0.8, "kick": 0.3}, {"bpm": 128.0, "timbre": 40.0, "vocal": 0.1, "kick": 0.9}]
 
@@ -25,7 +25,7 @@ def save(out, n, of=(0, 1), seed=0):
 
 
 def places(result):
-    return {tid: np.array(spot[:2]) for tid, spot in result["tracks"].items()}
+    return {tid: np.array(spot) for tid, spot in result["tracks"].items()}
 
 
 @pytest.mark.parametrize("n", [0, 1, 2, 5, 30])
@@ -33,57 +33,28 @@ def test_the_map_works_for_a_library_of_any_size(tmp_path, n):
     save(tmp_path, n, of=[0])
     result = write_map(tmp_path)
     assert result == json.loads((tmp_path / "map.json").read_text())
-    assert len(result["tracks"]) == n
-    assert all(0 <= v <= 1 for x, y, _ in result["tracks"].values() for v in (x, y))
-    assert {spot[2] for spot in result["tracks"].values()} == {g["id"] for g in result["groups"]}
-    assert len({g["name"] for g in result["groups"]}) == len(result["groups"])
+    assert result["version"] == 2 and len(result["tracks"]) == n and result["sounds"].keys() == result["tracks"].keys()
+    assert all(0 <= v <= 1 for spot in result["tracks"].values() for v in spot)
+    assert all(len(sound) == 41 and all(isinstance(v, int) and -127 <= v <= 127 for v in sound) for sound in result["sounds"].values())
 
 
-def test_different_music_is_apart_and_gets_names_that_say_how(tmp_path):
+def test_different_music_is_apart_on_the_map_and_in_the_sounds(tmp_path):
     save(tmp_path, 40)
     result = write_map(tmp_path)
-    spots = places(result)
-    for tid, spot in spots.items():
-        nearest = min((other for other in spots if other != tid), key=lambda other: np.linalg.norm(spots[other] - spot))
-        assert nearest[0] == tid[0]
-    kinds = {g["id"]: {tid[0] for tid, t in result["tracks"].items() if t[2] == g["id"]} for g in result["groups"]}
-    assert all(len(kind) == 1 for kind in kinds.values())
-    slow = next(g for g in result["groups"] if kinds[g["id"]] == {"0"})
-    assert {"slow tempo", "many vocals"} & set(slow["words"]) and len(slow["name"].split(", ")) == 2
+    for spots in (places(result), {tid: np.array(sound) for tid, sound in result["sounds"].items()}):
+        for tid, spot in spots.items():
+            nearest = min((other for other in spots if other != tid), key=lambda other: np.linalg.norm(spots[other] - spot))
+            assert nearest[0] == tid[0]
 
 
-@pytest.mark.parametrize("n,added,far", [(40, 0, 0.0), (40, 4, 0.12), (3, 1, 0.5)])
-def test_the_picture_stays_when_tracks_are_added(tmp_path, n, added, far):
+@pytest.mark.parametrize("n,added,far,older", [(40, 0, 0.0, False), (40, 0, 0.0, True), (40, 4, 0.12, False), (40, 4, 0.12, True), (3, 1, 0.5, False)])
+def test_the_picture_stays_when_tracks_are_added(tmp_path, n, added, far, older):
     save(tmp_path, n)
     before = write_map(tmp_path)
+    if older:   # version 1 had a group for each track and no sounds
+        (tmp_path / "map.json").write_text(json.dumps({"version": 1, "tracks": {tid: [*spot, 0] for tid, spot in before["tracks"].items()}, "groups": []}))
     save(tmp_path, added, seed=1)
     after = write_map(tmp_path)
     old, new = places(before), places(after)
-    assert len(new) == 2 * (n + added)
+    assert len(new) == len(after["sounds"]) == 2 * (n + added)
     assert max(np.linalg.norm(new[tid] - old[tid]) for tid in old) <= far
-    was, now = ({g["id"]: g["name"] for g in result["groups"]} for result in (before, after))
-    assert was.items() <= now.items()
-    assert all(after["tracks"][tid][2] in {before["tracks"][tid][2], *(now.keys() - was.keys())} for tid in old)
-
-
-def test_the_only_group_gets_a_real_name_when_a_second_one_comes(tmp_path):
-    save(tmp_path, 8)
-    assert [g["name"] for g in write_map(tmp_path)["groups"]] == ["All tracks"]
-    save(tmp_path, 15, seed=1)
-    assert "All tracks" not in [g["name"] for g in write_map(tmp_path)["groups"]]
-
-
-def test_a_new_group_never_gets_the_id_of_a_group_that_is_gone(tmp_path):
-    save(tmp_path, 40)
-    gone = {spot[2] for tid, spot in write_map(tmp_path)["tracks"].items() if tid[0] == "1"}
-    for f in tmp_path.glob("1*.json"):
-        f.unlink()
-    save(tmp_path, 1, of=[0], seed=1)
-    ids = {g["id"] for g in write_map(tmp_path)["groups"]}
-    assert len(ids) == 2 and ids.isdisjoint(gone)
-
-
-def test_two_groups_never_have_the_same_name():
-    same = np.linspace(2, 1, len(WORDS))
-    names = [name for name, _ in group_names({g: same * (1 - g / 10) for g in range(4)}, taken=["Strong kick, fast tempo"]).values()]
-    assert len({frozenset(name.lower().split(", ")) for name in [*names, "Strong kick, fast tempo"]}) == 5

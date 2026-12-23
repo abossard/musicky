@@ -87,7 +87,7 @@ function SessionPanel({ close }: { close: () => void }) {
 }
 
 function lost(tracks: number, snapshots: number) {
-  const parts = [tracks > 0 && `its set of ${count(tracks, 'track')}`, 'its tags and groups', snapshots > 0 && `its ${count(snapshots, 'snapshot')}`].filter((part) => part !== false);
+  const parts = [tracks > 0 && `its set of ${count(tracks, 'track')}`, snapshots > 0 && `its ${count(snapshots, 'snapshot')}`].filter((part) => part !== false);
   const text = new Intl.ListFormat('en').format(parts);
   return `This removes ${text}.`;
 }

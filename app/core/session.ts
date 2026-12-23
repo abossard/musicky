@@ -167,9 +167,9 @@ export function describe(action: Action): string {
     case 'order': return 'change which source counts first';
     case 'resetTags': return `bring back the tags of ${count(action.ids.length, 'track')}`;
     case 'tag': return `${action.on ? 'add' : 'remove'} tag ${action.tag}`;
-    case 'renameGroup': return `rename group to ${action.name}`;
-    case 'mergeGroup': return 'merge groups';
-    case 'splitGroup': return 'split group';
+    case 'padRow': return `change the row ${action.to.name}`;
+    case 'answerWord': return `answer ${action.word} from VirtualDJ`;
+    case 'answerOffers': return action.link ? `make ${count(action.ids.length, 'link')} from files` : `refuse ${count(action.ids.length, 'link')} from files`;
     case 'targets': return 'change where to write';
     case 'restore': return `return to ${action.name}`;
     case 'together': return action.name;

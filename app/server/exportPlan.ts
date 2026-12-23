@@ -81,7 +81,7 @@ function hiddenWords({ old, fresh, original, isGridKept, changed }: Mp3News): st
   if (words.length) return words;
   // New hashtags name the phase and the tags already.
   const isSaid = changed.includes('tags') && (isNew('phase') || isNew('tags'));
-  const quiet = [!isSaid && isNew('phase') && `phase ${now.phase}`, !isSaid && isNew('tags') && 'tags', isNew('group') && 'sound group'].filter((word) => word !== false);
+  const quiet = [!isSaid && isNew('phase') && `phase ${now.phase}`, !isSaid && isNew('tags') && 'tags'].filter((word) => word !== false);
   return isSaid || quiet.length ? quiet : ['new analysis'];
 }
 

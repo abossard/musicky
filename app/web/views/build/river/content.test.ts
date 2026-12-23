@@ -5,7 +5,7 @@ import { contentOf, waysFrom, wishToEnergy, type SetData } from './content';
 
 const track = (id: string, energy: number, key = '8A'): Track => ({
   id, file: `${id}.mp3`, folder: 'new', artist: 'Artist', title: `${id} (Extended Mix)`, key, energy, duration: 300,
-  grid: { bpm: 125, period: 0.48, firstDownbeat: 0, confidence: 99 }, bars: 100, sections: [], loud: '', x: 0.5, y: 0.5, group: null, tags: [], cues: 0, inVirtualDj: false, answers: 0, sources: [], missing: false,
+  grid: { bpm: 125, period: 0.48, firstDownbeat: 0, confidence: 99 }, bars: 100, sections: [], loud: '', x: 0.5, y: 0.5, tags: [], cues: 0, inVirtualDj: false, answers: 0, sources: [], missing: false,
 });
 const TRACKS = [track('a', 5), track('b', 6), track('c', 7), track('d', 8, '2B'), track('new', 7), track('e', 9)];
 

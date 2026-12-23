@@ -56,7 +56,7 @@ const forms: [string, Buffer][] = [
 const HIDDEN: HiddenTag = {
   musicky: 3, id: 'a1', analyzer: '2.5.3', written: '2026-12-22T10:00:00.000Z', from: { grid: 'virtualdj', sections: 'person' }, links: [{ to: 'b2', out: 60.5, in: null, rating: 3, note: 'Σ' }], grid: { bpm: 122, period: 0.4918, firstDownbeat: 0.31, confidence: 98 },
   key: '8A', energy: 7, sections: [{ label: 'drop', start: 8, end: 16, energy: 10, confidence: 71, nominal: false }], events: [{ kind: 'drop', bar: 8, time: 16.05 }],
-  bars: { energy: Array.from({ length: 300 }, (_, i) => Math.round(Math.abs(Math.sin(i)) * 100) / 100), ramp: Array(300).fill(0) }, phase: 'peak', group: 'Λ', tags: ['deep house'],
+  bars: { energy: Array.from({ length: 300 }, (_, i) => Math.round(Math.abs(Math.sin(i)) * 100) / 100), ramp: Array(300).fill(0) }, phase: 'peak', tags: ['deep house'],
 };
 
 const read = (bytes: Buffer) => {

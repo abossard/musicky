@@ -50,7 +50,6 @@ function Readable({ tag }: { tag: Tag }) {
     ['Key', tag.key],
     ['Energy', tag.energy == null ? null : String(tag.energy)],
     ['Phase', tag.phase],
-    ['Sound group', tag.group],
     ['Tags', tag.tags.map((t) => `#${t}`).join(' ') || null],
   ];
   return (

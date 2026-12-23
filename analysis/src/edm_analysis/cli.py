@@ -249,7 +249,7 @@ def cmd_map(args):
     from .soundmap import write_map
 
     result = write_map(Path(args.out))
-    print(f"{len(result['tracks'])} tracks in {len(result['groups'])} groups: " + "; ".join(g["name"] for g in result["groups"]))
+    print(f"{len(result['tracks'])} tracks")
     return 0
 
 
@@ -343,7 +343,7 @@ def main(argv=None):
     cp.set_defaults(func=cmd_compare)
     st = sub.add_parser("setup", help="check ffmpeg and download the models, so the first analysis needs no network")
     st.set_defaults(func=cmd_setup)
-    mp = sub.add_parser("map", help="draw the sound map: similar tracks near each other, in named groups")
+    mp = sub.add_parser("map", help="draw the sound map: similar tracks near each other")
     mp.add_argument("--out", default=str(DEFAULT_OUT))
     mp.set_defaults(func=cmd_map)
     jb = sub.add_parser("job", help="run one job of Musicky here, with a line of JSON for each step; it stops when stdin closes")

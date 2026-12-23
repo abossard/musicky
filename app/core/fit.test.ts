@@ -8,7 +8,7 @@ import type { Track } from './types';
 const track = (id: string, change: Partial<Track> & { bpm?: number } = {}): Track => ({
   id, file: `${id}.mp3`, folder: 'new', artist: 'Artist', title: id, key: '8A', energy: 6, duration: 300,
   grid: { bpm: change.bpm ?? 124, period: 60 / 124, firstDownbeat: 0, confidence: 99 }, bars: 100, sections: [], loud: '',
-  x: 0.5, y: 0.5, group: null, tags: [], cues: 0, inVirtualDj: false, answers: 0, sources: [], missing: false, ...change,
+  x: 0.5, y: 0.5, tags: [], cues: 0, inVirtualDj: false, answers: 0, sources: [], missing: false, ...change,
 });
 
 test.each([

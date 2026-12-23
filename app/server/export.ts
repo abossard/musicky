@@ -1,7 +1,7 @@
 import { open, readFile, realpath, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import { shownGroups, shownTrack } from '../core/layers';
+import { shownTrack } from '../core/layers';
 import { routeOf } from '../core/session';
 import { analysisOn, VIRTUALDJ_GRID } from '../core/edits';
 import { canUndo, nextRun, type Failure, type RunEvent, type RunState } from '../core/exportRun';
@@ -53,7 +53,6 @@ interface Prepared {
 interface Around {
   source: Map<TrackId, Track>;
   shown: Map<TrackId, Track>;
-  groups: Map<number, string>;
   links: Map<TrackId, Link[]>;
   edits: ReturnType<Sessions['person']>['person']['edits'];
 }
@@ -170,19 +169,18 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
       });
 
   function lookAround(): Around {
-    const { tracks, groups } = library.read();
+    const { tracks } = library.read();
     const { person } = sessions.person();
     const shown = tracks.map((t) => shownTrack(t, person));
     return {
       source: new Map(tracks.map((t) => [t.id, t])),
       shown: new Map(shown.map((t) => [t.id, t])),
-      groups: new Map(shownGroups(groups, person, shown).map((g) => [g.id, g.name])),
       links: Map.groupBy(Object.values(person.links), (link) => link.from),
       edits: person.edits,
     };
   }
 
-  async function prepareTrack({ id, phase, ...item }: SetItem, { source, shown, groups, links, edits }: Around, targets: ExportTargets, at: Date): Promise<Item> {
+  async function prepareTrack({ id, phase, ...item }: SetItem, { source, shown, links, edits }: Around, targets: ExportTargets, at: Date): Promise<Item> {
     const aside = item.aside === true;
     const track = shown.get(id);
     if (!track) return { track: { id, file: id, duration: 0 }, aside, blocked: 'This track is not in the library.', ready: null };
@@ -193,7 +191,7 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
       const edit = edits[id];
       const original = source.get(id)!;
       const hashtags = hashtagsOf(phase, track.tags);
-      const hidden = targets.hidden ? makeHiddenTag({ source: original, final: await readFinal(id), events: library.track(id).events, track, edit, links: links.get(id) ?? [], phase, group: groups.get(track.group ?? NaN) || null }, at.toISOString()) : undefined;
+      const hidden = targets.hidden ? makeHiddenTag({ source: original, final: await readFinal(id), events: library.track(id).events, track, edit, links: links.get(id) ?? [], phase }, at.toISOString()) : undefined;
       const change = { ...(hidden && { hidden }), ...(targets.visible && { tags: hashtags }) };
       const { before, after, changed, hidden: old } = await previewMp3(path, change);
       if (changed.length) await open(path, 'r+').then((file) => file.close()); // Fails when Musicky cannot write the file.

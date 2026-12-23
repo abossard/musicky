@@ -22,14 +22,13 @@
 **Energy line**: the wished energy over the evening, from the calmest song of the set to the strongest one. It uses the order of the songs, because most energy tags are 6 or 7.
 **Strength**: how much energy a song has, from its tag and from its measured power.
 **Edit**: what the person corrected about the beat grid or the sections of a track in Musicky. A correction is a change, or a yes to a section that is right. The original stays, and one action brings it back.
-**Layer**: one of three places for data, one on top of the other. The source is the analysis, the MP3 tags and VirtualDJ. The layer of the person holds edits, links, tags and sound groups, for all sessions. The session is the work on one set.
+**Layer**: one of three places for data, one on top of the other. The source is the analysis, the MP3 tags and VirtualDJ. The layer of the person holds edits, links and tags, for all sessions. The session is the work on one set.
 **Correction track**: all corrections of the person for one song that they made in one program. Each program writes only its own one.
 **Source**: who says something about the beat grid and the sections of a song: Musicky, a different program, the analysis, or VirtualDJ.
 **Order of the sources**: which source counts first. The person sets it for one song or for all songs.
 **Checked**: the person changed this section or said yes to it. A song is checked when all its sections are.
 **Session**: the work on one set: folders, set, phases, wish. Musicky saves each change.
 **Snapshot**: a named state of a session. The person can compare it and return to it.
-**Sound group**: tracks that sound similar. The analysis makes the groups. The person can rename, merge, and split them.
 **Sound map**: a picture where similar tracks are near each other.
 **Highlight**: the bar where a preview gets interesting. This is the first drop.
 **Hidden tag**: the analysis, the edits and the links inside the MP3 file, in a frame that players do not show. A different library can read them.

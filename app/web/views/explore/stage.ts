@@ -1,11 +1,9 @@
-import type { GroupId, TrackId } from '../../../core/types';
+import type { TrackId } from '../../../core/types';
 import { createDotMap, dotRadius } from '../../draw/map';
 import { isNear, limit, placeMap, toMap, toScreen, towards, type Camera, type Point, type Size } from './camera';
 import { placeCovers, spaceAround, type PlacedCover } from './covers';
-import { createPainter, stillness, type PlacedName, type Scene, type TrackDot } from './painter';
+import { createPainter, stillness, type Scene, type TrackDot } from './painter';
 import { indexPlaces, isInside } from './places';
-
-export type Hit = { kind: 'track'; id: TrackId } | { kind: 'group'; id: GroupId } | null;
 
 export interface Stage {
   show(change: Partial<Scene>): void;
@@ -17,7 +15,7 @@ export interface Stage {
   visit(point: Point): void;
   /** Put a point in the middle and come nearer. Null: go back to the view from before, if the person did not move it. */
   follow(point: Point | null): void;
-  hit(at: Point): Hit;
+  hit(at: Point): TrackId | null;
   /** Half of the size of this track on the screen, when it shows its cover. Else 0. */
   radiusOf(id: TrackId): number;
   tracksInside(lasso: readonly Point[]): TrackId[];
@@ -31,7 +29,7 @@ export function createStage(canvas: HTMLCanvasElement, paper: HTMLCanvasElement,
   const dotMap = createDotMap(canvas);
   if (!dotMap) return null;
 
-  let scene: Scene = { dots: [], names: [], set: [], loaded: null, pointed: null, beat: null, lasso: [] };
+  let scene: Scene = { dots: [], set: [], loaded: null, pointed: null, beat: null, lasso: [] };
   let camera = start;
   let goal: Camera | null = null;
   /** The view from before the map followed the sound. */
@@ -39,7 +37,6 @@ export function createStage(canvas: HTMLCanvasElement, paper: HTMLCanvasElement,
   let size: Size = { width: paper.clientWidth, height: paper.clientHeight };
   let places = indexPlaces<TrackDot>([]);
   let brightest: TrackDot[] = [];
-  let names: PlacedName[] = [];
   /** The space for a cover around each of the `brightest`, for this size of the map. Null: it changed. */
   let spaces: Float32Array | null = null;
   let covers: PlacedCover<TrackDot>[] = [];
@@ -69,7 +66,7 @@ export function createStage(canvas: HTMLCanvasElement, paper: HTMLCanvasElement,
       const { origin, scale } = placeMap(camera, size);
       spaces ??= spaceAround(brightest, { width: scale.x / camera.zoom, height: scale.y / camera.zoom });
       covers = placeCovers(brightest, spaces, camera.zoom, { origin, scale }, size);
-      names = painter.paint(scene, { camera, size, dotSize: dotSize(), brightest, covers });
+      painter.paint(scene, { camera, size, dotSize: dotSize(), brightest, covers });
     }
     if (goal || (scene.beat && scene.loaded && !stillness.matches)) refresh();
   }
@@ -123,14 +120,12 @@ export function createStage(canvas: HTMLCanvasElement, paper: HTMLCanvasElement,
       }
     },
     hit(at) {
-      const name = names.find(({ box }) => at.x >= box.x && at.y >= box.y && at.x <= box.x + box.width && at.y <= box.y + box.height);
-      if (name) return { kind: 'group', id: name.id };
       const cover = covers.find(({ box, alpha }) => alpha === 1 && at.x >= box.x && at.y >= box.y && at.x <= box.x + box.width && at.y <= box.y + box.height);
-      if (cover) return { kind: 'track', id: cover.dot.id };
+      if (cover) return cover.dot.id;
       const { scale } = placeMap(camera, size);
       const reach = Math.max(14, dotRadius(1, dotSize()) + 4);
       const dot = places.near(toMap(camera, size, at), reach / scale.x, reach / scale.y);
-      return dot && { kind: 'track', id: dot.id };
+      return dot && dot.id;
     },
     radiusOf: (id) => (covers.find(({ dot }) => dot.id === id)?.box.width ?? 0) / 2,
     tracksInside: (lasso) => brightest.filter((dot) => isInside(lasso, screen(dot))).map((dot) => dot.id),
