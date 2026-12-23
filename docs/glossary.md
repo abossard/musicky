@@ -1,6 +1,9 @@
 # Glossary
 
 **Track**: one MP3 file with its analysis.
+**New file**: an MP3 file that has no analysis yet. A second copy of a track is not new.
+**Chosen folder**: a folder that the person adds. It means its files and all folders inside it, but not the ones that the person took out.
+**Old analysis**: an analysis that an older version made with errors. A new analysis repairs it, and the old one stays in the archive.
 **Section**: a part of a track: intro, buildup, drop, breakdown, or outro.
 **Phase**: a place in the set, such as starter or peak. A phase is not a part of a track.
 **Set**: the songs of the evening, in phases. It contains the route and the songs that are aside.

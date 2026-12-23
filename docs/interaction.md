@@ -52,6 +52,22 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 - A decision for the beat grid of Musicky against VirtualDJ stays. The track does not come back into the list.
 - Each change is one step with undo, also a change of many tracks.
 
+## Choose the music
+
+- One window adds music. The person walks through the disk, and each folder has a check box. A chosen folder means its files and all folders inside it. The person can take a folder inside it out again.
+- Each folder says how many MP3 files are new. A list below shows what is chosen, with a cross for each folder.
+- The time and the number of tracks show before the start. Only the white button starts the analysis.
+- "Add new files" in Collect opens the same window. The folders with new files are chosen already.
+
+| Key | In the list of folders |
+|---|---|
+| Up, Down, Home, End, a letter | go to a folder |
+| Space | choose this folder, or take it out |
+| Enter, Right | open this folder |
+| Left, Backspace | go to the folder above |
+
+- When an older version made an analysis with errors, Collect has one line for these tracks. The person starts the new analysis, and can take single tracks out.
+
 ## Speed goals
 
 - 60 frames per second in each gesture: 95 of 100 frames take less than 16.7 ms on the computer of the person, with 10,000 tracks.

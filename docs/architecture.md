@@ -17,6 +17,10 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 - The analysis files are the source for beats and sections. QLC+ reads the same folder.
 - The analysis also owns the stems. It takes them from the stem file of VirtualDJ when this file has the whole track, else it separates the track itself. It keeps only their curves, in `waves/<id>.bin`. The job `waves` makes the curves that are missing. A track that the person opens comes before all others.
 - `app/server/grids.ts` puts the beats of the analysis on the kicks: the beat model is 12 ms late. The curves say the exact time for each track. The beats of VirtualDJ need no correction. The result files stay as they are, because QLC+ reads them.
+- An analysis works only on what the person chose. `app/core/folderChoice.ts` has the rule: a chosen folder means all in it, and a folder inside it can be out again. The server looks for the new files in the choice, and the job `analyze` gets only the folders where they are. `app/server/newFiles.ts` knows which files are new.
+- `analysis/src/edm_analysis/repair.py` has the one rule for an old analysis with errors: a bar has no level, more than 10 seconds of sound have no bars, or the beat grid does not fit the beats that the model heard. When the list `old.json` is missing, the server asks for it one time. The library reads it, and it becomes shorter with each new analysis.
+- The job `repair` makes these analyses again. `archive/analysis` keeps each old one. The answers of the person and all edits stay.
+- `speed.json` holds the seconds that one track needed in the last analysis. So the person knows the time before a new one starts.
 - `app/server/wholeTrack.ts` adds the bars that an older analysis did not write, up to the end of the sound.
 - The MP3 tags are the source for artist, title, key, energy, and hashtags. The hidden tag carries the analysis with the file.
 - The server answers at once, and `GET /api/library` waits for the first import. While a file is only in the cloud, Musicky does not read it, because that starts a download.
@@ -89,9 +93,10 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 | `GET /api/sessions/:id/export`, `POST` the same | `ExportPlan`, `ExportRun` |
 | `GET /api/export-runs`, `POST /api/export-runs/:run/undo` | `ExportRun[]` of all sessions, `ExportRun` |
 | `GET /api/check/round`, `POST /api/check/answers/:probe` `{answer}`, `GET /api/check/accuracy` | `Round`, empty, `Accuracy` |
-| `GET, POST /api/jobs` `{job, folders}`, `POST /api/jobs/stop` | `JobStatus` |
-| `GET /api/folders?path` | `FolderListing` |
+| `GET, POST /api/jobs` `{job, folders, without, tracks}`, `POST /api/jobs/stop` | `JobStatus`. `analyze` needs `folders`, and `without` takes folders inside them out. `repair` needs `tracks` |
+| `GET /api/folders?path` | `FolderListing`: the folders in it, with all MP3 files and the new ones. After 0.4 seconds it stops to count, and `all` is false |
 | `GET /api/folders/new` | `NewFiles` |
+| `POST /api/folders/count` `{folders, without}` | the number of new files for each chosen folder, by path |
 | `GET /api/events` | server-sent `ServerEvent`. A new connection gets the present versions of the library and the person layer, and the job, at once |
 
 An error has the form `{message}`. The message is for the person.

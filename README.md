@@ -8,7 +8,7 @@
 
 ### 1. Collect
 
-Choose your music folders. Musicky finds the beats, the stems, and the sections of each track: intro, buildup, drop, breakdown, and outro.
+Choose your music folders, also in different places, and take out what you do not want. You see how many tracks are new and how long the analysis takes. It starts only when you press the button, and you can stop it. Musicky finds the beats, the stems, and the sections of each track: intro, buildup, drop, breakdown, and outro.
 
 ![Folders, and what Musicky knows about the tracks](docs/pictures/collect.jpg)
 
