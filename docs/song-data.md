@@ -45,34 +45,36 @@ This page says what a different program can read from Musicky about a song: what
 
 An MP3 file that Export wrote has an ID3 frame `GEOB` with the name `Musicky`. It holds compressed JSON (gzip) with the corrected grid, the corrected sections, the events and the energy. `musicky` is its version, now 2. The type is `HiddenTag` in `app/core/types.ts`.
 
-## Proposed: corrections that two programs share
+## Planned: correction tracks
 
-This part is a proposal. Nothing of it is built yet.
+Nothing of this part is built yet. `decisions/shared-phases.md` has the idea, the rules and the steps.
 
-Two programs can have an editor for the sections and the beat grid of a song. Both show the same corrections.
-
-- The analysis files stay as they are. Only the analysis writes them.
-- The corrections are in `~/Library/Application Support/Musicky/corrections/<id>/`. They are the work of the person, so they are not in the folder of the analysis, which Musicky can make again.
-- **Each program writes only its own file** there, `musicky.json` or `<program>.json`, and reads all files. So no program can lose a change of the other one, and no lock is necessary.
-- A program writes a new file and renames it over its old one. All programs watch the folder.
+- The corrections of a person are in `~/Library/Application Support/Musicky/corrections/<id>/`, not in the folder of the analysis, which Musicky can make again.
+- Each program writes only its own file there, `musicky.json` or `bossylights.json`, and reads both. It writes a new file and renames it over its old one. Both watch the folder.
 
 ```json
 {
-  "schema": "musicky-corrections/1",
+  "schema": "song-corrections/1",
   "program": "musicky",
   "song": { "id": "0123456789abcdef", "audio": "...", "path": "/Music/Example.mp3", "seconds": 312.4 },
-  "grid": { "at": "2026-12-23T07:30:00.000Z", "value": { "bpm": 124.0, "period": 0.483871, "first_downbeat": 0.5 } },
-  "sections": { "at": "2026-12-23T07:31:00.000Z", "value": [{ "label": "intro", "start": 0.0 }, { "label": "drop", "start": 77.919 }] }
+  "grid": { "bpm": 124.0, "period": 0.483871, "first_downbeat": 0.5, "from": "person", "saved": "2026-12-23T07:30:00.000Z" },
+  "sections": [
+    { "start": 77.919, "end": 139.855, "label": "drop", "kind": "changed", "analyzer": "2.5.3", "saved": "2026-12-23T07:31:00.000Z" }
+  ]
 }
 ```
 
-- There are two parts: `grid` and `sections`. For each part, the newest `at` of all files counts. The older one stays in the file of its program.
-- `value` is `null` when the person goes back to the analysis. A part that is missing says nothing.
-- `sections` has the start of **all** sections of the song, in order. A section ends where the next one starts. To move one border changes two sections, so single sections cannot come from two programs.
-- Starts are in seconds, because a bar number means a different place after a change of the grid. A program puts each start on the nearest bar.
-- `audio` is the SHA-256 of the MPEG audio frames, without the tags and without a first Xing, Info or VBRI frame. It can be missing while the song is only in the cloud. With it, a program finds a song again after the file moved.
-- A program does not write when it finds a `schema` that it does not know.
-- Only Musicky writes the hidden tag, and only at an Export.
+| Field | Meaning |
+|---|---|
+| `song.audio` | the SHA-256 of the MPEG audio frames, without the tags and without a first Xing, Info or VBRI frame. It finds the song again after the file moved. It can be missing while the file is only in the cloud |
+| `grid` | missing when the person did not decide it here. `from` is `person`, `virtualdj` or `analysis` |
+| `sections` | only the parts that the person changed or confirmed |
+| `start`, `end` | seconds. The reader puts them on the nearest bar |
+| `label` | one of the five labels, or `none` |
+| `kind` | `changed` or `confirmed` |
+| `analyzer` | the version of the analysis that the person saw |
+
+A program does not write when it finds a `schema` that it does not know.
 
 ## Not there yet
 

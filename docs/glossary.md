@@ -23,6 +23,7 @@
 **Strength**: how much energy a song has, from its tag and from its measured power.
 **Edit**: a change of the beat grid or of the sections of a track. The original stays, and one action brings it back.
 **Layer**: one of three places for data, one on top of the other. The source is the analysis, the MP3 tags and VirtualDJ. The layer of the person holds edits, links, tags and sound groups, for all sessions. The session is the work on one set.
+**Correction track**: all corrections of the person for one song that they made in one program. Planned, see `decisions/shared-phases.md`.
 **Session**: the work on one set: folders, set, phases, wish. Musicky saves each change.
 **Snapshot**: a named state of a session. The person can compare it and return to it.
 **Sound group**: tracks that sound similar. The analysis makes the groups. The person can rename, merge, and split them.
