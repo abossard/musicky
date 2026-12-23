@@ -20,7 +20,8 @@ export function Coverage() {
   const parts: Part[] = [
     { name: m.collect_part_on_map(), tracks: tracks.filter((t) => t.x != null).length, job: 'map' },
     { name: m.collect_part_waveform(), tracks: coverage.withWave, job: 'waves' },
-    { name: m.collect_job_dropdetector(), tracks: dropdetector, job: 'dropdetector' },
+    // This program is not part of the setup, so only a library with its results shows it.
+    ...(dropdetector ? [{ name: m.collect_job_dropdetector(), tracks: dropdetector, job: 'dropdetector' as const }] : []),
     // The program for this needs more memory than most computers have, so there is no button for it.
     ...(sections ? [{ name: m.collect_job_allin1(), tracks: sections }] : []),
     { name: m.export_key(), tracks: coverage.withKey },

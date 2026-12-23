@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "engines": { "node": ">=24" },
+  "allowScripts": {
+    "better-sqlite3": true,
+    "esbuild": true
+  },
   "scripts": {
     "dev": "tsx watch --clear-screen=false --include 'app/{core,server}/**' app/server/main.ts",
     "build": "vite build",
@@ -12,7 +16,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:analysis": "uv run --project analysis pytest analysis/tests -q",
-    "setup:analysis": "uv sync --project analysis"
+    "setup:analysis": "uv sync --project analysis && uv run --no-sync --project analysis edm-analysis setup"
   },
   "dependencies": {
     "@fastify/middie": "^9.4.0",

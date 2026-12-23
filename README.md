@@ -103,8 +103,10 @@ It also works on a phone or a tablet screen.
 You need a Mac, [Node.js](https://nodejs.org) 24 or later, [uv](https://docs.astral.sh/uv/), and [ffmpeg](https://ffmpeg.org).
 
 ```sh
+brew install node uv ffmpeg
+git clone https://github.com/abossard/musicky.git && cd musicky
 npm install
-npm run setup:analysis   # the Python part with the ML models, a large download
+npm run setup:analysis   # downloads Python, its packages and the ML models: about 1.2 GB
 npm start                # http://localhost:3000
 ```
 
@@ -114,7 +116,7 @@ npm start                # http://localhost:3000
 - It creates a backup first. **Undo export** restores the old bytes.
 - It changes only its own hidden tag and the hashtags in the comment. The sound, the artwork, and all other tags do not change by one byte.
 - VirtualDJ must be closed during an export. Your own cues and lists do not change. Musicky exports a beat grid only when you select it.
-- Musicky connects to the internet only after you permit it.
+- After the setup, Musicky connects to the internet only when you permit it.
 
 ## Under the hood
 
