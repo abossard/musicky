@@ -51,6 +51,8 @@ One picture shows all parts of a track. The upper half is the song: the voice is
 
 The detail moves with the sound, and the full track is always in view below it.
 
+A track without this picture shows one value for each bar. Press **Make the full waveform** in the deck, or select **Always** and Musicky makes it for each track that you open.
+
 ![The deck with the detail, the full track and the sections](docs/pictures/deck.jpg)
 
 ## Change what is wrong
