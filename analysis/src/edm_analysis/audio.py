@@ -1,6 +1,7 @@
 """Decoding and stems. All file and model access lives here."""
 
 import json
+import os
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -72,13 +73,22 @@ def load_stems(track, sr, length):
 _demucs = None
 
 
+class ModelMissing(Exception):
+    """The model is not on this computer. Only the setup downloads it."""
+
+
 def demucs_model():
-    """htdemucs, downloaded into torch's cache on first use."""
+    """htdemucs from the cache. Without the setting, its library asks the internet for a newer one at each start. Without "hf://", it downloads a missing one from an old address."""
     global _demucs
+    os.environ.setdefault("HF_HUB_OFFLINE", "1")
     from demucs.pretrained import get_model
+    from huggingface_hub.errors import LocalEntryNotFoundError
 
     if _demucs is None:
-        _demucs = get_model("htdemucs").eval()
+        try:
+            _demucs = get_model("hf://htdemucs").eval()
+        except LocalEntryNotFoundError as e:
+            raise ModelMissing from e
     return _demucs
 
 
@@ -121,6 +131,7 @@ def beat_model():
 
 def load_models():
     """Download and cache every model the analysis uses."""
+    os.environ["HF_HUB_OFFLINE"] = "0"
     demucs_model()
     beat_model()
 

@@ -12,6 +12,6 @@ export default defineConfig({
     react(),
     paraglideVitePlugin({ project: words('project.inlang'), outdir: words('compiled'), emitTsDeclarations: true, strategy: ['localStorage', 'preferredLanguage', 'baseLocale'] }),
   ],
-  build: { outDir: '../../dist', emptyOutDir: true, target: 'es2023' },
+  build: { outDir: '../../dist', emptyOutDir: true, target: 'es2023', chunkSizeWarningLimit: 1000 },
   test: { root: '.', include: ['app/**/*.test.ts'], testTimeout: 60_000, hookTimeout: 120_000 },
 });

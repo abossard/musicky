@@ -49,6 +49,8 @@ def tell(**news):
 def _reason(error):
     if isinstance(error, subprocess.CalledProcessError):   # ffmpeg
         return said("analysis_damaged_file")
+    if isinstance(error, audio.ModelMissing):
+        return said("server_analysis_not_set_up")
     if isinstance(error, FileNotFoundError):
         return said("server_file_not_found")
     return f"{type(error).__name__}: {error}"
