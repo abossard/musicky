@@ -7,6 +7,7 @@ import './LargeCover.css';
 import { ArtistNames } from './ArtistNames';
 import { onCover } from './open';
 import { TrackInfo } from './TrackInfo';
+import { m } from '../words';
 
 /** The picture of a track in its full size, after a click on a cover. */
 export function LargeCover() {
@@ -18,7 +19,7 @@ export function LargeCover() {
   return (
     <Dialog title={track.title} onClose={close}>
       <div className="large-cover">
-        {track.cover ? <img key={track.cover} src={largeCoverUrl(track.id, track.cover)} alt={`The picture of ${track.title}`} onClick={close} /> : <p className="dim">This track has no picture.</p>}
+        {track.cover ? <img key={track.cover} src={largeCoverUrl(track.id, track.cover)} alt={m.artist_cover_alt({ title: track.title })} onClick={close} /> : <p className="dim">{m.artist_no_cover()}</p>}
         <p className="dim" onClick={(event) => (event.target as Element).closest('button') && close()}><ArtistNames track={track} /></p>
         <TrackInfo id={track.id} />
       </div>

@@ -1,8 +1,12 @@
 import { COLOR, type Label } from '../../core/types';
+import { m } from '../words';
 
 export { DIM, GROUND, INK } from '../draw/strip';
 
 export type Stem = 'vocal' | 'instruments' | 'bass' | 'kick' | 'hihat';
+
+/** The names of the sections on the screen. The data keeps the labels. */
+export const LABEL_NAMES: Record<Label, () => string> = { intro: m.deck_label_intro, buildup: m.deck_label_buildup, drop: m.deck_label_drop, breakdown: m.deck_label_breakdown, outro: m.deck_label_outro };
 
 /** Sections are the ground: dark and flat. */
 export const SECTION: Record<Label, string> = COLOR;

@@ -1,7 +1,6 @@
 import { IconFocusCentered } from '@tabler/icons-react';
 import { useEffect, useEffectEvent, useMemo, useRef, type ReactNode } from 'react';
 import type { Graph } from '../../../../core/graph';
-import { count } from '../../../../core/session';
 import type { SetItem, Track, TrackId } from '../../../../core/types';
 import { isForView } from '../../../focus';
 import type { KeyHint } from '../../../Help';
@@ -10,6 +9,7 @@ import { nextFocus, songIn, type Focus, type FocusEvent } from './focus';
 import type { Landing } from './hand';
 import './River.css';
 import { createStage, type Stage } from './stage';
+import { m } from '../../../words';
 
 export { ALL, songIn, type Focus } from './focus';
 
@@ -37,12 +37,12 @@ export interface RiverProps {
 }
 
 export const RIVER_KEYS: KeyHint[] = [
-  { keys: 'Left, Right', text: 'Go back or on along the links' },
-  { keys: 'Up, Down', text: 'Choose a way out of the song' },
-  { keys: 'L', text: 'Link the song with the song under the pointer, or with the chosen way' },
-  { keys: 'D', text: 'Go to the next dead end' },
-  { keys: 'F', text: 'Show the full river' },
-  { keys: 'Escape', text: 'One step back' },
+  { keys: 'Left, Right', text: m.build_key_flow_along },
+  { keys: 'Up, Down', text: m.build_key_flow_next },
+  { keys: 'L', text: m.build_key_flow_link },
+  { keys: 'D', text: m.build_key_flow_no_next },
+  { keys: 'F', text: m.build_full_flow },
+  { keys: 'Escape', text: m.build_key_flow_back },
 ];
 
 const KEYS: Record<string, FocusEvent> = {
@@ -109,17 +109,17 @@ export function River(props: RiverProps) {
   const links = content.lines.filter((l) => l.rating).length;
   return (
     <div className="river">
-      <canvas ref={canvas} role="img" aria-label={`River with ${count(content.songs.length, 'song')} and ${count(links, 'link')}. The list shows the same songs.`} />
+      <canvas ref={canvas} role="img" aria-label={m.build_flow_picture({ tracks: content.songs.length, links })} />
       {!content.songs.length && (
         <div className="river-start">
-          <h2>Your river starts here</h2>
-          <p>Each song finds its place: the evening goes from phase to phase, and a song with more energy is higher.</p>
+          <h2>{m.build_flow_start()}</h2>
+          <p>{m.build_flow_start_intro()}</p>
           {children}
         </div>
       )}
       <div className="river-tag" ref={tag} hidden />
       {content.songs.length > 0 && (
-        <button className="quiet river-full" aria-label="Show the full river" title="Show the full river (F)" onClick={() => stage.current!.showAll()}><IconFocusCentered size={18} stroke={1.75} /></button>
+        <button className="quiet river-full" aria-label={m.build_full_flow()} title={m.build_full_flow_title()} onClick={() => stage.current!.showAll()}><IconFocusCentered size={18} stroke={1.75} /></button>
       )}
       <span className="river-said" role="status">{said(content, focus, ways)}</span>
     </div>
@@ -131,8 +131,11 @@ function said({ byId, lines }: ReturnType<typeof contentOf>, focus: Focus, ways:
   if (focus.is === 'all') return '';
   const song = byId.get(songIn(focus)!);
   if (!song) return '';
-  if (focus.is === 'way') return `${song.title} into ${byId.get(focus.to)?.title ?? 'a new song'}`;
+  if (focus.is === 'way') {
+    const to = byId.get(focus.to);
+    return to ? m.build_pair({ from: song.title, to: to.title }) : m.build_into_new_track({ from: song.title });
+  }
   const out = lines.filter((l) => l.rating && l.from === song.id).length;
   const into = lines.filter((l) => l.rating && l.to === song.id).length;
-  return `${song.title}: ${count(out, 'way')} out, ${count(into, 'way')} in, ${count(ways.length, 'song')} can come next`;
+  return m.build_focus_summary({ title: song.title, out, into, next: ways.length });
 }

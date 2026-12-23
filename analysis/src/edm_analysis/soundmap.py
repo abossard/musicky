@@ -123,14 +123,14 @@ def sound_map(ids, blocks, last=None):
 
 
 def write_map(out_dir):
-    """Makes the map of every analysed track and returns it. Without a new track the last map stays."""
+    """Makes the map of every analysed track and returns it. Without a new analysis the last map stays."""
     from .analyze import write_atomic
 
     out_dir = Path(out_dir)
     path = out_dir / MAP_FILE
     last = json.loads(path.read_text()) if path.exists() else None
     files = [f for f in sorted(out_dir.glob("*.json")) if re.fullmatch(r"[0-9a-f]{16}\.json", f.name)]
-    if last and last["version"] == VERSION and last["tracks"].keys() == {f.stem for f in files}:
+    if last and last["version"] == VERSION and last["tracks"].keys() == {f.stem for f in files} and not any(f.stat().st_mtime_ns > path.stat().st_mtime_ns for f in files):
         return last
     ids = [f.stem for f in files]
     blocks = [place_features(json.loads(f.read_text())) for f in files]

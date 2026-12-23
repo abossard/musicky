@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { m } from './words';
 
 /** An error in one part of the screen does not take the rest away. The person can show the part again. */
 export class Safe extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -10,9 +11,9 @@ export class Safe extends Component<{ children: ReactNode }, { failed: boolean }
     if (!this.state.failed) return this.props.children;
     return (
       <div className="view stack">
-        <h2>Musicky cannot show this part</h2>
-        <p>Your work is saved. Show it again. If that does not help, reload the page.</p>
-        <button className="go" onClick={() => this.setState({ failed: false })}>Show it again</button>
+        <h2>{m.app_part_failed()}</h2>
+        <p>{m.app_part_failed_help()}</p>
+        <button className="go" onClick={() => this.setState({ failed: false })}>{m.app_try_again()}</button>
       </div>
     );
   }

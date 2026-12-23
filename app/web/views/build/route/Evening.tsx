@@ -8,6 +8,7 @@ import type { SessionState, Track, TrackId } from '../../../../core/types';
 import './Evening.css';
 import { createEvening, HIGH, LOW, type Evening as Stage, type EveningContent, type EveningSong } from './eveningStage';
 import type { Planning } from './planning';
+import { m } from '../../../words';
 
 interface EveningProps {
   state: SessionState;
@@ -55,7 +56,7 @@ export function Evening({ state, byId, graph, focus, pool, planning, onSong, onP
       <canvas
         ref={canvas}
         role="img"
-        aria-label="The energy of the route over the evening"
+        aria-label={m.build_energy_picture()}
         onPointerMove={({ nativeEvent: { offsetX, target, pointerType } }) => {
           const song = pointerType === 'mouse' && !planning ? stage.current!.songAt(offsetX) : null;
           setUnder(song && { song, part: offsetX / (target as HTMLElement).clientWidth });
@@ -64,8 +65,8 @@ export function Evening({ state, byId, graph, focus, pool, planning, onSong, onP
       />
       {planning && (
         <>
-          <small className="evening-high">strong</small>
-          <small className="evening-low">calm</small>
+          <small className="evening-high">{m.build_energy_high()}</small>
+          <small className="evening-low">{m.build_energy_low()}</small>
           <div className="evening-keys">
             {line!.map((place, i) => (
               <input
@@ -74,8 +75,8 @@ export function Evening({ state, byId, graph, focus, pool, planning, onSong, onP
                 min={LOW}
                 max={HIGH}
                 step={0.5}
-                defaultValue={place}
-                aria-label={`Energy at ${Math.round((i / (line!.length - 1)) * 100)} percent of the evening`}
+                value={place}
+                aria-label={m.build_energy_at({ percent: Math.round((i / (line!.length - 1)) * 100) })}
                 onChange={(event) => planning.shape({ energy: planning.now().wish.energy.with(i, event.target.valueAsNumber) }, true)}
               />
             ))}

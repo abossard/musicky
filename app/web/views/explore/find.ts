@@ -1,8 +1,10 @@
 import { suggest } from '../../../core/draft';
 import { describeFit, energyOf } from '../../../core/fit';
+import { said, type Said } from '../../../core/said';
 import { similarTo, type Sounds } from '../../../core/similar';
 import { wordsOf } from '../../../core/tags';
 import type { Track, TrackId } from '../../../core/types';
+import { m } from '../../words';
 
 /** Letters that are not a plain letter with an accent. */
 const LETTERS: Record<string, string> = { ß: 'ss', ø: 'o', æ: 'ae', ł: 'l' };
@@ -41,7 +43,16 @@ export function matcher(text: string): Test {
   return (track) => tests.every((test) => test(track));
 }
 
-export const SORTS = { name: 'By name', bpm: 'By BPM', key: 'By key', energy: 'By energy', stars: 'Stars', plays: 'Plays', next: 'What fits', like: 'Sounds like' } as const;
+export const SORTS = {
+  name: m.explore_sort_name,
+  bpm: m.explore_sort_bpm,
+  key: m.explore_sort_key,
+  energy: m.explore_sort_energy,
+  stars: m.explore_sort_stars,
+  plays: m.explore_sort_plays,
+  next: m.explore_sort_next,
+  like: m.explore_sort_like,
+};
 export type Sort = keyof typeof SORTS;
 
 const { compare } = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
@@ -61,7 +72,7 @@ const ORDER: Record<Plain, (a: Track, b: Track) => number> = {
 
 /** What a line says about why it is at this place. */
 export interface Why {
-  text: string;
+  text: Said;
   good?: boolean;
 }
 
@@ -88,7 +99,12 @@ export function soundsLike(starts: Track[], tracks: Track[], sounds: Sounds): So
   const several = starts.length > 1;
   return {
     tracks: found.map((f) => f.track),
-    why: new Map(found.map((f) => [f.track.id, { text: `${several ? `Near ${short(f.near.title)}: ` : ''}${f.reasons.join(', ')}` }])),
+    why: new Map(
+      found.map((f) => {
+        const reasons = said('core_list', { items: f.reasons });
+        return [f.track.id, { text: several ? said('explore_why_near', { title: short(f.near.title), reasons }) : reasons }];
+      }),
+    ),
   };
 }
 

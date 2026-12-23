@@ -33,12 +33,12 @@ test('the person chooses two folders, takes one inside out, and nothing starts b
     for (const key of ['ArrowDown', 'Space']) await page.keyboard.press(key);
     await expect(box('Remixes')).not.toBeChecked();
     await expect(analyze).toHaveText('Analyze 5 new tracks');
-    await expect(dialog.getByRole('status')).toContainText('This takes about');
+    await expect(dialog.getByRole('status')).toContainText('Analysis takes about');
     await page.keyboard.press('ArrowLeft');
     await expect(box('New month')).toBeFocused();
     await expect(box('New month')).toHaveJSProperty('indeterminate', true);
 
-    const chosen = dialog.getByRole('list', { name: 'Chosen folders' });
+    const chosen = dialog.getByRole('list', { name: 'Selected folders' });
     await expect(chosen.getByRole('listitem')).toHaveText([/^Other month.*3 new$/, /^New month.*without Remixes.*2 new$/]);
     await chosen.getByRole('button', { name: 'Remove Other month' }).click();
     await expect(analyze).toHaveText('Analyze 2 new tracks');

@@ -30,12 +30,13 @@ def test_the_files_of_a_folder_with_and_without_the_folders_inside_it(tmp_path, 
     assert [str(f.relative_to(tmp_path)) for f in collect([tmp_path], inside)] == expected
 
 
-def _analysed_copy(track, folder, name):
-    """A copy of a real track under a new name, and a results folder with only its analysis: (file, results folder)."""
+def _analysed_copy(track, folder, name, first=None):
+    """A copy of a real track under a new name, and a results folder with only its analysis: (file, results folder). `first` is the file that was analysed; without it, that file is gone."""
     song, out = folder / name, folder / "library"
     shutil.copy2(track.path, song)
     (out / "final").mkdir(parents=True)
-    (out / f"{track.id}.json").write_text(json.dumps(track.doc))
+    doc = {**track.doc, "track": {**track.doc["track"], "path": str(first or folder / "gone.mp3")}}
+    (out / f"{track.id}.json").write_text(json.dumps(doc))
     return song, out
 
 
@@ -51,6 +52,15 @@ def test_a_renamed_track_keeps_its_analysis_and_gets_its_new_name(tmp_path, real
     for place in (raw["track"], final["track"], index[track.id]):
         assert (place["path"], place["title"]) == (str(song.resolve()), song.stem)
     assert (raw["track"]["filename_bpm"], raw["track"]["filename_key"]) == (120.0, "1A")
+
+
+def test_a_second_copy_does_not_take_the_place_of_a_file_that_is_still_there(tmp_path, real):
+    track = next(t for t in real if t.doc["analyzer"].get("descriptors"))
+    song, out = _analysed_copy(track, tmp_path, "Copy.mp3", first=track.path)
+
+    assert main(["analyze", str(song), "--out", str(out)]) == 0
+
+    assert json.loads((out / "index.json").read_text())[track.id]["path"] == str(track.path)
 
 
 def test_an_older_analysis_gets_its_missing_values_from_the_mix_alone(tmp_path, real, monkeypatch):

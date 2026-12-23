@@ -12,6 +12,7 @@ import { findNewFiles, mainFolder, newFilesIn } from './newFiles';
 import type { LibraryStore } from './library';
 import { readCover } from './mp3';
 import { sendFile } from './sendFile';
+import { said } from '../core/said';
 import { UserError } from './userError';
 
 interface OneTrack {
@@ -34,7 +35,7 @@ export function registerMedia(server: FastifyInstance, library: LibraryStore, co
   async function musicFile(id: TrackId): Promise<string> {
     const path = library.pathOf(id);
     await stat(path).catch(() => {
-      throw new UserError(`The file "${basename(path)}" is not at its known place.`, 404);
+      throw new UserError(said('server_file_missing', { name: basename(path) }), 404);
     });
     return path;
   }
@@ -69,7 +70,7 @@ export function registerMedia(server: FastifyInstance, library: LibraryStore, co
   server.get<OneTrack & { Querystring: { size?: string; v?: string } }>('/api/tracks/:id/cover', async (request, reply) => {
     const size = Number(request.query.size);
     const track = trackOf(request.params.id);
-    if (!track) throw new UserError('This track is not in the library.', 404);
+    if (!track) throw new UserError(said('server_track_unknown'), 404);
     const wanted = request.query.v;
     const version = wanted && wanted === track.artwork?.file ? wanted : track.cover;
     if (!version) return reply.code(204).send();

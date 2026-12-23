@@ -39,7 +39,7 @@ test('find a track, hear it, put it into the set, and undo', async ({ page }) =>
 });
 
 test('the drops go on from a track in the list, and Enter adds the track after a click on a button', async ({ page, isMobile }) => {
-  await page.getByRole('button', { name: 'Play the drops' }).click();
+  await page.getByRole('button', { name: 'Play drops' }).click();
   const sounding = tracks(page).and(page.locator('[data-sounds]'));
   await expect(sounding).toBeInViewport();
   const first = (await sounding.getAttribute('id'))!;
@@ -52,13 +52,13 @@ test('the drops go on from a track in the list, and Enter adds the track after a
   const title = (await row.locator('.result-name span').textContent())!;
   await row.click();
   await expect(page.locator('.deck')).toContainText(title);
-  await expect(page.getByRole('button', { name: 'Stop the drops' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stop drops' })).toBeVisible();
   // The second click of a double click does not stop the sound.
-  await page.getByRole('button', { name: 'Stop the drops' }).click();
+  await page.getByRole('button', { name: 'Stop drops' }).click();
   await row.dblclick();
   await expect(playButton(page)).toHaveText('Stop');
   if (isMobile) return;
-  await page.getByRole('button', { name: 'Surprise me' }).click();
+  await page.getByRole('button', { name: 'Random track' }).click();
   await page.keyboard.press('Enter');
   await expect(page.getByText(/^Added: /)).toBeVisible();
   await inSet(page, 1);
@@ -74,13 +74,13 @@ test('a filter that hides a track says so, and one click shows it', async ({ pag
   await page.getByRole('searchbox', { name: 'Search' }).fill(track.title);
   await expect(found(page)).toHaveText('0 tracks');
   await expect(page.getByRole('button', { name: `Folder ${other}` })).toBeVisible();
-  await page.getByRole('button', { name: /^Show \d+ tracks? from all music$/ }).click();
+  await page.getByRole('button', { name: /^Show \d+ tracks? from the library$/ }).click();
   await expect(tracks(page).filter({ hasText: track.title }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: `Folder ${other}` })).toHaveCount(0);
 });
 
 test('a line around the map chooses all tracks for the set', async ({ page }) => {
-  await page.getByRole('button', { name: 'Draw a line around tracks' }).click();
+  await page.getByRole('button', { name: 'Select with the lasso' }).click();
   const map = (await page.getByRole('img', { name: /Sound map/ }).boundingBox())!;
   const corners = [[4, 60], [map.width - 4, 60], [map.width - 4, map.height - 4], [4, map.height - 4]];
   await page.mouse.move(map.x + 4, map.y + 60);

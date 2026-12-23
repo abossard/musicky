@@ -55,16 +55,16 @@ test('from a name to all tracks of the artist, to the set, and to the map', asyn
   await artist.getByRole('button', { name: other.name }).last().click();
   await expect(page_(page, other.name)).toContainText(`${other.songs.length} track`);
   await page.getByRole('button', { name: 'Back' }).click();
-  await artist.getByRole('button', { name: 'Show on the map' }).click();
+  await artist.getByRole('button', { name: 'Show on map' }).click();
   await expect(artist).toHaveCount(0);
   // The search before is gone.
   const found = page.getByRole('region', { name: 'Find tracks' }).getByRole('status');
   await expect(found).toHaveText(`${songs.length} tracks`);
-  await page.getByRole('group', { name: 'Filters that are on' }).getByRole('button', { name }).click();
+  await page.getByRole('group', { name: 'Active filters' }).getByRole('button', { name }).click();
   await expect(found).toHaveText(`${tracks.length} tracks`);
 
   await page.getByRole('searchbox', { name: 'Search' }).fill(name.toLowerCase());
-  await page.getByRole('list', { name: 'Artists that match' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  await page.getByRole('list', { name: 'Matching artists' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
   await expect(artist).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(artist).toHaveCount(0);
@@ -94,10 +94,10 @@ test('pictures and texts come after a yes, and the picture of the file can come 
   await openStep(page, (await newSession(request, 'Online test')).id, 'explore');
   await openArtistOf(page, track, credit.name);
   const artist = page_(page, name);
-  await expect(artist).toContainText('Musicky does not ask for pictures and texts.');
+  await expect(artist).toContainText('Photos and texts are off.');
   await artist.getByRole('button', { name: 'Turn on' }).click();
-  await expect(artist).toContainText('It sends only the names of artists and songs');
-  await artist.getByRole('button', { name: 'Yes, ask them' }).click();
+  await expect(artist).toContainText('It sends only the names of artists and tracks');
+  await artist.getByRole('button', { name: 'Yes, get them' }).click();
   await expect(artist).toContainText('DJ and producer, born in 1990');
   await expect(artist.getByRole('link', { name: 'Wikipedia' })).toBeVisible();
   const portrait = artist.getByRole('img', { name });
@@ -105,16 +105,16 @@ test('pictures and texts come after a yes, and the picture of the file can come 
   await artist.getByRole('button', { name: 'Close' }).click();
 
   await (await find(page, track.title)).click();
-  const cover = page.locator('.deck').getByRole('button', { name: 'Show the picture and the album' });
+  const cover = page.locator('.deck').getByRole('button', { name: 'Show artwork and album' });
   await cover.click();
   const large = page.getByRole('dialog', { name: track.title });
-  await expect(large).toContainText('from Deezer, a different version of this song', { timeout: 40_000 });
+  await expect(large).toContainText('From Deezer, a different version of this song', { timeout: 40_000 });
   const versionInDeck = () => cover.locator('img').getAttribute('src');
   const artwork = await versionInDeck();
-  await large.getByRole('button', { name: 'Use the one in the file' }).click();
-  await expect(large).toContainText('from the file');
+  await large.getByRole('button', { name: 'Use file artwork' }).click();
+  await expect(large).toContainText('From the file');
   await large.getByRole('button', { name: 'Close' }).click();
   await expect.poll(versionInDeck).not.toBe(artwork);
-  await page.getByRole('button', { name: 'Undo: show the picture of the file' }).click();
+  await page.getByRole('button', { name: 'Undo: show the file artwork' }).click();
   await expect.poll(versionInDeck).toBe(artwork);
 });

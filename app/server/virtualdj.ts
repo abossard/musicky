@@ -1,8 +1,10 @@
 import { execFile } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { said } from '../core/said';
 import type { Grid } from '../core/types';
 import { changeSong, factsOf, findSongs, listOf, newSong, pathsInList, replaceSongs, type BeatGrid, type Cue, type NewSong, type SongFacts, type SongPlace } from './virtualdjXml';
+import { UserError } from './userError';
 
 /** What Musicky reads from the VirtualDJ collection for one file. */
 export interface VirtualDjSong extends SongFacts {
@@ -41,10 +43,12 @@ export interface SongWish extends NewSong {
   /** The song is not on the route, so it goes to the second list. */
   aside: boolean;
   own: OwnWork;
+  /** Musicky cannot write the file now. The song keeps its place in the list, and nothing else of it changes. */
+  isBlocked?: boolean;
 }
 
 export interface VirtualDjWish {
-  /** Name of the list with the route. The songs that are aside go to "<name>, more". */
+  /** Name of the list with the route. The songs that are aside go to "<name>, crate". */
   name: string;
   /** In the order of the lists. */
   songs: SongWish[];
@@ -92,7 +96,7 @@ export interface VirtualDjPlan {
 /** Calculate the new VirtualDJ files for these songs. It writes nothing. */
 export function planVirtualDj(dir: string, { name, songs: wishes, resized, targets, isOurList, now }: VirtualDjWish): VirtualDjPlan {
   const routeName = freeListName(dir, safeName(name), isOurList);
-  const moreName = freeListName(dir, `${routeName}, more`, isOurList);
+  const moreName = freeListName(dir, `${routeName}, crate`, isOurList);
   const database = targets.cues || targets.list || targets.grids ? readDatabase(dir) : null;
   if (database == null) {
     const plain = (listName: string, aside: boolean) => ({ name: listName, songs: wishes.filter((w) => w.aside === aside).map((w) => w.path) });
@@ -109,7 +113,8 @@ export function planVirtualDj(dir: string, { name, songs: wishes, resized, targe
       aside: wish.aside,
       text: main?.text ?? changeSong(newSong(wish, Math.floor(now.getTime() / 1000)), { cues }),
       changes: changes.filter((c) => c.text !== c.before),
-      added: !main,
+      added: !main && !wish.isBlocked,
+      isGone: !main && !!wish.isBlocked,
       cues: targets.cues && (!main || changes.some((c) => c.hasNewCues)),
       grid: main?.grid ?? null,
       gridStays: targets.grids === true && wish.grid != null && !main?.hasGrid,
@@ -131,8 +136,8 @@ export function planVirtualDj(dir: string, { name, songs: wishes, resized, targe
     const isEmptyNow = targets.list && !members.length && old.length > 0;
     return { name: listName, songs: members.map((s) => s.path), members, moved, before, after: moved.includes(true) || isEmptyNow ? listOf(members.map((s) => s.text)) : before };
   };
-  const route = list(routeName, songs.filter((s) => !s.aside));
-  const more = list(moreName, songs.filter((s) => s.aside));
+  const route = list(routeName, songs.filter((s) => !s.aside && !s.isGone));
+  const more = list(moreName, songs.filter((s) => s.aside && !s.isGone));
   const placeOf = (song: (typeof songs)[number]) => {
     const { members, moved } = song.aside ? more : route;
     const at = members.indexOf(song);
@@ -154,11 +159,11 @@ export function planVirtualDj(dir: string, { name, songs: wishes, resized, targe
   };
 }
 
-function changeIn(before: string, place: FilePlace, { cues, grid, size, own }: SongWish, targets: VirtualDjWish['targets']) {
+function changeIn(before: string, place: FilePlace, { cues, grid, size, own, isBlocked }: SongWish, targets: VirtualDjWish['targets']) {
   const old = factsOf(before).grid;
   const fresh = targets.grids && grid && old ? gridFor(grid, old) : null;
-  const cued = changeSong(before, { cues: targets.cues ? { wanted: cues, ours: own.cues } : undefined });
-  return { place, before, hasNewCues: cued !== before, hasGrid: old != null, grid: fresh && { old: old!, fresh }, text: changeSong(cued, { size, grid: fresh ?? undefined }) };
+  const cued = changeSong(before, { cues: targets.cues && !isBlocked ? { wanted: cues, ours: own.cues } : undefined });
+  return { place, before, hasNewCues: cued !== before, hasGrid: old != null, grid: fresh && { old: old!, fresh }, text: changeSong(cued, { size: isBlocked ? undefined : size, grid: fresh ?? undefined }) };
 }
 
 /** Seconds. Smaller differences come only from the rounding of VirtualDJ. */
@@ -248,7 +253,7 @@ function readDatabase(dir: string): string | null {
   const bytes = readBytes(join(dir, DATABASE));
   if (!bytes) return null;
   const database = bytes.toString();
-  if (!isComplete(database) || !Buffer.from(database).equals(bytes)) throw new Error('The collection file of VirtualDJ is not complete. Musicky did not change it.');
+  if (!isComplete(database) || !Buffer.from(database).equals(bytes)) throw new UserError(said('server_collection_incomplete'), 500);
   return database;
 }
 

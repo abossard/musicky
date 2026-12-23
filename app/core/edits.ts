@@ -1,4 +1,5 @@
 import { barAt, barTime, level, nearestBar } from './bars';
+import { said, type Said as Text } from './said';
 import type { Grid, Label, Lane, Section, Track, TrackDetail } from './types';
 
 /**
@@ -40,12 +41,14 @@ export const OWN = 'musicky';
 export const ANALYSIS = 'analysis';
 export const VIRTUALDJ_GRID = 'virtualdj';
 
-/** The name for the person. */
-export const sourceName = (name: string) => ({ [OWN]: 'Musicky', [ANALYSIS]: 'Analysis', [VIRTUALDJ_GRID]: 'VirtualDJ' })[name] ?? name[0].toUpperCase() + name.slice(1);
+/** The name for the person. All but the analysis are names of programs. */
+export const sourceName = (name: string): Text | string =>
+  name === ANALYSIS ? said('core_source_analysis') : ({ [OWN]: 'Musicky', [VIRTUALDJ_GRID]: 'VirtualDJ' }[name] ?? name[0].toUpperCase() + name.slice(1));
 
 /** The sources of a song, the first one counts most. `wanted` is what the person decided. The own corrections are first at the start, then the other programs. */
 export function orderOf({ others = {} }: Pick<Track, 'others'>, wanted: string[] = [OWN, ANALYSIS, VIRTUALDJ_GRID]): string[] {
   const order = wanted.filter((name) => name in others || [OWN, ANALYSIS, VIRTUALDJ_GRID].includes(name));
+  if (!order.includes(ANALYSIS)) order.push(ANALYSIS);
   const late = Object.keys(others).filter((name) => !order.includes(name)).sort();
   order.splice(order.indexOf(ANALYSIS), 0, ...late);
   return order;

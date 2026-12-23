@@ -55,7 +55,7 @@ test('the detail in the deck moves and zooms without a jump of the sound, a tap 
   await page.locator('.result').filter({ hasText: title }).click();
   await stop.click();
   const cdp = await context.newCDPSession(page);
-  const picture = page.getByRole('slider', { name: 'Place in the track' });
+  const picture = page.getByRole('slider', { name: 'Playhead position' });
   const box = (await picture.boundingBox())!;
   const names = 58;
   const width = box.width - names;

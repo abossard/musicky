@@ -8,7 +8,8 @@ import type { Library, ServerEvent, TrackId } from '../core/types';
 import { noRealMusic, realCurve } from '../test/fixtures/real-library';
 import { readConfig } from './config';
 import type { LibraryStore } from './library';
-import { UserError } from './userError';
+import { said } from '../core/said';
+import { sendUserErrors, UserError } from './userError';
 import { next, registerWaves, waveFile, type Making, type MakingEvent } from './waves';
 
 const want = (id: TrackId): MakingEvent => ({ type: 'want', id });
@@ -32,8 +33,9 @@ let server: FastifyInstance;
 let sent: ServerEvent[];
 let wave: string;
 const answers: Record<TrackId, () => Promise<void>> = {
+  slow: () => new Promise(() => {}),
   good: async () => cp(await realCurve(), waveFile(folder, 'good'), { recursive: true }),
-  damaged: () => Promise.reject(new UserError('Musicky cannot draw this waveform.', 422)),
+  damaged: () => Promise.reject(new UserError(said('server_waveform_failed'), 422)),
 };
 
 beforeEach(() => {
@@ -42,6 +44,7 @@ beforeEach(() => {
   const tracks = () => [{ id: 'gone', missing: true }, { id: 'good', wave }] as Library['tracks'];
   const library = { read: () => ({ tracks: tracks() }), pathOf: (id) => `/m/${id}.mp3`, refresh: async () => void (wave = 'v2') } as Partial<LibraryStore> as LibraryStore;
   server = Fastify();
+  sendUserErrors(server);
   registerWaves(server, library, { makeWave: (id) => answers[id]() }, { send: (event) => sent.push(event) }, { ...readConfig({}), analysisDir: folder });
 });
 afterEach(async () => {
@@ -55,7 +58,7 @@ const make = (id: TrackId) => server.inject({ method: 'POST', url: `/api/tracks/
 test.skipIf(noRealMusic())('only a wish starts the work, a message says that it is ready, and the browser keeps the answer', async () => {
   for (let i = 0; i < 2; i++) {
     const early = await ask('good');
-    expect([early.statusCode, early.json().message, early.headers['cache-control']]).toEqual([404, 'This track has no full waveform yet.', 'no-store']);
+    expect([early.statusCode, early.json().message, early.headers['cache-control']]).toEqual([404, said('server_no_waveform'), 'no-store']);
   }
   expect(sent).toEqual([]);
   expect((await make('good')).statusCode).toBe(202);
@@ -67,10 +70,15 @@ test.skipIf(noRealMusic())('only a wish starts the work, a message says that it 
 
 test('a damaged file has no waveform, and the message says why, also the second time', async () => {
   await make('damaged');
-  await expect.poll(() => sent).toEqual([{ type: 'wave', id: 'damaged', problem: 'Musicky cannot draw this waveform.' }]);
-  expect((await make('damaged')).json().message).toBe('Musicky cannot draw this waveform.');
+  await expect.poll(() => sent).toEqual([{ type: 'wave', id: 'damaged', problem: said('server_waveform_failed') }]);
+  expect((await make('damaged')).json().message).toEqual(said('server_waveform_failed'));
+});
+
+test('a wish that leaves the line tells the browser, so the person can ask again', async () => {
+  for (const id of ['slow', 'a', 'b', 'c', 'd', 'e', 'f']) await make(id);
+  expect(sent).toEqual([{ type: 'wave', id: 'a' }]);
 });
 
 test('a file that is gone has no waveform', async () => {
-  expect((await make('gone')).json().message).toBe('The file "gone.mp3" is not at its known place.');
+  expect((await make('gone')).json().message).toEqual(said('server_file_missing', { name: 'gone.mp3' }));
 });

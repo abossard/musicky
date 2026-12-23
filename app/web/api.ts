@@ -1,5 +1,6 @@
 import type { Sounds } from '../core/similar';
 import type * as T from '../core/types';
+import { m, textOf } from './words';
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) {
@@ -9,7 +10,7 @@ export class ApiError extends Error {
 
 /** The status of an ApiError when no answer comes back. */
 export const NO_ANSWER = 0;
-export const noAnswer = () => new ApiError(NO_ANSWER, 'Musicky does not answer. Make sure that it runs on this computer.');
+export const noAnswer = () => new ApiError(NO_ANSWER, m.server_no_answer());
 
 async function call<R>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<R> {
   const [response, text] = await fetch(`/api${path}`, {
@@ -23,7 +24,7 @@ async function call<R>(method: string, path: string, body?: unknown, signal?: Ab
       throw noAnswer();
     });
   const data = text ? JSON.parse(text) : null;
-  if (!response.ok) throw new ApiError(response.status, data?.message ?? response.statusText);
+  if (!response.ok) throw new ApiError(response.status, textOf(data?.message ?? response.statusText));
   return data as R;
 }
 

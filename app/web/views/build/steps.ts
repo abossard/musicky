@@ -1,6 +1,7 @@
 import { linkId, newLink, type Graph } from '../../../core/graph';
 import { routeOf } from '../../../core/session';
 import type { Action, OneAction, SessionState, TrackId } from '../../../core/types';
+import type { Said } from '../../../core/said';
 
 /* What the person does with a pair of songs: "this one, then that one". Calculations only. */
 
@@ -41,7 +42,7 @@ export function goThere(state: SessionState, pair: Pair): Action | null {
 }
 
 /** Link the songs and go on into the second one. At the end of the route, the route goes on too. A new song comes into the set. Null when all of this is done. */
-export function linkAndGoOn(state: SessionState, graph: Graph, { from, to }: Pair, name: string): Action | null {
+export function linkAndGoOn(state: SessionState, graph: Graph, { from, to }: Pair, name: Said): Action | null {
   const actions: OneAction[] = [];
   if (!graph.link(from, to)) actions.push({ type: 'link', link: newLink(from, to) });
   const route = idsOf(state);

@@ -1,6 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import type { Said } from '../core/said';
 import type { Track, TrackId } from '../core/types';
 import { api } from './api';
+import { textOf } from './words';
 
 /**
  * The full waveform needs an analysis of the stems, and an analysis starts only when the person wants it:
@@ -31,9 +33,12 @@ function make(id: TrackId) {
 }
 
 addEventListener('musicky:wave', (event) => {
-  const { id, problem } = (event as CustomEvent<{ id: TrackId; problem?: string }>).detail;
-  put(id, problem ? { is: 'failed', problem } : OPEN);
+  const { id, problem } = (event as CustomEvent<{ id: TrackId; problem?: Said | string }>).detail;
+  put(id, problem ? { is: 'failed', problem: textOf(problem) } : OPEN);
 });
+
+/** The news about a waveform can get lost with the connection. Then the person can ask again. */
+addEventListener('musicky:connected', () => wishes.forEach((wish, id) => wish.is === 'making' && put(id, OPEN)));
 
 export interface WaveWish {
   wish: Wish;

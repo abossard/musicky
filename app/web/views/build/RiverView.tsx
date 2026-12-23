@@ -23,7 +23,11 @@ export function RiverView({ state, planning, ways, song }: RiverViewProps) {
   const byId = useStore((s) => s.byId);
   const graph = useStore((s) => s.graph);
   const pair = useStore((s) => s.change);
-  const [chosen, setChosen] = useState<ReadonlySet<TrackId>>(new Set());
+  const session = useStore((s) => s.session.id);
+  const [choice, setChoice] = useState({ ids: NONE, song, session });
+  // The list, the ways and the deck move the focus too. Then only this song is chosen.
+  const chosen = choice.session === session && (choice.song === song || (song && choice.ids.has(song))) ? choice.ids : NONE;
+  const setChosen = (ids: ReadonlySet<TrackId>) => setChoice({ ids, song, session });
   const plan = usePlan(planning ?? NO_PLANNING);
   const set = useMemo(() => (planning && plan.route ? apply(state, { type: 'route', ids: plan.route }).set : state.set), [state, planning, plan.route]);
   // The river has one focus for a song and for a way out of it.
@@ -33,11 +37,12 @@ export function RiverView({ state, planning, ways, song }: RiverViewProps) {
     if (!isForView(event)) return;
     const ids = chosen.size ? [...chosen] : song ? [song] : [];
     if (!ids.length) return;
+    if (event.key === 'Escape' && chosen.size) return setChosen(NONE);
     if (event.key === 'Delete' || event.key === 'Backspace') act({ type: 'remove', ids });
     else if (event.key === 'a') act({ type: 'aside', ids, aside: ids.some((id) => state.set.some((s) => s.id === id && !s.aside)) });
     else return;
     event.preventDefault();
-    setChosen(new Set());
+    setChosen(NONE);
   });
   useEffect(() => {
     const listen = (event: KeyboardEvent) => onKey(event);
@@ -64,5 +69,6 @@ export function RiverView({ state, planning, ways, song }: RiverViewProps) {
   );
 }
 
+const NONE: ReadonlySet<TrackId> = new Set();
 const EMPTY_PLAN = { wish: { minutes: 0, energy: [] }, route: null };
 const NO_PLANNING: Planning = { now: () => EMPTY_PLAN, subscribe: () => () => undefined, shape() {}, another() {} };

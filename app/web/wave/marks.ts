@@ -2,10 +2,11 @@ import { barAt, barLength, barTime, clock } from '../../core/bars';
 import { OWN, sourceName } from '../../core/edits';
 import type { Grid, Section, Track } from '../../core/types';
 import type { Difference } from './compare';
-import { DIM, FONT, GROUND, INK, mix, SECTION, STEM, STRONG, WARNING } from './look';
+import { DIM, FONT, GROUND, INK, LABEL_NAMES, mix, SECTION, STEM, STRONG, WARNING } from './look';
 import type { Phrase } from './phrases';
 import { secondsAt, xOf, type Box, type Scale } from './scale';
 import { hatch } from './strip';
+import { m, percentText, textOf } from '../words';
 
 type Context = CanvasRenderingContext2D;
 
@@ -28,7 +29,6 @@ export const blocksOf = ({ sections, grid, duration }: Pick<Track, 'sections' | 
 const endOf = ({ grid, bars, duration }: Track) => Math.min(duration, barTime(grid, bars));
 
 const crisp = (v: number) => Math.round(v * 2) / 2;
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function clipped(g: Context, { x, y, width, height }: Box, paint: () => void) {
   g.save();
@@ -94,9 +94,9 @@ export function drawGround(g: Context, scale: Scale, track: Track, share: number
 /** The words after the name of a section: its length, and how sure its start is or what the person changed. */
 function notesOf(block: Block, grid: Grid, change: Difference['sections'][number], long: boolean): string[] {
   const { section } = block;
-  const who = !section.by || section.by === OWN ? 'by you' : sourceName(section.by);
-  const by = change ? (change.label ? `was ${change.label}` : who) : section.by ? (section.by === OWN ? 'checked' : who) : long && section.start > 0 && section.confidence != null ? `${section.confidence}%` : '';
-  const length = long ? plural(Math.round((block.to - Math.max(0, block.from)) / barLength(grid)), 'bar') : '';
+  const who = !section.by || section.by === OWN ? m.deck_by_you() : textOf(sourceName(section.by));
+  const by = change ? (change.label ? m.deck_was({ label: LABEL_NAMES[change.label]() }) : who) : section.by ? (section.by === OWN ? m.deck_confirmed() : who) : long && section.start > 0 && section.confidence != null ? percentText(section.confidence / 100) : '';
+  const length = long ? m.deck_bars({ count: Math.round((block.to - Math.max(0, block.from)) / barLength(grid)) }) : '';
   return [[length, by].filter(Boolean).join(', '), by].filter(Boolean);
 }
 
@@ -158,10 +158,11 @@ export function drawNames(g: Context, scale: Scale, track: Track, difference: Di
       clipped(g, { x: a, y: top, width: b - a - 3, height }, () => {
         g.fillStyle = strong ? GROUND : INK;
         g.font = STRONG;
-        const wide = g.measureText(section.label).width;
+        const name = LABEL_NAMES[section.label]();
+        const wide = g.measureText(name).width;
         const left = a + (markers.some((x) => Math.abs(x - a) < 3) ? 15 : 7);
         if (b - left <= wide + 5) return;
-        g.fillText(section.label, left, middle);
+        g.fillText(name, left, middle);
         g.font = FONT;
         g.globalAlpha = 0.72;
         const note = notesOf(block, track.grid, difference?.sections[i] ?? null, !strong).find((n) => b - left > wide + 13 + g.measureText(n).width);
@@ -176,7 +177,7 @@ export function drawNames(g: Context, scale: Scale, track: Track, difference: Di
     if (Math.min(right, xOf(scale, track.duration)) - last > 100) {
       g.fillStyle = DIM;
       g.font = FONT;
-      g.fillText('no sections', last + 8, top + height / 2 + 0.5);
+      g.fillText(m.deck_no_sections(), last + 8, top + height / 2 + 0.5);
     }
   });
 }
@@ -253,7 +254,7 @@ export function drawGrid(g: Context, scale: Scale, grid: Grid, strong: boolean, 
       if (main) {
         g.globalAlpha = 1;
         g.fillStyle = i === 0 ? INK : DIM;
-        g.fillText(i < 0 ? String(i) : i === 0 ? 'bar 1' : String(i + 1), at + 4, y + height + 9);
+        g.fillText(i < 0 ? String(i) : i === 0 ? m.deck_bar_number({ bar: 1 }) : String(i + 1), at + 4, y + height + 9);
         g.fillStyle = INK;
       }
       if (i === 0) {
@@ -312,8 +313,8 @@ export function drawPhrases(g: Context, scale: Scale, phrases: Phrase[], grid: G
       g.lineTo(a, far + 9 * away);
       g.fill();
       const space = Math.min(b, box.x + box.width) - Math.max(a, box.x);
-      const long = plural(Math.max(1, Math.round((end - start) / barLength(grid))), 'bar');
-      const text = space > 110 ? long : parseInt(long).toString();
+      const count = Math.max(1, Math.round((end - start) / barLength(grid)));
+      const text = space > 110 ? m.deck_bars({ count }) : String(count);
       const wide = g.measureText(text).width + 8;
       if (space < wide + 20) continue;
       const left = Math.max(a, box.x) + 12;
@@ -440,7 +441,9 @@ export function borderNote(track: Track, index: number, difference: Difference |
   const { start } = track.sections[index];
   const was = difference?.sections[index]?.start;
   const by = was == null ? 0 : start - was;
-  return `bar ${start + 1}${by ? `, ${plural(Math.abs(by), 'bar')} ${by > 0 ? 'later' : 'earlier'}` : ''}`;
+  const values = { bar: start + 1, count: Math.abs(by) };
+  if (!by) return m.deck_bar_number(values);
+  return by > 0 ? m.deck_bar_later(values) : m.deck_bar_earlier(values);
 }
 
-export const placeNote = ({ grid }: Track, seconds: number) => `bar ${Math.floor(barAt(grid, seconds)) + 1}, ${clock(seconds)}`;
+export const placeNote = ({ grid }: Track, seconds: number) => m.deck_bar_time({ bar: Math.floor(barAt(grid, seconds)) + 1, time: clock(seconds) });

@@ -23,7 +23,7 @@ test('the river knows the route, the links, the dead ends and the thin places', 
   const { songs, lines, waysInto } = contentOf(data(SET, 'ab bc de an'));
   expect(songs.map((s) => [s.title, s.order, s.isDeadEnd])).toEqual([['a', 1, false], ['b', null, false], ['c', 2, true], ['d', 3, false], ['e', 4, false]]);
   // The route goes from d to e along a link. The other steps have no link yet.
-  expect(lines.map((l) => `${l.from}${l.to} ${l.rating ?? 'open'} ${l.step ?? '-'} ${l.weak ?? ''}`.trim())).toEqual(['ab 2 -', 'bc 2 -', 'de 2 2 keys clash', 'ac open 0', 'cd open 1 keys clash']);
+  expect(lines.map((l) => `${l.from}${l.to} ${l.rating ?? 'open'} ${l.step ?? '-'} ${l.weak?.say ?? ''}`.trim())).toEqual(['ab 2 -', 'bc 2 -', 'de 2 2 core_key_clash', 'ac open 0', 'cd open 1 core_key_clash']);
   expect(waysInto).toEqual([0, 1, 1]);
   // The red walls show only when most songs have a way out.
   expect([contentOf(data(SET, 'ab bc de an')), contentOf(data(SET, ''))].map((c) => c.isLinked)).toEqual([true, false]);
@@ -37,7 +37,7 @@ test('a song that left the library is not in the river, and the route goes on wi
 
 test('the ways out can have new songs', () => {
   const set = data(SET, 'ab');
-  expect(waysFrom('a', ['b', 'new', 'd', 'unknown'], contentOf(set), set).map((w) => [w.song.id, w.isNew, w.weak])).toEqual([['b', false, null], ['new', true, null], ['d', false, 'keys clash']]);
+  expect(waysFrom('a', ['b', 'new', 'd', 'unknown'], contentOf(set), set).map((w) => [w.song.id, w.isNew, w.weak?.say ?? null])).toEqual([['b', false, null], ['new', true, null], ['d', false, 'core_key_clash']]);
 });
 
 test('the energy line of the wish goes from the calmest song to the strongest one', () => {

@@ -4,12 +4,13 @@ import { barTime } from '../../core/bars';
 import { ANALYSIS, analysisOn, checkedIn, OWN, saysOf, sourceName, type Part } from '../../core/edits';
 import { differenceWords } from '../../core/gridDifference';
 import { orderFor } from '../../core/layers';
-import { count } from '../../core/session';
 import { ALL_SONGS, COLOR, type Track } from '../../core/types';
 import { sourceOf, useStore } from '../store';
 import { changeSection, copySource, setOrder, sourcesOf } from './edit';
 import { editing } from './editing';
 import './SourcesPanel.css';
+import { LABEL_NAMES } from '../wave/look';
+import { m, textOf } from '../words';
 
 /**
  * The rows above the picture: who says something about the beat grid and the sections of this song. The first one counts most.
@@ -32,20 +33,20 @@ export function SourcesPanel({ track }: { track: Track }) {
   const isOwn = track.sections.every((s) => s.by === OWN);
 
   return (
-    <div className="sources" role="group" aria-label="Sources">
+    <div className="sources" role="group" aria-label={m.deck_sources()}>
       <div className="sources-head">
-        <strong>Who counts first</strong>
-        <div className="segments" role="group" aria-label="Songs">
-          <button aria-pressed={!forAll} onClick={() => setForAll(false)}>This song</button>
-          <button aria-pressed={forAll} onClick={() => setForAll(true)}>All songs</button>
+        <strong>{m.deck_priority()}</strong>
+        <div className="segments" role="group" aria-label={m.deck_apply_to()}>
+          <button aria-pressed={!forAll} onClick={() => setForAll(false)}>{m.deck_this_track()}</button>
+          <button aria-pressed={forAll} onClick={() => setForAll(true)}>{m.collect_all_tracks()}</button>
         </div>
-        {orders[place] && <button className="quiet" onClick={() => setOrder(place, null)}>{forAll ? 'As at the start' : 'As for all songs'}</button>}
-        {forAll && orders[track.id] && <small>This song has its own order.</small>}
-        <span className="push sources-checked" role="status">{checked === all ? 'All sections checked' : `${checked} of ${count(all, 'section')} checked`}</span>
-        <button disabled={isOwn} title="You say yes to each section as you see it now. A new analysis does not change them." onClick={() => changeSection(track, { type: 'confirm' })}>
-          <IconCheck size={18} stroke={1.75} /> {checked ? 'The rest is right' : 'All is right'}
+        {orders[place] && <button className="quiet" onClick={() => setOrder(place, null)}>{forAll ? m.deck_default_priority() : m.deck_same_as_all()}</button>}
+        {forAll && orders[track.id] && <small>{m.deck_own_priority()}</small>}
+        <span className="push sources-checked" role="status">{checked === all ? m.deck_sections_all_confirmed() : m.deck_sections_confirmed({ checked, all })}</span>
+        <button disabled={isOwn} title={m.deck_confirm_all_title()} onClick={() => changeSection(track, { type: 'confirm' })}>
+          <IconCheck size={18} stroke={1.75} /> {checked ? m.deck_confirm_rest() : m.deck_confirm_all()}
         </button>
-        <button className="quiet icon" aria-label="Close" title="Close (Escape)" onClick={editing.close}>
+        <button className="quiet icon" aria-label={m.app_close()} title={m.deck_close_key()} onClick={editing.close}>
           <IconX size={18} stroke={1.75} />
         </button>
       </div>
@@ -55,21 +56,27 @@ export function SourcesPanel({ track }: { track: Track }) {
           const counts = i <= order.indexOf(ANALYSIS);
           const parts = name === ANALYSIS ? partsOf(analysisOn(track.grid, source)) : (says?.sections ?? []);
           const isEmpty = name !== ANALYSIS && !says;
+          const shownName = textOf(sourceName(name));
           return (
-            <li key={name} data-counts={counts} aria-label={sourceName(name)}>
+            <li key={name} data-counts={counts} aria-label={shownName}>
               <span className="segments">
-                <button className="icon" aria-label={`${sourceName(name)} counts more`} disabled={!i} onClick={() => move(name, -1)}><IconArrowUp size={16} stroke={1.75} /></button>
-                <button className="icon" aria-label={`${sourceName(name)} counts less`} disabled={i === order.length - 1} onClick={() => move(name, 1)}><IconArrowDown size={16} stroke={1.75} /></button>
+                <button className="icon" aria-label={m.deck_raise({ source: shownName })} disabled={!i} onClick={() => move(name, -1)}><IconArrowUp size={16} stroke={1.75} /></button>
+                <button className="icon" aria-label={m.deck_lower({ source: shownName })} disabled={i === order.length - 1} onClick={() => move(name, 1)}><IconArrowDown size={16} stroke={1.75} /></button>
               </span>
-              <strong>{sourceName(name)}</strong>
+              <strong>{shownName}</strong>
               <Strip parts={parts} duration={track.duration} />
               <small className="cut">
-                {isEmpty ? 'says nothing' : [parts.length && count(parts.length, 'section'), name === ANALYSIS ? '' : says?.grid && `beat grid: ${differenceWords(source.grid, says.grid, track.duration)}`].filter(Boolean).join(', ')}
-                {!counts && !isEmpty && ', does not count'}
+                {isEmpty
+                  ? m.deck_no_data()
+                  : [
+                      parts.length > 0 && m.deck_sections_count({ count: parts.length }),
+                      name !== ANALYSIS && says?.grid && m.deck_source_grid({ difference: textOf(differenceWords(source.grid, says.grid, track.duration)) }),
+                      !counts && m.deck_ignored(),
+                    ].filter(Boolean).join(', ')}
               </small>
               {says && name !== OWN && (
-                <button title="The corrections go into Musicky. They also stay where they are." onClick={() => copySource(track, name)} disabled={isCopied(track, name)}>
-                  <IconCopy size={16} stroke={1.75} /> Copy to Musicky
+                <button title={m.deck_copy_title()} onClick={() => copySource(track, name)} disabled={isCopied(track, name)}>
+                  <IconCopy size={16} stroke={1.75} /> {m.deck_copy_to_musicky()}
                 </button>
               )}
             </li>
@@ -95,7 +102,7 @@ function Strip({ parts, duration }: { parts: Part[]; duration: number }) {
   return (
     <span className="sources-strip" aria-hidden="true">
       {parts.map(({ start, end, label }) => (
-        <span key={start} style={{ left: `${(start / duration) * 100}%`, width: `${((Math.min(end, duration) - start) / duration) * 100}%`, background: COLOR[label] }}>{label}</span>
+        <span key={start} style={{ left: `${(start / duration) * 100}%`, width: `${((Math.min(end, duration) - start) / duration) * 100}%`, background: COLOR[label] }}>{LABEL_NAMES[label]()}</span>
       ))}
     </span>
   );

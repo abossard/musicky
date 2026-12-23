@@ -1,5 +1,5 @@
-import { count } from '../../../core/session';
 import type { ExportPlan, ExportTargets, TrackChange } from '../../../core/types';
+import { listOf, m } from '../../words';
 
 export type ChangeState = 'blocked' | 'ready' | 'current';
 
@@ -15,7 +15,7 @@ export interface Summary {
   ready: number;
   blocked: number;
   current: number;
-  /** MP3 files that the write changes. */
+  /** MP3 files that the export changes. */
   files: number;
   /** The write changes the VirtualDJ collection. */
   virtualDj: boolean;
@@ -41,12 +41,12 @@ export function summarize(plan: ExportPlan, targets: ExportTargets): Summary {
 
 /** One sentence about the plan. */
 export function describePlan({ ready, blocked, current }: Summary): string {
-  const parts = [ready && `${count(ready, 'track')} ready`, blocked && `${blocked} blocked`, current && `${current} up to date`].filter(Boolean);
-  return parts.join(', ');
+  const parts = [ready && m.export_plan_ready({ count: ready }), blocked && m.export_plan_blocked({ count: blocked }), current && m.export_plan_current({ count: current })];
+  return listOf(parts.filter((part) => typeof part === 'string'));
 }
 
 /** The question before a write names everything that changes. */
 export function describeWrite({ files, virtualDj }: Summary): string {
-  const places = [files && count(files, 'MP3 file'), virtualDj && 'your VirtualDJ collection'].filter(Boolean);
-  return `Musicky changes ${places.join(' and ')}. It makes a backup first, so you can undo this write.`;
+  const places = [files && m.export_mp3_files({ count: files }), virtualDj && m.export_virtualdj_collection()];
+  return m.export_confirm_text({ places: listOf(places.filter((place) => typeof place === 'string')) });
 }

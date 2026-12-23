@@ -9,6 +9,7 @@ import { livePieces } from '../../../player/plan';
 import { getState } from '../../../store';
 import { samePair, type Pair } from '../steps';
 import { next, OFF, wayFrom, type Live, type LiveEvent } from './machine';
+import { m } from '../../../words';
 
 /** The change that comes next, or that plays now. */
 export interface ComingChange extends Pair {
@@ -78,7 +79,7 @@ export function start(track: Track, onChange: (pair: Pair) => void) {
     },
     onTrack: (song) => send({ type: 'enters', song: song.id }),
     onLost(song) {
-      notify(`Musicky cannot play “${song.title}”, so it goes on without it.`, true);
+      notify(m.build_live_skipped({ title: song.title }), true);
       send({ type: 'lost', song: song.id });
     },
     onEnd: () => send({ type: 'stop' }),

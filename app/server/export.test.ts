@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
+import { said } from '../core/said';
 import { changeGrid, changeSections, withEdit, type TrackEdit } from '../core/edits';
 import { linkId, newLink } from '../core/graph';
 import type { ExportTargets, Track } from '../core/types';
@@ -60,7 +61,8 @@ function changeSong(database: string, path: string, change: (song: string) => st
   const to = text.indexOf('\n', text.indexOf('</Song>', from)) + 1;
   writeFileSync(database, text.slice(0, from) + change(text.slice(from, to)) + text.slice(to));
 }
-const newCues = ({ sections }: Track, more = 0) => `${Math.min(8, sections.length + more)} new cues`;
+const position = (place: number) => said('server_position', { position: place });
+const newCues = ({ sections }: Track, more = 0) => said('server_new_cues', { count: Math.min(8, sections.length + more) });
 
 /** Each file below these folders with the hash of its bytes. */
 const look = (...folders: string[]) =>
@@ -82,9 +84,9 @@ describe.skipIf(noRealMusic())('with real music', () => {
     const plan = await exporter.plan(id);
     expect(plan).toMatchObject({ list: 'Night one two', virtualDj: 'closed' });
     expect(plan.changes.map((c) => [c.mp3, c.virtualDj])).toEqual([
-      [['analysis', '#peak #deep_house'], ['place 1', newCues(tracks[0])]],
-      [['analysis', '#peak'], ['place 2', newCues(tracks[1])]],
-      [['analysis', '#peak'], ['place 3', newCues(tracks[2]), 'new in the collection']],
+      [[said('server_analysis'), '#peak #deep_house'], [position(1), newCues(tracks[0])]],
+      [[said('server_analysis'), '#peak'], [position(2), newCues(tracks[1])]],
+      [[said('server_analysis'), '#peak'], [position(3), newCues(tracks[2]), said('server_new_in_collection')]],
     ]);
     expect(look(music, virtualDjDir)).toEqual(before);
 
@@ -111,7 +113,7 @@ describe.skipIf(noRealMusic())('with real music', () => {
 
     await expect(exporter.undo(run.id)).resolves.toMatchObject({ state: { is: 'undone', failed: [] } });
     expect(look(music, virtualDjDir)).toEqual(before);
-    await expect(exporter.undo(run.id)).rejects.toThrow('not in the files any more');
+    await expect(exporter.undo(run.id)).rejects.toThrow('server_already_undone');
     expect(exporter.runs()).toMatchObject([{ id: run.id, state: { is: 'undone', written: 3 }, canUndo: false }]);
   });
 
@@ -133,18 +135,18 @@ describe.skipIf(noRealMusic())('with real music', () => {
     act({ type: 'aside', ids: [first.id], aside: true });
 
     const plan = await exporter.plan(id);
-    expect(plan).toMatchObject({ list: 'Night one two', more: 'Night one two, more' });
+    expect(plan).toMatchObject({ list: 'Night one two', more: 'Night one two, crate' });
     expect(plan.changes.map((c) => [c.id, c.aside, c.mp3, c.virtualDj, c.gridStays])).toEqual([
-      [second.id, undefined, ['beat grid changed by you', 'analysis', '#peak'], ['beat grid: bar 1 is 1 beat later', 'place 1', newCues(second)], undefined],
-      [third.id, undefined, ['beat grid checked by you', 'analysis', '#peak'], ['place 2', newCues(third), 'new in the collection'], expect.stringContaining('has no steady beat grid')],
-      [first.id, true, ['1 section changed by you', 'beat grid of VirtualDJ', '1 link', 'analysis', '#peak #deep_house'], ['place 1', newCues(first, 1)], undefined],
+      [second.id, undefined, [said('server_grid_edited'), said('server_analysis'), '#peak'], [said('server_grid_change', { change: said('core_list', { items: [said('core_bar_one_later', { count: 1 })] }) }), position(1), newCues(second)], undefined],
+      [third.id, undefined, [said('server_grid_confirmed'), said('server_analysis'), '#peak'], [position(2), newCues(third), said('server_new_in_collection')], said('server_grid_stays')],
+      [first.id, true, [said('server_sections_edited', { count: 1 }), said('server_grid_from_virtualdj'), said('server_links', { count: 1 }), said('server_analysis'), '#peak #deep_house'], [position(1), newCues(first, 1)], undefined],
     ]);
     const run = await exporter.run(id);
-    expect(run).toMatchObject({ state: { is: 'done', written: 3, failed: [] }, more: 'Night one two, more' });
+    expect(run).toMatchObject({ state: { is: 'done', written: 3, failed: [] }, more: 'Night one two, crate' });
     expect((await exporter.plan(id)).changes.map((c) => [c.mp3, c.virtualDj, c.upToDate])).toEqual(paths.map(() => [[], [], true]));
     expect([gridIn(paths[0]), gridIn(paths[1]).phase]).toEqual([old[0], expect.closeTo(old[1].phase + old[1].period, 5)]);
     const listed = (name: string) => [...readFileSync(join(virtualDjDir, `MyLists/${name}.vdjfolder`), 'utf8').matchAll(/ path="([^"]*)"/g)].map(([, path]) => path);
-    expect([listed('Night one two'), listed('Night one two, more')]).toEqual([[paths[1], paths[2]].map(inXml), [inXml(paths[0])]]);
+    expect([listed('Night one two'), listed('Night one two, crate')]).toEqual([[paths[1], paths[2]].map(inXml), [inXml(paths[0])]]);
 
     // A new Musicky with the same files, as on a different computer.
     const db = openDatabase(join(home, 'other.db'));
@@ -181,14 +183,14 @@ describe.skipIf(noRealMusic())('with real music', () => {
     await exporter.run(id);
     const first = look(music, virtualDjDir);
     expect((await exporter.plan(id)).changes.map((c) => [c.mp3, c.virtualDj, c.upToDate])).toEqual(paths.map(() => [[], [], true]));
-    await expect(exporter.run(id)).rejects.toThrow('up to date');
+    await expect(exporter.run(id)).rejects.toThrow('server_up_to_date');
 
     // The person adds a cue, and removes one of Musicky.
     const mine = '  <Poi Name="Mine" Pos="9.5" Num="40" Color="4291559424" Type="cue" />\r\n';
     changeSong(database, paths[0], (song) => song.replace(/ {2}<Poi Name="Drop 1"[^\n]*\n/, mine));
     act({ type: 'remove', ids: [tracks[2].id] });
     act({ type: 'phase', ids: [tracks[1].id], phase: 'release' });
-    expect((await exporter.plan(id)).changes.map((c) => c.virtualDj)).toEqual([[newCues(tracks[0])], ['place 2']]);
+    expect((await exporter.plan(id)).changes.map((c) => c.virtualDj)).toEqual([[newCues(tracks[0])], [position(2)]]);
     await exporter.run(id);
 
     const { cues } = readCollection(virtualDjDir).get(paths[0])!;
@@ -207,9 +209,9 @@ describe.skipIf(noRealMusic())('with real music', () => {
     expect((await exporter.plan(id)).list).toBe('Night one two 2');
 
     expect(exporter.runs().map((run) => run.canUndo)).toEqual([true, false]);
-    await expect(exporter.undo(1)).rejects.toThrow('Undo the newer export first.');
+    await expect(exporter.undo(1)).rejects.toThrow('server_undo_newer_first');
     sessions.delete(id);
-    await expect(exporter.undo(2)).resolves.toMatchObject({ canUndo: true, state: { is: 'undone', failed: [{ id: 'VirtualDJ', reason: '"Night one two.vdjfolder" changed after the export, so it stays as it is.' }] } });
+    await expect(exporter.undo(2)).resolves.toMatchObject({ canUndo: true, state: { is: 'undone', failed: [{ id: 'VirtualDJ', reason: said('server_list_edited_after_export', { name: 'Night one two.vdjfolder' }) }] } });
     expect(exporter.runs().map((run) => run.canUndo)).toEqual([true, true]);
   });
 
@@ -218,13 +220,18 @@ describe.skipIf(noRealMusic())('with real music', () => {
     const old = readCollection(virtualDjDir).get(paths[0])!.cues;
     rmSync(paths[1]);
     const before = look(music, virtualDjDir);
-    expect((await exporter.plan(id)).changes[1]).toMatchObject({ blocked: 'The file is not at its place.', upToDate: false, virtualDj: [] });
+    expect((await exporter.plan(id)).changes[1]).toMatchObject({ blocked: said('server_file_not_found'), upToDate: false, virtualDj: [] });
     const listDuringWrite = vi.waitUntil(() => existsSync(join(home, 'backups')), { interval: 1 }).then(() => exporter.runs());
     expect(await Promise.allSettled([exporter.run(id), exporter.run(id), listDuringWrite])).toMatchObject([
-      { value: { state: { is: 'done', written: 2, failed: [{ id: tracks[1].id, reason: 'The file is not at its place.' }] } } },
+      { value: { state: { is: 'done', written: 2, failed: [{ id: tracks[1].id, reason: said('server_file_not_found') }] } } },
       { reason: { statusCode: 409 } },
       { value: [] },
     ]);
+
+    // The song without its file keeps its place in the list.
+    const list = readFileSync(join(virtualDjDir, 'MyLists/Night one two.vdjfolder'), 'utf8');
+    const places = paths.map((path) => list.indexOf(inXml(path)));
+    expect(places.every((place, i) => place > (places[i - 1] ?? 0))).toBe(true);
 
     // After the export, a different program changes a tag, macOS locks a file, and VirtualDJ saves its files.
     const { before: tag, after } = await previewMp3(paths[0], { tags: ['other'] });
@@ -236,8 +243,8 @@ describe.skipIf(noRealMusic())('with real music', () => {
     appendFileSync(order, 'New list\n');
     changeSong(database, paths[0], (song) => song.replace('<Infos ', '<Infos Seen="now" '));
 
-    const changed = { id: tracks[0].id, reason: 'The file changed after the export, so it stays as it is.' };
-    expect(await exporter.undo(1)).toMatchObject({ canUndo: true, state: { is: 'undone', failed: expect.arrayContaining([changed, { id: tracks[2].id, reason: expect.stringContaining('its folder') }]) } });
+    const changed = { id: tracks[0].id, reason: said('server_file_edited_after_export') };
+    expect(await exporter.undo(1)).toMatchObject({ canUndo: true, state: { is: 'undone', failed: expect.arrayContaining([changed, { id: tracks[2].id, reason: said('server_no_copy') }]) } });
     chmodSync(dirname(paths[2]), 0o755);
     expect(await exporter.undo(1)).toMatchObject({ state: { is: 'undone', failed: [changed] } });
     const now = look(music, virtualDjDir);
@@ -256,8 +263,8 @@ describe.skipIf(noRealMusic())('with real music', () => {
     // A file that is only in the cloud has a size and no blocks on the disk.
     writeFileSync(paths[2], '');
     truncateSync(paths[2], 1_000_000);
-    const locked = 'macOS does not let Musicky change this file.';
-    expect((await exporter.plan(id)).changes.map((c) => c.blocked)).toEqual([locked, locked, 'The file is only in the cloud. Download it first.']);
+    const locked = said('server_file_not_editable');
+    expect((await exporter.plan(id)).changes.map((c) => c.blocked)).toEqual([locked, locked, said('server_file_in_cloud')]);
     await expect(exporter.run(id)).resolves.toMatchObject({ state: { is: 'done', written: 0, failed: [{}, {}, {}] }, canUndo: false });
   });
 
@@ -286,7 +293,7 @@ describe.skipIf(noRealMusic())('with real music', () => {
     const before = look(music, virtualDjDir);
     virtualDj.open = true;
     expect((await exporter.plan(id)).virtualDj).toBe('open');
-    await expect(exporter.run(id)).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining('VirtualDJ is open') });
+    await expect(exporter.run(id)).rejects.toMatchObject({ statusCode: 409, said: said('server_close_virtualdj') });
     expect(look(music, virtualDjDir)).toEqual(before);
 
     act({ type: 'targets', targets: ONLY_MP3 });
@@ -336,8 +343,34 @@ describe.skipIf(noRealMusic())('with real music', () => {
     expect([route.includes(inXml(paths[0])), listNow.includes(inXml(paths[0]))]).toEqual([true, false]);
     expect((await exporter.plan(id)).outside).toEqual([]);
 
+    // VirtualDJ saves its file before the undo. The size of the song still goes back.
+    changeSong(database, paths[1], (song) => song.replace('<Infos ', '<Infos Seen="now" '));
     await expect(exporter.undo(2)).resolves.toMatchObject({ state: { is: 'undone', failed: [] } });
-    expect(look(music, virtualDjDir)).toEqual(before);
+    expect(songIn(readFileSync(database, 'utf8'))).toContain(`FileSize="${statSync(paths[0]).size}"`);
+    expect({ ...look(music, virtualDjDir), [database]: '' }).toEqual({ ...before, [database]: '' });
+  });
+
+  test('a hashtag of a different program stays in the file and in the list of the person, and the phase never becomes a tag', async () => {
+    const { id, act, tracks, paths, library, sessions, exporter } = await start('words', { ...ONLY_MP3, hidden: false });
+    const commentOf = async (path: string) => parseTag((await previewMp3(path, {})).before).comment();
+    for (const path of paths.slice(0, 2)) {
+      const { before } = await previewMp3(path, {});
+      await replaceTag(path, hashOf(before), parseTag(before).change({ comment: '#vocal' }));
+    }
+    const tags = () => tracks.slice(0, 2).map(({ id: track }) => sessions.person().person.tags[track] ?? library.read().tracks.find((t) => t.id === track)!.tags);
+    for (const phase of ['peak', 'release']) {
+      act({ type: 'phase', ids: tracks.map((t) => t.id), phase });
+      await exporter.run(id);
+      expect(await Promise.all(paths.slice(0, 2).map(commentOf))).toEqual([`#${phase} #deep_house #vocal`, `#${phase} #vocal`]);
+      expect(tags()).toEqual([['deep house', 'vocal'], ['vocal']]);
+      expect(library.read().tracks.flatMap((t) => t.tags)).not.toContain(phase);
+    }
+    // The person removes the word. The undo of the export brings the old file back, but not the word in the list.
+    act({ type: 'tag', ids: [tracks[0].id], tag: 'vocal', on: false, before: {} });
+    const { id: run } = await exporter.run(id);
+    expect(await commentOf(paths[0])).toBe('#release #deep_house');
+    await exporter.undo(run);
+    expect([await commentOf(paths[0]), tags()[0]]).toEqual(['#release #deep_house #vocal', ['deep house']]);
   });
 
   test('with an empty set, only the files of the songs with changed tags change, and no list', async () => {

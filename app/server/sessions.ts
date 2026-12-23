@@ -1,5 +1,7 @@
 import type { FastifyInstance } from 'fastify';
+import type { Said } from '../core/said';
 import { applyToPerson, difference, replay, type PersonChange } from '../core/person';
+import { said } from '../core/said';
 import { apply, describe, EMPTY_SESSION } from '../core/session';
 import type { Action, Changed, PersonLayer, Session, SessionInfo, SessionState, Snapshot } from '../core/types';
 import { isAction, isConsistent } from './actions';
@@ -28,8 +30,11 @@ export interface Sessions {
 
 const KEPT_STEPS = 500;
 
+const labelOf = (label: string): Said | string => (label.startsWith('{') ? (JSON.parse(label) as Said) : label);
+
 interface Step {
   step: number;
+  /** Said as JSON. Steps from before the languages are plain English. */
   label: string;
   state: string;
   /** PersonChange, or null when the step changed only the session. */
@@ -55,17 +60,17 @@ export function createSessions(db: Database): Sessions {
 
   function info(id: number) {
     const row = oneInfo.get(id);
-    if (!row) throw new UserError('This session does not exist. Open a different session.', 404);
+    if (!row) throw new UserError(said('server_session_not_found'), 404);
     return row;
   }
 
   const stateOf = (id: number): SessionState => JSON.parse(stepAt.get(id, info(id).step)!.state);
 
-  function addStep(id: number, label: string, state: SessionState, present: number, person: PersonChange | null = null) {
+  function addStep(id: number, label: Said | string, state: SessionState, present: number, person: PersonChange | null = null) {
     const { newest } = db.prepare<[number], { newest: number | null }>('SELECT MAX(step) AS newest FROM steps WHERE session = ?').get(id)!;
     const step = (newest ?? -1) + 1;
     db.prepare('DELETE FROM steps WHERE session = ? AND step > ?').run(id, present);
-    db.prepare('INSERT INTO steps (session, step, label, state, person, at) VALUES (?, ?, ?, ?, ?, ?)').run(id, step, label, JSON.stringify(state), person && JSON.stringify(person), now());
+    db.prepare('INSERT INTO steps (session, step, label, state, person, at) VALUES (?, ?, ?, ?, ?, ?)').run(id, step, typeof label === 'string' ? label : JSON.stringify(label), JSON.stringify(state), person && JSON.stringify(person), now());
     db.prepare('DELETE FROM steps WHERE session = ? AND step NOT IN (SELECT step FROM steps WHERE session = ? ORDER BY step DESC LIMIT ?)').run(id, id, KEPT_STEPS);
     pointTo.run(step, now(), id);
   }
@@ -73,11 +78,12 @@ export function createSessions(db: Database): Sessions {
   const get = (id: number): Session => {
     const row = info(id);
     const present = stepAt.get(id, row.step)!;
+    const after = stepAfter.get(id, row.step);
     return {
       ...row,
       state: JSON.parse(present.state),
-      undo: stepBefore.get(id, row.step) ? present.label : null,
-      redo: stepAfter.get(id, row.step)?.label ?? null,
+      undo: stepBefore.get(id, row.step) ? labelOf(present.label) : null,
+      redo: after ? labelOf(after.label) : null,
       snapshots: snapshotsOf.all(id).map((s) => ({ ...s, state: JSON.parse(s.state) })),
     };
   };
@@ -85,7 +91,7 @@ export function createSessions(db: Database): Sessions {
   /** The number of the present step, when the browser knows it too. */
   function presentStep(id: number, known: number): number {
     const { step } = info(id);
-    if (step !== known) throw new UserError('This session changed in a different window. Musicky loads the newest state.', 409);
+    if (step !== known) throw new UserError(said('server_session_changed'), 409);
     return step;
   }
 
@@ -124,7 +130,7 @@ export function createSessions(db: Database): Sessions {
       const present = presentStep(id, step);
       const before = stateOf(id);
       const after = apply(before, action);
-      if (!isConsistent(after)) throw new UserError('Musicky cannot make this change. The set stays as it was.');
+      if (!isConsistent(after)) throw new UserError(said('server_edit_rejected'));
       const { person } = layer.read();
       const change = difference(person, applyToPerson(person, action));
       if (after !== before || change) addStep(id, describe(action), after, present, change);
@@ -153,14 +159,14 @@ export function createSessions(db: Database): Sessions {
 
 function wholeNumber(value: unknown): number {
   const n = Number(value);
-  if (!Number.isSafeInteger(n) || n < 0) throw new UserError('Musicky does not understand this request.');
+  if (!Number.isSafeInteger(n) || n < 0) throw new UserError(said('server_bad_request'));
   return n;
 }
 
 function nameFrom(body: unknown): string {
   const name = (body as { name?: unknown } | null)?.name;
-  if (typeof name !== 'string' || !name.trim()) throw new UserError('Write a name.');
-  if (name.trim().length > 200) throw new UserError('This name is too long. Use 200 characters or less.');
+  if (typeof name !== 'string' || !name.trim()) throw new UserError(said('server_name_missing'));
+  if (name.trim().length > 200) throw new UserError(said('server_name_too_long'));
   return name.trim();
 }
 
@@ -181,11 +187,15 @@ export function registerSessions(server: FastifyInstance, sessions: Sessions, ev
   server.get<Request>(session, ({ params }) => sessions.get(wholeNumber(params.id)));
   server.patch<Request>(session, ({ params, body }) => sessions.rename(wholeNumber(params.id), nameFrom(body)));
   server.delete<Request>(session, ({ params }, reply) => {
-    sessions.delete(wholeNumber(params.id));
+    const id = wholeNumber(params.id);
+    const { step } = sessions.get(id);
+    sessions.delete(id);
+    // A second window can have this session open.
+    events.send({ type: 'session', id, step: step + 1 });
     return reply.code(204).send();
   });
   server.post<Request>(`${session}/actions`, ({ params, body }) => {
-    if (!isAction(body?.action)) throw new UserError('Musicky does not understand this change. The session stays as it was.');
+    if (!isAction(body?.action)) throw new UserError(said('server_unknown_edit'));
     return tell(sessions.act(wholeNumber(params.id), body.action, wholeNumber(body.step)));
   });
   server.post<Request>(`${session}/undo`, ({ params, body }) => tell(sessions.undo(wholeNumber(params.id), wholeNumber(body?.step))));

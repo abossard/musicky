@@ -8,8 +8,8 @@ test('draft a set and move a track with a key, also on a small screen, and the o
   const { id } = await newSession(request, `Draft ${Date.now()}`);
   await openStep(page, id, 'build');
   await page.getByRole('slider', { name: 'Length' }).fill('30');
-  await expect(page.getByText(/\d+ songs, \d+:\d\d, from \d+ songs/)).toBeVisible();
-  await page.getByRole('button', { name: 'Draft a set for me' }).click();
+  await expect(page.getByText(/\d+ tracks, \d+:\d\d, from \d+ tracks/)).toBeVisible();
+  await page.getByRole('button', { name: 'Draft set' }).click();
   await page.getByRole('button', { name: 'List', exact: true }).click();
   await expect(rows(page).nth(4)).toBeVisible();
 
@@ -18,6 +18,12 @@ test('draft a set and move a track with a key, also on a small screen, and the o
   await page.keyboard.press('ControlOrMeta+ArrowDown');
   const moved = [second, first, ...rest];
   await expect.poll(async () => (await sessionOf(request, id)).state.set.map((s) => s.id)).toEqual(moved);
+  // A key changes nothing behind a window.
+  await page.getByRole('button', { name: 'Help and keys' }).click();
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect.poll(() => order(page)).toEqual(moved);
   await page.reload();
   await expect.poll(() => order(page)).toEqual(moved);
 });
@@ -27,9 +33,9 @@ test('collected songs go into all phases with one click, a click plays a track, 
   const ids = (await libraryOf(request)).tracks.slice(0, 6).map((t) => t.id);
   await act(request, id, { type: 'add', ids });
   await openStep(page, id, 'build');
-  await page.getByRole('button', { name: 'Put in a good order' }).click();
+  await page.getByRole('button', { name: 'Arrange set' }).click();
   await expect.poll(async () => new Set((await sessionOf(request, id)).state.set.map((s) => s.phase)).size).toBe(5);
-  await expect(page.getByRole('button', { name: 'Put in a good order' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Arrange set' })).toHaveCount(0);
   await page.getByRole('button', { name: 'List', exact: true }).click();
   const deck = page.getByRole('region', { name: 'Deck' });
   const titleOf = (place: number) => rows(page).nth(place).locator('.set-name strong').innerText();
@@ -41,7 +47,7 @@ test('collected songs go into all phases with one click, a click plays a track, 
   await expect(deck.getByRole('heading')).toHaveText(await titleOf(2));
   await expect(deck.getByRole('button', { name: 'Stop' })).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(rows(page).nth(2).getByRole('button', { name: /^Stop the change/ })).toBeVisible();
+  await expect(rows(page).nth(2).getByRole('button', { name: /^Stop the transition/ })).toBeVisible();
   await page.keyboard.press('Space');
-  await expect(deck.getByRole('button', { name: 'Hear' })).toBeVisible();
+  await expect(deck.getByRole('button', { name: 'Preview' })).toBeVisible();
 });

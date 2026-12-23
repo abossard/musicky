@@ -2,6 +2,7 @@
 import type { GridEdit, TrackEdit } from './edits';
 import type { RunState } from './exportRun';
 import type { Link, LinkId } from './graph';
+import type { Said } from './said';
 
 export type TrackId = string;
 
@@ -226,7 +227,8 @@ export const ALL_SONGS = 'all';
 
 /** A row of the pad: tags that answer one question, such as "Voice". Each place has a fixed key. */
 export interface PadRow {
-  name: string;
+  /** Text of the person, or the name that the row has at the start. */
+  name: Said | string;
   /** `PAD_PLACES` places. Null: this place is empty. */
   words: (string | null)[];
 }
@@ -269,7 +271,7 @@ export interface PersonLayer {
 }
 
 /** Each action is one step with undo, also when it changes the layer of the person. `name` says what all the parts do together, for undo. */
-export type Action = OneAction | { type: 'together'; name: string; actions: OneAction[] };
+export type Action = OneAction | { type: 'together'; name: Said; actions: OneAction[] };
 
 export type OneAction =
   | { type: 'scope'; folders: string[] }
@@ -333,8 +335,8 @@ export interface Snapshot {
 export interface Session extends SessionInfo {
   state: SessionState;
   step: number;
-  undo: string | null;
-  redo: string | null;
+  undo: Said | string | null;
+  redo: Said | string | null;
   snapshots: Snapshot[];
 }
 
@@ -343,8 +345,8 @@ export interface Changed {
   session: Session;
   /** What changed in the layer of the person, or null. */
   person: PersonNews | null;
-  /** Undo and redo: what they left as it is, because it changed later. Words that fit into "... stays". Null: nothing. */
-  stays: string | null;
+  /** Undo and redo: what they left as it is, because it changed later. Null: nothing. */
+  stays: Said | string | null;
 }
 
 /** The entries that made this version from the version before. Null: ask for the layer when you have a different version. */
@@ -359,13 +361,13 @@ export interface TrackChange {
   file: string;
   /** The song is not on the route, so it goes to the second list. */
   aside?: true;
-  /** Plain words for each change, such as "3 sections changed by you". */
-  mp3: string[];
-  virtualDj: string[];
+  /** Plain words for each change, such as "3 sections edited by you". A plain text is the hashtags. */
+  mp3: (Said | string)[];
+  virtualDj: Said[];
   /** Why a beat grid of the person does not go to VirtualDJ. */
-  gridStays?: string;
+  gridStays?: Said;
   /** Reason that the track cannot be written, or null. */
-  blocked: string | null;
+  blocked: Said | string | null;
   upToDate: boolean;
 }
 
@@ -400,12 +402,13 @@ export interface Probe {
   id: string;
   track: TrackId;
   title: string;
-  prompt: string;
+  /** A plain text is a question that Musicky does not know. */
+  prompt: Said | string;
   question: 'yesno' | 'ab' | 'label' | 'locate';
   kind: string;
   bar: number | null;
   confidence: number | null;
-  options: { value: string; label: string }[];
+  options: { value: string; label: Said | string }[];
   /** The person can name a bar: the answer is "bar:<n>". */
   tap: boolean;
   /** `clickShift`: only for questions about the beat grid. The strong click is this number of beats after bar 1. */
@@ -441,9 +444,10 @@ export interface JobStatus {
   running: boolean;
   /** 0 to 1, or null when the job cannot tell. */
   progress: number | null;
-  message: string;
+  /** A plain text is empty, or it comes from a program. */
+  message: Said | string;
   failed: boolean;
-  log: string[];
+  log: (Said | string)[];
 }
 
 /** The folders that the person chose, and the ones inside them that are out again. `folderChoice.ts` has the rule. */
@@ -485,4 +489,4 @@ export type ServerEvent =
   | ({ type: 'online' } & OnlineState)
   /** The fine curves of this track are ready. */
   /** The full waveform of a track is ready, or there is a problem. */
-  | { type: 'wave'; id: TrackId; problem?: string };
+  | { type: 'wave'; id: TrackId; problem?: Said | string };

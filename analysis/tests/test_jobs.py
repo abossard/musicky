@@ -9,6 +9,7 @@ import time
 import pytest
 
 from edm_analysis.jobs import LOCK_FILE, LOG_LINES, TRACE_LINES, JobRefused, Jobs
+from edm_analysis.said import said
 
 STUB = """
 import json, signal, sys, time
@@ -75,7 +76,7 @@ def test_stop_ends_a_job_and_the_next_one_can_start(jobs, name):
         jobs.start("map")
     jobs.stop()
     ended = wait(jobs)
-    assert not ended["failed"] and "stopped" in ended["message"]
+    assert not ended["failed"] and ended["message"] == said("analysis_job_stopped")
     assert jobs.start("map")["running"] and not wait(jobs)["failed"]
 
 

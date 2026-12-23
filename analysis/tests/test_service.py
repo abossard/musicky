@@ -11,6 +11,7 @@ import pytest
 
 from edm_analysis import rounds
 from edm_analysis.jobs import LOCK_FILE
+from edm_analysis.said import said
 
 from test_candidates import _doc
 
@@ -77,14 +78,14 @@ def test_a_wrong_request_changes_nothing_and_says_why(service, path, body, heade
     ask, out = service
     before = ask("/round")
     code, error = ask(path, body, **headers)
-    assert code == status and error["message"].endswith(".")
+    assert code == status and error["message"]["say"]
     assert ask("/round") == before and ask("/job")[1]["job"] is None
 
 
 @pytest.mark.parametrize("job,folder,failed,message", [
-    ("analyze", True, True, "There are no MP3 files in this folder."),
-    ("round", False, True, "Round 1 still has 1 open question. Answer the rest first."),
-    ("map", False, False, "The sound map is ready. It has 1 track."),
+    ("analyze", True, True, said("analysis_no_mp3s")),
+    ("round", False, True, said("analysis_round_open", round=1, count=1)),
+    ("map", False, False, said("analysis_map_ready", count=1)),
 ])
 def test_a_job_runs_to_its_end(service, tmp_path, job, folder, failed, message):
     ask, out = service

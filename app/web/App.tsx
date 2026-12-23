@@ -1,5 +1,4 @@
 import type { ComponentType } from 'react';
-import { count } from '../core/session';
 import { Artists } from './artist';
 import { Deck } from './Deck';
 import { Header } from './Header';
@@ -12,6 +11,7 @@ import { Check } from './views/Check';
 import { Collect } from './views/Collect';
 import { Explore } from './views/Explore';
 import { Export } from './views/Export';
+import { m } from './words';
 
 const CONTENT: Record<View, ComponentType> = { collect: Collect, explore: Explore, check: Check, build: Build, export: Export };
 
@@ -30,7 +30,7 @@ export function App() {
           <Safe><Deck /></Safe>
         </>
       ) : (
-        <p style={{ padding: 40 }}>{status === 'loading' ? 'Musicky loads your library.' : 'Musicky cannot load the library. Look at the message, then reload the page.'}</p>
+        <p style={{ padding: 40 }}>{status === 'loading' ? m.app_loading() : m.app_load_failed()}</p>
       )}
       <Notice />
     </div>
@@ -41,7 +41,7 @@ export function App() {
 function Notice() {
   const notice = useNotice();
   const unsaved = useStore((s) => s.unsaved);
-  const { text, failed } = notice ?? { text: `Musicky does not answer. ${count(unsaved, 'change is', 'changes are')} not saved yet. This page tries again.`, failed: true };
+  const { text, failed } = notice ?? { text: m.app_unsaved({ count: unsaved }), failed: true };
   if (!notice && !unsaved) return null;
   return <div className={`notice${failed ? ' failed' : ''}`} role={failed ? 'alert' : 'status'}>{text}</div>;
 }

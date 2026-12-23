@@ -5,6 +5,7 @@ import type { JobStatus, Library, OnlineState, Person, ServerEvent, Session, Ses
 import { api } from './api';
 import { attempt, notify } from './notice';
 import { createSaving } from './saving';
+import { m, textOf } from './words';
 
 /* The one door to the state. It has more functions than other modules, because each view reads the state and acts here, and nowhere else. */
 
@@ -112,20 +113,21 @@ export const lookAt = (change: State['change']) => update({ change });
 
 /* The work of the person */
 
-const saving = createSaving({ onWork: (session, person, unsaved) => update({ session, person, unsaved }), onNews: notify });
+const saving = createSaving({ onWork: (session, person, unsaved) => update({ session, person, unsaved }), onNews: notify, onGone: () => void show(nextSession) });
 
 /** The one way to change the session and the layer of the person. The screen shows it at once, and it is one step with undo. */
 export const act = saving.act;
 
 /** The change can be in a view that is not open, so a message names it. */
-async function step(done: string, work: Parameters<typeof saving.step>[0]) {
+async function step(way: 'undo' | 'redo', work: Parameters<typeof saving.step>[0]) {
   const result = await attempt(() => saving.step(work));
   if (!result?.moved) return;
-  const name = done === 'Undone' ? state.session.redo : state.session.undo;
-  notify(`${done}: ${name}.${result.stays ? ` A later change stays: ${result.stays}.` : ''}`);
+  const name = textOf((way === 'undo' ? state.session.redo : state.session.undo) ?? '');
+  const done = way === 'undo' ? m.core_undone({ name }) : m.core_redone({ name });
+  notify([done, ...(result.stays ? [textOf(result.stays)] : [])].join(' '));
 }
-export const undo = () => step('Undone', ({ id, step }) => api.undo(id, step));
-export const redo = () => step('Redone', ({ id, step }) => api.redo(id, step));
+export const undo = () => step('undo', ({ id, step }) => api.undo(id, step));
+export const redo = () => step('redo', ({ id, step }) => api.redo(id, step));
 
 const SESSION_KEY = 'musicky.session';
 
@@ -137,6 +139,11 @@ const show = (find: () => Promise<Session>) =>
   });
 const change = (work: (session: Session) => Promise<Session>) => attempt(() => saving.change(work));
 
+async function nextSession() {
+  const [next] = await api.sessions();
+  return next ? api.session(next.id) : api.createSession(m.core_first_session());
+}
+
 /** The sessions and their snapshots. Rename and snapshots belong to the open session. */
 export const sessions = {
   open: (id: number) => show(() => api.session(id)),
@@ -144,8 +151,7 @@ export const sessions = {
   delete: (id: number) =>
     show(async () => {
       await api.deleteSession(id);
-      const [next] = await api.sessions();
-      return next ? api.session(next.id) : api.createSession('First session');
+      return nextSession();
     }),
   rename: (name: string) => change(({ id }) => api.renameSession(id, name)),
   saveSnapshot: (name: string) => change(({ id }) => api.saveSnapshot(id, name)),
@@ -159,7 +165,7 @@ export async function start() {
     const [library, sessions] = await Promise.all([api.library(), api.sessions()]);
     const wanted = Number(localStorage.getItem(SESSION_KEY));
     const known = sessions.find((s) => s.id === wanted) ?? sessions[0];
-    await saving.open(() => (known ? api.session(known.id) : api.createSession('First session')));
+    await saving.open(() => (known ? api.session(known.id) : api.createSession(m.core_first_session())));
     const last = library.tracks.find((t) => t.id === localStorage.getItem(TRACK_KEY));
     update({ library, sessions: known ? sessions : await api.sessions(), status: 'ready', ...(!library.tracks.length && { view: 'collect' as const }), current: last?.id ?? state.session.state.set[0]?.id ?? library.tracks[0]?.id ?? null });
     listen();
@@ -171,12 +177,15 @@ export async function start() {
 
 function listen() {
   const events = new EventSource('/api/events');
-  events.onopen = () => void saving.onSessionNews();
+  events.onopen = () => {
+    void saving.onSessionNews();
+    dispatchEvent(new Event('musicky:connected'));
+  };
   events.onmessage = (message) => {
     const event = JSON.parse(message.data) as ServerEvent;
     switch (event.type) {
       case 'job':
-        if (state.job?.running && !event.job.running) notify(event.job.message, event.job.failed);
+        if (state.job?.running && !event.job.running) notify(textOf(event.job.message), event.job.failed);
         return update({ job: event.job });
       case 'session':
         return void saving.onSessionNews(event);

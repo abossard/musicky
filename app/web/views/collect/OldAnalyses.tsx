@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { count } from '../../../core/session';
 import type { TrackId } from '../../../core/types';
 import { api } from '../../api';
 import { attempt } from '../../notice';
 import { useStore } from '../../store';
+import { m } from '../../words';
 import './OldAnalyses.css';
+import { songLine } from './summary';
 import { analysisTime } from './time';
 
 /** One line for the tracks with an old analysis that has errors. The person can take single tracks out, and starts the new analysis. */
@@ -22,11 +23,11 @@ export function OldAnalyses() {
       <details className="problem">
         <summary>
           <span>
-            {count(old.length, 'track has', 'tracks have')} an old analysis with errors
-            <small>{chosen.length > 0 && `${analysisTime(chosen.length, seconds)}. `}QLC+ reads the same files.</small>
+            {m.collect_old_title({ count: old.length })}
+            <small>{chosen.length > 0 && <>{analysisTime(chosen.length, seconds)} </>}{m.collect_old_qlc()}</small>
           </span>
         </summary>
-        <p className="dim">The beats or the bars of these tracks are wrong. A new analysis repairs them. You can stop it and go on later. Musicky keeps a copy of each old analysis, and your answers and changes stay.</p>
+        <p className="dim">{m.collect_old_text()}</p>
         <ul className="scroll">
           <li>
             <label className="check">
@@ -38,14 +39,14 @@ export function OldAnalyses() {
                 }}
                 onChange={() => setOut(new Set(chosen.length === old.length ? old.map((track) => track.id) : []))}
               />
-              All tracks
+              {m.collect_all_tracks()}
             </label>
           </li>
           {old.map(({ id, artist, title, folder, file }) => (
             <li key={id}>
               <label className="check" title={file}>
                 <input type="checkbox" checked={!out.has(id)} onChange={() => toggle(id)} />
-                <span className="cut">{artist ? `${artist} - ${title}` : title}</span>
+                <span className="cut">{songLine(artist, title)}</span>
                 <small>{folder}</small>
               </label>
             </li>
@@ -53,7 +54,7 @@ export function OldAnalyses() {
         </ul>
       </details>
       <button disabled={busy || !chosen.length} onClick={() => void attempt(() => api.startJob('repair', { tracks: chosen.map((track) => track.id) }))}>
-        {chosen.length > 0 && chosen.length < old.length ? `Analyze ${chosen.length} again` : old.length === 1 ? 'Analyze it again' : 'Analyze them again'}
+        {chosen.length > 0 && chosen.length < old.length ? m.collect_old_analyze_some({ count: chosen.length }) : m.collect_old_analyze_all({ count: old.length })}
       </button>
     </div>
   );

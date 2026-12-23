@@ -2,6 +2,7 @@ import { open, readFile, realpath, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { shownTrack, taggedOutside } from '../core/layers';
+import { said, type Said } from '../core/said';
 import { routeOf } from '../core/session';
 import { analysisOn, VIRTUALDJ_GRID } from '../core/edits';
 import { canUndo, nextRun, type Failure, type RunEvent, type RunState } from '../core/exportRun';
@@ -12,13 +13,14 @@ import type { Config } from './config';
 import type { Database } from './database';
 import { describeTrack, hashtagsOf, type Mp3News } from './exportPlan';
 import { ChangedError, hashOf, isOnlyInCloud } from './files';
+import { createFileWords } from './fileWords';
 import { createForeignTags } from './foreignTags';
 import { makeHiddenTag, type FinalAnalysis } from './hiddenTag';
 import type { LibraryStore } from './library';
 import { previewMp3, readMp3Info, type Mp3Change } from './mp3';
 import { sectionCues } from './sectionCues';
 import type { Sessions } from './sessions';
-import { UserError } from './userError';
+import { saidOf, UserError } from './userError';
 import { hasVirtualDj, isVirtualDjOpen, planVirtualDj, withoutExport, type OwnSongs, type OwnWork, type SongWish, type VirtualDjPlan } from './virtualdj';
 
 /** Writes the set of a session to the MP3 files and to VirtualDJ, and the changed tags of all other songs to their files. It can take each write back. */
@@ -35,11 +37,13 @@ export interface Exporter {
 
 /** One track, ready to write. */
 interface Item {
-  track: Pick<Track, 'id' | 'file' | 'duration'>;
+  track: Pick<Track, 'id' | 'file' | 'duration' | 'artist' | 'title' | 'tags'>;
   aside: boolean;
-  blocked: string | null;
+  blocked: Said | string | null;
+  /** The real path, also when the file is not there now. Null when the track is not in the library. */
+  place: string | null;
   /** Null when the track is blocked. */
-  ready: { change: Mp3Change; news: Mp3News; song: SongWish; isResized: boolean } | null;
+  ready: { change: Mp3Change; news: Mp3News; song: SongWish; phase: string; isResized: boolean } | null;
 }
 
 interface Prepared {
@@ -75,16 +79,16 @@ const KEPT_RUNS = 30;
 const KEPT_DAYS = 30;
 const DAY = 24 * 3600 * 1000;
 
-const IN_CLOUD = 'The file is only in the cloud. Download it first.';
-const REASONS: Record<string, string> = {
-  ENOENT: 'The file is not at its place.',
-  EACCES: 'macOS does not let Musicky change this file.',
-  EPERM: 'macOS does not let Musicky change this file.',
-  ENOSPC: 'The disk is full.',
+const IN_CLOUD = said('server_file_in_cloud');
+const REASONS: Record<string, Said> = {
+  ENOENT: said('server_file_not_found'),
+  EACCES: said('server_file_not_editable'),
+  EPERM: said('server_file_not_editable'),
+  ENOSPC: said('server_disk_full'),
   ETIMEDOUT: IN_CLOUD,
   EDEADLK: IN_CLOUD,
 };
-const reasonOf = (error: unknown) => REASONS[(error as NodeJS.ErrnoException).code ?? ''] ?? (error as Error).message;
+const reasonOf = (error: unknown) => REASONS[(error as NodeJS.ErrnoException).code ?? ''] ?? saidOf(error);
 
 const isSameGrid = (a: Pick<Grid, 'period' | 'firstDownbeat'>, b: typeof a) => a.period === b.period && a.firstDownbeat === b.firstDownbeat;
 
@@ -102,6 +106,9 @@ async function forEach<T, R>(items: T[], work: (item: T) => Promise<R>): Promise
   return results;
 }
 
+/** The real path of a file. When the file is away, its folder can still be there. */
+const realPlace = (path: string) => realpath(path).catch(() => realpath(dirname(path)).then((folder) => join(folder, basename(path)), () => path));
+
 export function createExporter(db: Database, config: Config, library: LibraryStore, sessions: Sessions): Exporter {
   const ownCues = db.prepare<[TrackId], OwnWork['cues'][number]>('SELECT name, time FROM own_cues WHERE track = ?');
   const addOwnCue = db.prepare('INSERT OR IGNORE INTO own_cues (track, name, time) VALUES (?, ?, ?)');
@@ -115,6 +122,7 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
   const addRun = db.prepare('INSERT INTO export_runs (session, at, list, more, state, backup) VALUES (?, ?, ?, ?, ?, ?)');
   const setState = db.prepare('UPDATE export_runs SET state = ? WHERE id = ?');
   const ownTags = createForeignTags(db);
+  const fileWords = createFileWords(db);
 
   const songsHash = (songs: string[]) => hashOf(Buffer.from(songs.join('\n')));
   const ownWork = (id: TrackId): OwnWork => ({ cues: ownCues.all(id), grids: ownGrids.all(id) });
@@ -152,7 +160,7 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
 
   let working: Promise<unknown> | null = null;
   async function alone<T>(work: () => Promise<T>): Promise<T> {
-    if (working) throw new UserError('Musicky still writes an export. Wait until it is complete.', 409);
+    if (working) throw new UserError(said('server_export_running'), 409);
     try {
       const result = tidied.then(work);
       working = result;
@@ -167,7 +175,7 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
     readFile(join(config.analysisDir, 'final', `${id}.json`), 'utf8')
       .then((text) => JSON.parse(text))
       .catch(() => {
-        throw new Error('The analysis of this track is not complete. Analyse it again.');
+        throw new UserError(said('server_analysis_incomplete'), 500);
       });
 
   function lookAround(): Around {
@@ -186,11 +194,12 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
   async function prepareTrack({ id, ...item }: Omit<SetItem, 'phase'> & { phase?: string }, { source, shown, links, person }: Around, targets: ExportTargets, at: Date): Promise<Item> {
     const aside = item.aside === true;
     const track = shown.get(id);
-    if (!track) return { track: { id, file: id, duration: 0 }, aside, blocked: 'This track is not in the library.', ready: null };
+    if (!track) return { track: { id, file: id, duration: 0, artist: '', title: id, tags: [] }, aside, blocked: said('server_track_unknown'), place: null, ready: null };
+    const place = await realPlace(library.pathOf(id));
     try {
-      const path = await realpath(library.pathOf(id));
+      const path = await realpath(place);
       const state = await stat(path);
-      if (isOnlyInCloud(state)) throw new Error(IN_CLOUD);
+      if (isOnlyInCloud(state)) throw new UserError(IN_CLOUD, 500);
       const edit = person.edits[id];
       const original = source.get(id)!;
       const phase = item.phase ?? (await readMp3Info(path)).hidden?.phase ?? '';
@@ -204,55 +213,64 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
         track,
         aside,
         blocked: null,
+        place,
         ready: {
           change,
+          phase,
           isResized: before.length !== after.length,
           news: { changed, old, fresh: hidden, hashtags, original: analysisOn(grid, original).sections, isGridKept: grid.by != null && grid.by !== VIRTUALDJ_GRID && edit?.grid?.source !== 'virtualdj' && isSameGrid(original.grid, grid) },
           song: { path, size: state.size - before.length + after.length, artist, title, duration, cues: sectionCues(grid, sections), grid: grid.by && grid.by !== VIRTUALDJ_GRID ? grid : null, aside, own: ownWork(id) },
         },
       };
     } catch (error) {
-      return { track, aside, blocked: reasonOf(error), ready: null };
+      return { track, aside, blocked: reasonOf(error), place, ready: null };
     }
   }
 
   async function prepare(session: number, at: Date): Promise<Prepared> {
     const { name, state } = sessions.get(session);
     const { targets, set } = state;
+    // A different program can have changed the hashtags of a file since the last look.
+    await library.refresh();
     const around = lookAround();
     const items = await forEach([...routeOf(set), ...set.filter((item) => item.aside)], (item) => prepareTrack(item, around, targets, at));
     const others = targets.outside === false ? [] : taggedOutside([...around.source.values()], set, around.person);
     const outside = await forEach(others, ({ id }) => prepareTrack({ id }, around, targets, at));
 
-    const ready = items.filter((item) => item.ready);
+    // A song that Musicky cannot write now keeps its place in the list.
+    const listed = items.filter((item) => item.place != null);
+    const wishFor = ({ track: { artist, title, duration }, aside, place, ready }: Item): SongWish =>
+      ready?.song ?? { path: place!, size: 0, artist, title, duration, cues: [], grid: null, aside, own: { cues: [], grids: [] }, isBlocked: true };
     const isOurList = (list: string, songs: string[]) => ownList.get(session, list, songsHash(songs)) != null;
     const resized = outside.flatMap(({ ready }) => (ready?.isResized ? [ready.song] : []));
-    // An empty set does not empty the list of an earlier write.
-    const virtualDj = planVirtualDj(config.virtualDjDir, { name, songs: ready.map((item) => item.ready!.song), resized, targets: { ...targets, list: targets.list && set.length > 0 }, isOurList, now: at });
+    // A set without a song that Musicky can write does not change the list of an earlier write.
+    const virtualDj = planVirtualDj(config.virtualDjDir, { name, songs: listed.map(wishFor), resized, targets: { ...targets, list: targets.list && items.some((item) => item.ready) }, isOurList, now: at });
     const describe = (item: Item, song?: VirtualDjPlan['songs'][number]) =>
       describeTrack({ track: item.track, aside: item.aside, blocked: item.blocked, mp3: item.ready?.news ?? null, virtualDj: song, cues: item.ready?.song.cues.length ?? 0 });
-    const changes = items.map((item) => describe(item, virtualDj.songs[ready.indexOf(item)]));
+    const changes = items.map((item) => describe(item, item.ready ? virtualDj.songs[listed.indexOf(item)] : undefined));
     const { route: main, more } = virtualDj;
     const plan: ExportPlan = { changes, outside: outside.map((item) => describe(item)), list: main.name, more: more.songs.length ? more.name : null, virtualDj: !hasVirtualDj(config.virtualDjDir) ? 'absent' : (await isVirtualDjOpen()) ? 'open' : 'closed' };
     return { plan, targets, items, outside, virtualDj };
   }
 
-  async function writeTrack(folder: string, { track: { id }, blocked, ready }: Item): Promise<void> {
-    if (!ready) throw new Error(blocked!);
-    const { change, news, song } = ready;
+  async function writeTrack(folder: string, { track, blocked, ready }: Item): Promise<void> {
+    if (!ready) throw new UserError(blocked!, 500);
+    const { change, news, song, phase } = ready;
+    const { id } = track;
     if (!news.changed.length) return;
     if (news.fresh) ownTags.remember(id, news.fresh.written);
+    if (change.tags) fileWords.write(id, phase, track.tags);
     const { before, after } = await previewMp3(song.path, change);
     await writeWithBackup(folder, { id, path: song.path, part: 'tag', before, after });
   }
 
   /** Remembers its work first. So Musicky knows it again, also when the write stops in the middle. */
   async function writeVirtualDj(folder: string, session: number, { targets, items, virtualDj }: Prepared): Promise<void> {
-    if (await isVirtualDjOpen()) throw new Error('VirtualDJ was opened during the export, so its files did not change.');
+    if (await isVirtualDjOpen()) throw new UserError(said('server_virtualdj_opened'), 500);
     db.transaction(() => {
-      items.filter((item) => item.ready).forEach(({ track: { id }, ready }, i) => {
+      items.filter((item) => item.place != null).forEach(({ track: { id }, ready }, i) => {
         const { grid } = virtualDj.songs[i];
-        if (targets.cues) ready!.song.cues.forEach((cue) => addOwnCue.run(id, cue.name, cue.time));
+        if (targets.cues) ready?.song.cues.forEach((cue) => addOwnCue.run(id, cue.name, cue.time));
         if (grid) addOwnGrid.run(id, grid.fresh.period, grid.fresh.phase);
       });
       if (targets.list && items.length) [virtualDj.route, virtualDj.more].forEach(({ name, songs }) => addOwnList.run(session, name, songsHash(songs)));
@@ -279,9 +297,10 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
     return runs().find((run) => run.id === id)!;
   }
 
-  /** The songs with work of Musicky, by real path, with the size that the files have now. */
-  async function ownSongs(): Promise<OwnSongs> {
+  /** The songs with work of Musicky and the songs of this export, by real path, with the size that the files have now. */
+  async function ownSongs(entries: Entry[]): Promise<OwnSongs> {
     const songs: OwnSongs = new Map();
+    for (const { path, part } of entries) if (part === 'tag') await stat(path).then(({ size }) => songs.set(path, { cues: [], grids: [], size }), () => null);
     for (const id of tracksWithOwnWork.all()) {
       const path = library.read().tracks.some((t) => t.id === id) && (await realpath(library.pathOf(id)).catch(() => null));
       if (path) songs.set(path, { ...ownWork(id), size: (await stat(path)).size });
@@ -291,7 +310,7 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
 
   async function takeBack(row: RunRow): Promise<ExportRun> {
     const entries = await readBackup(row.backup);
-    if (entries.some((e) => e.part === 'file') && (await isVirtualDjOpen())) throw new UserError('VirtualDJ is open. Close it, then undo the export.', 409);
+    if (entries.some((e) => e.part === 'file') && (await isVirtualDjOpen())) throw new UserError(said('server_close_virtualdj_to_undo'), 409);
     const lists = [row.list, row.more].filter((name) => name != null);
     const attempt = async (entry: Entry): Promise<Failure[]> => {
       try {
@@ -299,11 +318,11 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
         return [];
       } catch (error) {
         if (error instanceof ChangedError && entry.part === 'file') {
-          const songs = await ownSongs();
+          const songs = await ownSongs(entries);
           if (await repair(row.backup, entry, (now, before) => withoutExport(entry.path, now, before, lists, songs))) return [];
         }
-        const name = entry.part === 'file' ? `"${basename(entry.path)}"` : 'The file';
-        return [{ id: entry.id, reason: error instanceof ChangedError ? `${name} changed after the export, so it stays as it is.` : reasonOf(error) }];
+        const edited = entry.part === 'file' ? said('server_list_edited_after_export', { name: basename(entry.path) }) : said('server_file_edited_after_export');
+        return [{ id: entry.id, reason: error instanceof ChangedError ? edited : reasonOf(error) }];
       }
     };
     const failed = (await forEach(entries.filter((e) => e.part === 'tag'), attempt)).flat();
@@ -321,17 +340,17 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
         const at = new Date();
         const prepared = await prepare(session, at);
         const { plan, targets } = prepared;
-        if (plan.virtualDj === 'open' && (targets.cues || targets.list || targets.grids)) throw new UserError('VirtualDJ is open. Close it, or write only to the MP3 files.', 409);
+        if (plan.virtualDj === 'open' && (targets.cues || targets.list || targets.grids)) throw new UserError(said('server_close_virtualdj'), 409);
         const changes = [...plan.changes, ...plan.outside];
-        if (changes.every((c) => c.upToDate)) throw new UserError(changes.length ? 'All files are up to date.' : 'The set has no tracks.', 409);
+        if (changes.every((c) => c.upToDate)) throw new UserError(changes.length ? said('server_up_to_date') : said('server_empty_set'), 409);
         return write(session, at, prepared);
       }),
     runs,
     undo: (id) =>
       alone(async () => {
         const run = runs().find((r) => r.id === id);
-        if (!run) throw new UserError('This export does not exist.', 404);
-        if (!run.canUndo) throw new UserError(run.state.is === 'undone' ? 'This export is not in the files any more.' : 'Undo the newer export first.', 409);
+        if (!run) throw new UserError(said('server_export_unknown'), 404);
+        if (!run.canUndo) throw new UserError(run.state.is === 'undone' ? said('server_already_undone') : said('server_undo_newer_first'), 409);
         return takeBack(allRuns.all().find((row) => row.id === id)!);
       }),
     idle: async () => void (await (working ?? tidied).catch(() => {})),

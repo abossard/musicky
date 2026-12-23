@@ -1,10 +1,10 @@
 import { IconChevronDown, IconChevronRight, IconPlus, IconX } from '@tabler/icons-react';
 import { useState } from 'react';
-import { count } from '../../../core/session';
 import type { Track, TrackId } from '../../../core/types';
 import { Cover } from '../../Cover';
 import { act } from '../../store';
 import { Numbers } from './Numbers';
+import { listOf, m } from '../../words';
 
 interface AsideLineProps {
   phase: string;
@@ -22,19 +22,19 @@ export function AsideLine({ phase, songs, focus, onSong }: AsideLineProps) {
       <div role="gridcell">
         <button className="quiet aside-line" aria-expanded={open} onClick={() => setOpen(!open)}>
           <Icon size={16} stroke={1.75} />
-          <small className="cut">{count(songs.length, 'song')} aside{!open && `: ${songs.map((s) => s.track?.title ?? 'not in the library').join(', ')}`}</small>
+          <small className="cut">{open ? m.build_crate_count({ count: songs.length }) : m.build_crate_titles({ count: songs.length, titles: listOf(songs.map((s) => s.track?.title ?? m.build_not_in_library())) })}</small>
         </button>
         {open && (
-          <ul aria-label={`Songs aside in ${phase}`}>
+          <ul aria-label={m.build_crate_of_phase({ phase })}>
             {songs.map(({ id, track }) => (
               <li key={id} data-focus={focus === id || undefined}>
                 <button className="quiet aside-song" onClick={() => onSong(id)}>
                   {track ? <Cover id={id} size={32} /> : <span />}
-                  <span className="cut">{track?.title ?? 'This song is not in the library'} <small>{track?.artist}</small></span>
+                  <span className="cut">{track?.title ?? m.build_track_not_in_library()} <small>{track?.artist}</small></span>
                   <span className="aside-numbers">{track && <Numbers track={track} />}</span>
                 </button>
-                <button className="quiet icon" onClick={() => act({ type: 'aside', ids: [id], aside: false })} aria-label={`Put ${track?.title ?? 'the song'} on the route`} title="Put on the route"><IconPlus size={18} stroke={1.75} /></button>
-                <button className="quiet icon" onClick={() => act({ type: 'remove', ids: [id] })} aria-label={`Remove ${track?.title ?? 'the song'} from the set`} title="Remove from the set"><IconX size={18} stroke={1.75} /></button>
+                <button className="quiet icon" onClick={() => act({ type: 'aside', ids: [id], aside: false })} aria-label={track ? m.build_move_named_into_set({ title: track.title }) : m.build_move_into_set()} title={m.build_move_into_set()}><IconPlus size={18} stroke={1.75} /></button>
+                <button className="quiet icon" onClick={() => act({ type: 'remove', ids: [id] })} aria-label={track ? m.explore_remove_title({ title: track.title }) : m.build_remove_from_set()} title={m.build_remove_from_set()}><IconX size={18} stroke={1.75} /></button>
               </li>
             ))}
           </ul>

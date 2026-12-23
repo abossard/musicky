@@ -1,6 +1,7 @@
 import type { Reason } from '../../../../core/reasons';
 import type { Point } from '../../../gestures';
 import type { Size } from './camera';
+import { textOf } from '../../../words';
 
 export interface TagText {
   title: string;
@@ -33,7 +34,7 @@ export function createTag(element: HTMLElement): Tag {
       const now = JSON.stringify(text);
       if (now !== shown) {
         shown = now;
-        element.replaceChildren(line('strong', text.title), ...(text.reasons ?? []).map((r) => line('span', r.text, r.grade)), ...(text.more ?? []).map((m) => line('small', m)));
+        element.replaceChildren(line('strong', text.title), ...(text.reasons ?? []).map((r) => line('span', textOf(r.text), r.grade)), ...(text.more ?? []).map((m) => line('small', m)));
       }
       element.hidden = false;
       // The size of the text is not known here, because a gesture reads no layout. So the text is above or below the pointer by a part of its own height.

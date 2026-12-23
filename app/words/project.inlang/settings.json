@@ -1,0 +1,22 @@
+{
+  "$schema": "https://inlang.com/schema/project-settings",
+  "baseLocale": "en",
+  "locales": ["en"],
+  "telemetry": "off",
+  "modules": ["../../node_modules/@inlang/plugin-icu1/dist/index.js"],
+  "plugin.inlang.icu-messageformat-1": {
+    "pathPattern": [
+      "./{locale}/app.json",
+      "./{locale}/deck.json",
+      "./{locale}/explore.json",
+      "./{locale}/artist.json",
+      "./{locale}/build.json",
+      "./{locale}/collect.json",
+      "./{locale}/check.json",
+      "./{locale}/export.json",
+      "./{locale}/core.json",
+      "./{locale}/server.json",
+      "./{locale}/analysis.json"
+    ]
+  }
+}

@@ -1,8 +1,8 @@
-import { count } from '../../../../core/session';
 import { DIM, GROUND, INK } from '../../../draw/strip';
 import { toScreen, type Camera, type Size } from './camera';
 import type { Content } from './content';
 import type { Layout } from './layout';
+import { m } from '../../../words';
 
 const COLOUR = { bad: '#ff8a75', way: '#2b3a42', edge: '#413d34' };
 const BODY = '"Sofia Sans Variable", sans-serif';
@@ -48,7 +48,7 @@ export function drawNames(g: CanvasRenderingContext2D, size: Size, camera: Camer
       halo(g, capital(area.phase), 12, y, landing && landing !== area.phase ? DIM : INK);
       const width = g.measureText(capital(area.phase)).width;
       g.font = `400 14px ${BODY}`;
-      const songs = area.songs ? count(area.songs, 'song') : 'empty';
+      const songs = area.songs ? m.app_tracks({ count: area.songs }) : m.build_empty();
       halo(g, songs, 20 + width, y + 1, DIM);
       if (from > 0 && hasChip(i)) waysChip(g, waysInto[i], isLinked, 32 + width + g.measureText(songs).width, y, 'left');
     });
@@ -57,7 +57,7 @@ export function drawNames(g: CanvasRenderingContext2D, size: Size, camera: Camer
     g.font = `600 14px ${BODY}`;
     g.textAlign = 'left';
     g.fillStyle = DIM;
-    g.fillText('Energy', 10, size.height - 11);
+    g.fillText(m.explore_measure_energy(), 10, size.height - 11);
     g.textAlign = 'center';
     for (const band of layout.bands) {
       const { x } = toScreen(camera, { t: 0, e: (band.from + band.to) / 2 });
@@ -84,7 +84,7 @@ export function drawNames(g: CanvasRenderingContext2D, size: Size, camera: Camer
     const start = Math.max(chips[i]?.right ?? from, CORNER);
     const end = Math.min(chips[i + 1]?.left ?? to, size.width);
     const name = capital(area.phase);
-    const songs = area.songs ? count(area.songs, 'song') : 'empty';
+    const songs = area.songs ? m.app_tracks({ count: area.songs }) : m.build_empty();
     g.font = nameFont;
     const nameWidth = g.measureText(name).width;
     g.font = `400 14px ${BODY}`;
@@ -114,7 +114,7 @@ export function drawNames(g: CanvasRenderingContext2D, size: Size, camera: Camer
 
   g.font = `600 14px ${BODY}`;
   g.textAlign = 'left';
-  halo(g, 'Energy', 8, 48, DIM);
+  halo(g, m.explore_measure_energy(), 8, 48, DIM);
   for (const band of layout.bands) {
     const { y } = toScreen(camera, { t: 0, e: (band.from + band.to) / 2 });
     // The number of the highest band stays below the word.
@@ -126,7 +126,7 @@ export function drawNames(g: CanvasRenderingContext2D, size: Size, camera: Camer
 /** The number of ways into a phase. With `warns`, a thin place has the warning colour. In a tight space, only the number shows. */
 function waysChip(g: CanvasRenderingContext2D, ways: number, warns: boolean, x: number, y: number, align: 'center' | 'left', isTight = false): { left: number; right: number } {
   g.font = `700 14px ${BODY}`;
-  const text = isTight ? String(ways) : count(ways, 'way');
+  const text = isTight ? String(ways) : m.build_link_count({ count: ways });
   const width = g.measureText(text).width + 14;
   const left = align === 'left' ? x : x - width / 2;
   g.beginPath();

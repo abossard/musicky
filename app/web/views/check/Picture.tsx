@@ -5,6 +5,7 @@ import type { Span } from '../../draw/span';
 import { watchGestures, type Point } from '../../gestures';
 import { player } from '../../player';
 import { useCurve } from '../../trackCurve';
+import { m } from '../../words';
 import { createWave, type Wave } from '../../wave';
 import { answeredBar, excerptBars, markBar, shownBars, visibleSections } from './probe';
 
@@ -91,11 +92,11 @@ export function Picture({ probe, track, playing, onBar }: PictureProps) {
   const target = probe.tap && {
     role: 'slider',
     tabIndex: 0,
-    'aria-label': 'Bar where it starts. Use the left and right keys, then Enter',
+    'aria-label': m.check_start_bar(),
     'aria-valuemin': from + 1,
     'aria-valuemax': to,
     'aria-valuenow': cursor + 1,
-    'aria-valuetext': `Bar ${cursor + 1}`,
+    'aria-valuetext': m.check_bar({ bar: cursor + 1 }),
     onKeyDown: keys,
     onBlur: () => setPointed(null),
     onPointerMove: point,
@@ -103,7 +104,7 @@ export function Picture({ probe, track, playing, onBar }: PictureProps) {
   };
   return (
     <div ref={box} className="excerpt" data-tap={probe.tap} {...target}>
-      <canvas ref={canvas} role="img" aria-label={`Bars ${from + 1} to ${to} of ${track.title}`} />
+      <canvas ref={canvas} role="img" aria-label={m.check_bars({ from: from + 1, to, title: track.title })} />
     </div>
   );
 }

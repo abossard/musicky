@@ -1,5 +1,6 @@
 import { tidy, type GridEdit, type SectionChange, type TrackEdit } from '../../core/edits';
 import { orderFor } from '../../core/layers';
+import { said } from '../../core/said';
 import { sameData } from '../../core/session';
 import { ALL_SONGS, type OneAction, type Track, type TrackId } from '../../core/types';
 import { act, getState, sourceOf } from '../store';
@@ -23,7 +24,7 @@ function save(track: Track, make: (sources: Sources) => Corrected): boolean {
   if (!sameData(edit, tidy(sources.edit))) actions.push({ type: 'edit', edits: { [track.id]: edit } });
   if (order !== sources.order) actions.push({ type: 'order', orders: { [track.id]: order } });
   if (!actions.length) return false;
-  act(actions.length === 1 ? actions[0] : { type: 'together', name: 'edit 1 track', actions });
+  act(actions.length === 1 ? actions[0] : { type: 'together', name: said('core_step_edit_tracks', { count: 1 }), actions });
   return true;
 }
 

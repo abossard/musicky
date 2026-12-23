@@ -1,7 +1,7 @@
-import { bpmText } from '../../../core/bars';
 import type { Stop } from '../../../core/route';
 import { apply, routeOf } from '../../../core/session';
 import type { Action, SessionState, SetItem, Track, TrackId } from '../../../core/types';
+import { bpmText, m } from '../../words';
 
 export interface Row {
   id: TrackId;
@@ -42,7 +42,7 @@ export function parts({ phases, set }: SessionState, byId: ReadonlyMap<TrackId, 
 
 export function minutes(seconds: number): string {
   const all = Math.round(seconds / 60);
-  return all < 100 ? `${all} min` : `${Math.floor(all / 60)} h ${all % 60} min`;
+  return all < 100 ? m.build_minutes({ minutes: all }) : m.build_hours_minutes({ hours: Math.floor(all / 60), minutes: all % 60 });
 }
 
 /** A place between two tracks. `gap` counts all tracks before it. */
@@ -89,8 +89,8 @@ const tracksUpTo = ({ phases, set }: SessionState, phase: string, included: bool
 export function trackList(name: string, { set }: SessionState, byId: Map<TrackId, Track>): string {
   const lines = set.map((s, i) => {
     const t = byId.get(s.id);
-    if (!t) return `${i + 1}. (not in the library)`;
-    return `${i + 1}. ${[t.artist, t.title].filter(Boolean).join(' - ')} (${[`${bpmText(t)} BPM`, t.key].filter(Boolean).join(', ')})`;
+    if (!t) return `${i + 1}. (${m.build_not_in_library()})`;
+    return `${i + 1}. ${[t.artist, t.title].filter(Boolean).join(' - ')} (${[m.deck_bpm({ bpm: bpmText(t) }), t.key].filter(Boolean).join(', ')})`;
   });
   return [name, '', ...lines].join('\n');
 }

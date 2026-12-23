@@ -1,3 +1,4 @@
+import { withOneSpelling } from '../core/tags';
 import { dirname } from 'node:path';
 import { toCamelot } from '../core/key';
 import type { Library, Track, TrackId } from '../core/types';
@@ -50,7 +51,7 @@ export function composeLibrary(files: KnownFile[], around: Surroundings): Omit<L
   });
   const count = (has: (track: Track) => boolean) => tracks.filter(has).length;
   return {
-    tracks,
+    tracks: withOneSpelling(tracks),
     secondsForTrack: around.secondsForTrack,
     coverage: {
       tracks: tracks.length,

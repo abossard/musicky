@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, watch, writeFileSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { ANALYSIS, OWN, putOver, tidy, VIRTUALDJ_GRID, type Part, type TrackEdit } from '../core/edits';
 import type { Person, Track, TrackId } from '../core/types';
 import { isAction } from './actions';
@@ -17,7 +17,8 @@ export interface Corrections {
   addTo(tracks: Track[]): Track[];
   /** Writes the corrections of Musicky that changed since the last time. */
   save(edits: Person['edits']): Promise<void>;
-  close(): void;
+  /** Ends after the last write. */
+  close(): Promise<void>;
 }
 
 const SCHEMA = 'song-corrections/1';
@@ -27,6 +28,7 @@ const REST = 100;
 
 interface CorrectionFile {
   schema: string;
+  song?: { path?: string };
   grid?: { bpm: number; period: number; first_downbeat: number };
   sections?: Part[];
 }
@@ -51,39 +53,54 @@ export function createCorrections(home: string, songOf: (id: TrackId) => { path:
   mkdirSync(folder, { recursive: true });
   const isOther = (name: string) => ![OWN, ANALYSIS, VIRTUALDJ_GRID].includes(name);
 
-  function readOthers(): Map<TrackId, Record<string, TrackEdit>> {
-    const found = new Map<TrackId, Record<string, TrackEdit>>();
-    for (const id of readdirSync(folder)) {
-      let files: string[] = [];
+  /** Undefined: no other program has corrections for this song. */
+  function readOthers(id: TrackId): Record<string, TrackEdit> | undefined {
+    let found: Record<string, TrackEdit> | undefined;
+    let files: string[] = [];
+    try {
+      files = readdirSync(join(folder, id));
+    } catch {
+      return undefined; // Not a folder, or it is gone now.
+    }
+    for (const file of files.sort()) {
+      const program = PROGRAM.exec(file)?.[1];
+      if (!program || !isOther(program)) continue;
       try {
-        files = readdirSync(join(folder, id));
-      } catch {
-        continue; // Not a folder, or it is gone now.
-      }
-      for (const file of files.sort()) {
-        const program = PROGRAM.exec(file)?.[1];
-        if (!program || !isOther(program)) continue;
-        try {
-          const edit = editFrom(readFileSync(join(folder, id, file), 'utf8'));
-          if (edit) found.set(id, { ...found.get(id), [program]: edit });
-          else console.warn(`Musicky does not know the form of the corrections in "${id}/${file}".`);
-        } catch (error) {
-          console.warn(`The corrections in "${id}/${file}" cannot be read. ${(error as Error).message}`);
-        }
+        const edit = editFrom(readFileSync(join(folder, id, file), 'utf8'));
+        if (edit) found = { ...found, [program]: edit };
+        else console.warn(`Musicky does not know the form of the corrections in "${id}/${file}".`);
+      } catch (error) {
+        console.warn(`The corrections in "${id}/${file}" cannot be read. ${(error as Error).message}`);
       }
     }
     return found;
   }
 
-  let others = readOthers();
+  const others = new Map<TrackId, Record<string, TrackEdit>>();
+  /** Reads these songs again. Did something change? */
+  function look(ids: Iterable<TrackId>): boolean {
+    let isNew = false;
+    for (const id of ids) {
+      const next = readOthers(id);
+      if (JSON.stringify(next) === JSON.stringify(others.get(id))) continue;
+      isNew = true;
+      if (next) others.set(id, next);
+      else others.delete(id);
+    }
+    return isNew;
+  }
+  look(readdirSync(folder));
+
   let rest: NodeJS.Timeout | undefined;
-  const watcher = watch(folder, { recursive: true }, () => {
+  const changed = new Set<TrackId>();
+  const watcher = watch(folder, { recursive: true }, (_, name) => {
+    // Without a name, it can be each song.
+    for (const id of name ? [name.split(sep)[0]] : [...others.keys(), ...readdirSync(folder)]) changed.add(id);
     clearTimeout(rest);
     rest = setTimeout(() => {
-      const next = readOthers();
-      if (JSON.stringify([...next]) === JSON.stringify([...others])) return;
-      others = next;
-      onNews();
+      const ids = [...changed];
+      changed.clear();
+      if (look(ids)) onNews();
     }, REST);
   });
 
@@ -99,15 +116,21 @@ export function createCorrections(home: string, songOf: (id: TrackId) => { path:
   const ownFile = (id: TrackId) => join(folder, id, `${OWN}.json`);
   const isWritten = (id: TrackId, edit: TrackEdit) => {
     try {
-      const { grid, sections } = JSON.parse(readFileSync(ownFile(id), 'utf8')) as CorrectionFile;
-      return JSON.stringify({ grid, sections }) === JSON.stringify({ grid: undefined, sections: undefined, ...contentOf(edit) });
+      const { song, grid, sections } = JSON.parse(readFileSync(ownFile(id), 'utf8')) as CorrectionFile;
+      return (song?.path != null || !songOf(id)) && JSON.stringify({ grid, sections }) === JSON.stringify({ grid: undefined, sections: undefined, ...contentOf(edit) });
     } catch {
       return false;
     }
   };
 
+  /** The songs whose file has no path yet, because the library was not ready. */
+  const withoutPath = new Set<TrackId>();
+
   async function write(id: TrackId, edit: TrackEdit) {
-    const text = JSON.stringify({ schema: SCHEMA, program: OWN, saved: new Date().toISOString(), song: await songFields(id), ...contentOf(edit) }, null, 1);
+    const song = await songFields(id);
+    if ('path' in song) withoutPath.delete(id);
+    else withoutPath.add(id);
+    const text = JSON.stringify({ schema: SCHEMA, program: OWN, saved: new Date().toISOString(), song, ...contentOf(edit) }, null, 1);
     mkdirSync(join(folder, id), { recursive: true });
     const fresh = join(folder, id, `.${OWN}.tmp`);
     writeFileSync(fresh, text, { flush: true });
@@ -134,7 +157,7 @@ export function createCorrections(home: string, songOf: (id: TrackId) => { path:
         const last = saved;
         saved = edits;
         for (const id of Object.keys(last ?? {})) if (!edits[id]) remove(id);
-        for (const [id, edit] of Object.entries(edits)) if (last ? last[id] !== edit : !isWritten(id, edit)) await write(id, edit);
+        for (const [id, edit] of Object.entries(edits)) if ((last ? last[id] !== edit : !isWritten(id, edit)) || (withoutPath.has(id) && songOf(id))) await write(id, edit);
       }).catch((error) => {
         saved = null; // The next time, Musicky looks at all files again.
         console.error('The corrections for other programs cannot be written.', error);
@@ -144,6 +167,7 @@ export function createCorrections(home: string, songOf: (id: TrackId) => { path:
     close() {
       clearTimeout(rest);
       watcher.close();
+      return work;
     },
   };
 }

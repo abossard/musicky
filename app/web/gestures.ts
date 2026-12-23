@@ -292,6 +292,7 @@ export function watchGestures(element: HTMLElement, { onChange, onTap, onDoubleT
   element.style.touchAction = 'none';
   listeners.forEach(([type, f]) => element.addEventListener(type, f, { passive: false }));
   return () => {
+    if (thing) release(null);
     stopGlide();
     clearTimeout(hold);
     cancelAnimationFrame(frame);

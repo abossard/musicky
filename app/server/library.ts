@@ -7,9 +7,11 @@ import { composeLibrary, type Surroundings } from './composeLibrary';
 import type { Config } from './config';
 import type { Database } from './database';
 import type { Events } from './events';
+import { createFileWords } from './fileWords';
 import { createForeignTags } from './foreignTags';
 import { createLibrarySources, type TrackFile } from './librarySources';
 import type { StoredDetail, TrackRow } from './trackImport';
+import { said } from '../core/said';
 import { UserError } from './userError';
 
 /** All that Musicky knows about the tracks. The database is a copy: the analysis files, the MP3 tags and VirtualDJ are the sources. */
@@ -54,6 +56,7 @@ export function createLibrary(db: Database, config: Config, events: Events, sour
   const getValue = db.prepare<[string], { value: string }>('SELECT value FROM library WHERE key = ?');
   const putValue = db.prepare('INSERT OR REPLACE INTO library (key, value) VALUES (?, ?)');
   const foreignTags = createForeignTags(db);
+  const fileWords = createFileWords(db);
   const rowsById = () => new Map(allRows.all().map((r) => [r.id, r]));
 
   let library = EMPTY;
@@ -62,7 +65,8 @@ export function createLibrary(db: Database, config: Config, events: Events, sour
 
   async function importFile(file: TrackFile) {
     const loaded = await sources.load(file);
-    return loaded && { tag: loaded.detail.hiddenTag, values: [file.id, file.path, JSON.stringify(loaded.row), await compress(JSON.stringify(loaded.detail)), file.stamp] };
+    if (loaded) loaded.row.tags = fileWords.tagsIn(file.id, loaded.row.tags);
+    return loaded && { tag: loaded.detail.hiddenTag, tags: loaded.row.tags, values: [file.id, file.path, JSON.stringify(loaded.row), await compress(JSON.stringify(loaded.detail)), file.stamp] };
   }
 
   /** Copies the changed files into the database. A track that cannot be read keeps its last good row. */
@@ -73,7 +77,9 @@ export function createLibrary(db: Database, config: Config, events: Events, sour
       const rows = await Promise.all(batch.map(importFile));
       db.transaction(() => rows.forEach((row) => row && putRow.run(row.values)))();
       const news = foreignTags.learn(rows.flatMap((row, at) => (row?.tag ? [{ track: batch[at].id, tag: row.tag }] : [])));
-      if (news) events.send({ type: 'person', ...news });
+      const tagsBefore = (id: TrackId) => (known.has(id) ? (JSON.parse(known.get(id)!.row) as TrackRow).tags : []);
+      const words = fileWords.learn(rows.flatMap((row, at) => (row ? [{ track: batch[at].id, tags: row.tags, before: tagsBefore(batch[at].id) }] : [])));
+      for (const one of [news, words]) if (one) events.send({ type: 'person', ...one });
     }
     const inIndex = new Set(files.map((f) => f.id));
     db.transaction(() => [...known.keys()].forEach((id) => inIndex.has(id) || dropRow.run(id)))();
@@ -111,7 +117,7 @@ export function createLibrary(db: Database, config: Config, events: Events, sour
 
   function rowOf(id: TrackId) {
     const row = oneRow.get(id);
-    if (!row) throw new UserError('This track is not in the library.', 404);
+    if (!row) throw new UserError(said('server_track_unknown'), 404);
     return row;
   }
 

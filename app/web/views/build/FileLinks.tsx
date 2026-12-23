@@ -1,7 +1,6 @@
 import { IconPlayerPlayFilled, IconPlayerStopFilled, IconStarFilled } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { count } from '../../../core/session';
 import type { Track } from '../../../core/types';
 import { Cover } from '../../Cover';
 import { Dialog } from '../../Dialog';
@@ -10,6 +9,7 @@ import { act, useStore } from '../../store';
 import './FileLinks.css';
 import * as live from './live/live';
 import { offersToShow, type Offer } from './offers';
+import { m } from '../../words';
 
 /* The links from the files of a different library. Each one waits for a yes or a no. */
 
@@ -19,7 +19,7 @@ export function useOffers(): Offer[] {
   return useMemo(() => offersToShow(offers, byId), [offers, byId]);
 }
 
-export const offersText = (offers: number) => `Links from your files: ${offers}`;
+export const offersText = (offers: number) => m.build_file_link_count({ count: offers });
 
 /** Nothing when no link waits. */
 export function OfferLine({ offers, onShow }: { offers: number; onShow: () => void }) {
@@ -27,7 +27,7 @@ export function OfferLine({ offers, onShow }: { offers: number; onShow: () => vo
   return (
     <div className="offer-line">
       <span className="dim">{offersText(offers)}</span>
-      <button onClick={onShow}>Show</button>
+      <button onClick={onShow}>{m.explore_offers_show()}</button>
     </div>
   );
 }
@@ -60,44 +60,44 @@ export function OfferDialog({ offers, onClose }: { offers: Offer[]; onClose: () 
   };
 
   return (
-    <Dialog title="Links from your files" onClose={onClose}>
+    <Dialog title={m.build_file_links()} onClose={onClose}>
       {offers.length ? (
         <div className="stack">
-          <p>A different Musicky library made these links. Say yes to the ones that you want.</p>
+          <p>{m.build_file_links_intro()}</p>
           <ul className="offers" ref={list}>
             {offers.map((offer, row) => {
               const { id, link, from, to } = offer;
-              const names = `${from.title} into ${to.title}`;
+              const names = { from: from.title, to: to.title };
               return (
                 <li key={id} className="offer">
                   <div className="offer-songs">
                     <Song track={from} />
                     <Song track={to} />
                     <small className="offer-opinion">
-                      <span className="offer-stars" role="img" aria-label={count(link.rating, 'star')}>{Array.from({ length: link.rating }, (_, i) => <IconStarFilled key={i} size={14} />)}</span>
+                      <span className="offer-stars" role="img" aria-label={m.build_stars({ count: link.rating })}>{Array.from({ length: link.rating }, (_, i) => <IconStarFilled key={i} size={14} />)}</span>
                       {link.note}
                     </small>
                   </div>
                   <div className="offer-actions">
-                    <button className="quiet icon" onClick={() => hear(offer)} aria-label={plays === id ? 'Stop' : `Hear ${names}`} title={plays === id ? 'Stop' : 'Hear the change'}>
+                    <button className="quiet icon" onClick={() => hear(offer)} aria-label={plays === id ? m.deck_stop() : m.build_preview_named(names)} title={plays === id ? m.deck_stop() : m.build_preview_transition()}>
                       {plays === id ? <IconPlayerStopFilled size={18} /> : <IconPlayerPlayFilled size={18} />}
                     </button>
-                    <button className="offer-yes" onClick={() => answerRow(offer, row, true)} aria-label={`Link ${names}`}>Link</button>
-                    <button className="quiet offer-no" onClick={() => answerRow(offer, row, false)} aria-label={`No link from ${names}`}>No</button>
+                    <button className="offer-yes" onClick={() => answerRow(offer, row, true)} aria-label={m.build_link_named(names)}>{m.build_link()}</button>
+                    <button className="quiet offer-no" onClick={() => answerRow(offer, row, false)} aria-label={m.build_reject_link_named(names)}>{m.build_reject()}</button>
                   </div>
                 </li>
               );
             })}
           </ul>
           <div className="offer-all">
-            <button onClick={() => answer(offers, true)}>Link all {offers.length}</button>
-            <button className="quiet" onClick={() => answer(offers, false)}>No to all</button>
+            <button onClick={() => answer(offers, true)}>{m.build_link_all({ count: offers.length })}</button>
+            <button className="quiet" onClick={() => answer(offers, false)}>{m.build_reject_all()}</button>
           </div>
         </div>
       ) : (
         <div className="stack">
-          <p role="status">All answered.</p>
-          <div className="offer-all"><button className="go" onClick={onClose} autoFocus>Close</button></div>
+          <p role="status">{m.build_links_reviewed()}</p>
+          <div className="offer-all"><button className="go" onClick={onClose} autoFocus>{m.app_close()}</button></div>
         </div>
       )}
     </Dialog>
@@ -110,7 +110,7 @@ function Song({ track }: { track: Track }) {
       <Cover id={track.id} size={36} />
       <span>
         <strong className="cut" title={track.title}>{track.title}</strong>
-        <small className="cut">{track.artist || 'Artist unknown'}</small>
+        <small className="cut">{track.artist || m.artist_unknown()}</small>
       </span>
     </div>
   );

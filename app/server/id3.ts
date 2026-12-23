@@ -1,3 +1,6 @@
+import { said, type Said } from '../core/said';
+import { UserError } from './userError';
+
 /**
  * ID3 tags of version 2.3 and 2.4. This is the only file that knows their form.
  * A frame keeps its bytes from the file, so a frame that nobody changes goes back as it was.
@@ -23,7 +26,7 @@ export interface TagChange {
 
 export interface Tag {
   /** Why the tag cannot be written again without a loss, or null. */
-  locked: string | null;
+  locked: Said | null;
   /** All frames in the order of the file. A body is null when it is compressed or encrypted. */
   frames: { id: string; body: Buffer | null }[];
   /** A text frame, such as TIT2. More than one value: with a comma between them. */
@@ -82,7 +85,7 @@ export function parseTag(bytes: Buffer): Tag {
       return frame ? bodyOf(form, frame)!.subarray(headOf(name).length) : null;
     },
     change({ comment, attachment }) {
-      if (locked) throw new Error(locked);
+      if (locked) throw new UserError(locked, 500);
       let next = frames;
       if (attachment) next = put(next, next.find(isAttachment(attachment)), makeFrame(form, 'GEOB', Buffer.concat([headOf(attachment), attachment.data])));
       if (comment != null) {
@@ -91,7 +94,7 @@ export function parseTag(bytes: Buffer): Tag {
       }
       const after = build(form, next);
       const written = parse(after).frames;
-      if (written.length !== next.length || !written.every((f, i) => f.bytes.equals(next[i].bytes))) throw new Error('Musicky cannot write the tag of this file without a loss.');
+      if (written.length !== next.length || !written.every((f, i) => f.bytes.equals(next[i].bytes))) throw new UserError(said('server_tag_loss'), 500);
       return after;
     },
   };
@@ -125,12 +128,12 @@ const FRONT_COVER = 3;
 /** The kind of a picture that is only an address. */
 const LINK = '-->';
 
-function parse(bytes: Buffer): { form: Form; frames: Frame[]; locked: string | null } {
+function parse(bytes: Buffer): { form: Form; frames: Frame[]; locked: Said | null } {
   const form: Form = { length: bytes.length, version: bytes[3] ?? 4, unsynchronised: false, plainSizes: false };
   if (!bytes.length) return { form, frames: [], locked: null };
   const { version } = form;
   const flags = bytes[5];
-  if (version !== 3 && version !== 4) return { form, frames: [], locked: 'The tag of this file is too old. Musicky cannot change it without a loss.' };
+  if (version !== 3 && version !== 4) return { form, frames: [], locked: said('server_tag_too_old') };
   const stored = bytes.subarray(HEADER, HEADER + readSafe(bytes, 6));
   const data = version === 3 && flags & UNSYNCHRONISED ? synchronise(stored) : stored;
   const start = !(flags & EXTENDED) || data.length < 4 ? 0 : version === 3 ? 4 + readPlain(data, 0) : readSafe(data, 0);
@@ -140,7 +143,7 @@ function parse(bytes: Buffer): { form: Form; frames: Frame[]; locked: string | n
   return {
     form: { ...form, unsynchronised: version === 4 && (flags & UNSYNCHRONISED) !== 0, plainSizes: plain?.clean ?? false },
     frames,
-    locked: clean && bytes.length === tagLength(bytes) ? null : 'The tag of this file is damaged. Musicky cannot change it without a loss.',
+    locked: clean && bytes.length === tagLength(bytes) ? null : said('server_tag_damaged'),
   };
 }
 

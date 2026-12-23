@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import { LONGEST_EXCERPT as LONGEST } from '../core/change';
 import type { Grid } from '../core/types';
 import { createFileCache } from './fileCache';
+import { said } from '../core/said';
 import { UserError } from './userError';
 
 /** Exact excerpts of a track as WAV files, in a folder with a size limit. */
@@ -28,8 +29,8 @@ async function decode(track: string, from: number, seconds: number): Promise<Buf
     const { stdout } = await run('ffmpeg', ['-v', 'error', '-nostdin', ...input, ...output], { encoding: 'buffer', maxBuffer: (LONGEST + 1) * RATE * CHANNELS * 2 });
     return stdout;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new UserError('Musicky needs ffmpeg to play excerpts. Install it with "brew install ffmpeg".', 500);
-    throw new UserError('This music file cannot be decoded. The file is possibly damaged.', 500);
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new UserError(said('analysis_no_ffmpeg'), 500);
+    throw new UserError(said('server_file_not_decoded'), 500);
   }
 }
 
@@ -82,14 +83,14 @@ export function createClips(folder: string, limit = 256 * 1024 * 1024): Clips {
 
   async function make(track: string, from: number, to: number, clicks: Grid | null) {
     const sound = await decode(track, from, to - from);
-    if (!sound.length) throw new UserError('This excerpt starts after the end of the track.');
+    if (!sound.length) throw new UserError(said('server_preview_after_end'));
     const content = clicks ? withClicks(sound, clicks, from) : sound;
     return Buffer.concat([wavHeader(content.length), content]);
   }
 
   return {
     async get(track, from, to, clicks) {
-      if (!(from >= 0 && to > from && to - from <= LONGEST)) throw new UserError(`An excerpt starts in the track and has a length of ${LONGEST} seconds or less.`);
+      if (!(from >= 0 && to > from && to - from <= LONGEST)) throw new UserError(said('server_preview_range', { seconds: LONGEST }));
       const { mtimeMs, size } = await stat(track);
       const beat = clicks && [clicks.firstDownbeat, clicks.period];
       const name = createHash('sha1').update(JSON.stringify([track, mtimeMs, size, from, to, beat])).digest('hex');

@@ -1,6 +1,5 @@
 import { IconArrowsShuffle, IconChevronDown, IconPlayerPlayFilled, IconPlayerSkipForwardFilled, IconPlayerStopFilled, IconSearch, IconTag } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as KeyPress } from 'react';
-import { count } from '../../core/session';
 import type { Track, TrackId } from '../../core/types';
 import { editing } from '../deck/editing';
 import { isForView } from '../focus';
@@ -25,18 +24,19 @@ import { SoundMap } from './explore/SoundMap';
 import { mixedOrder } from './explore/tour';
 import { useListScroll } from './explore/useListScroll';
 import { useSearch } from './explore/useSearch';
+import { m } from '../words';
 
 registerKeys('explore', [
-  { keys: 'Up, Down', text: 'Go to the track before or after. It plays if a track plays now.' },
-  { keys: 'Shift Up, Shift Down', text: 'Choose more tracks' },
-  { keys: 'Enter', text: 'Add the track or the chosen tracks to the set' },
-  { keys: '/', text: 'Search. Then Enter plays the first track.' },
-  { keys: 'S', text: 'Play the drop of a random track from the list' },
-  { keys: 'T', text: 'Open the tag pad' },
-  { keys: 'Escape', text: 'Clear the choice of tracks. Then close the tag pad.' },
-  { keys: 'Q, W, E, R, T', text: 'In the tag pad: the words of the first row', sometimes: true },
-  { keys: 'A, S, D, F, G', text: 'In the tag pad: the words of the second row', sometimes: true },
-  { keys: 'Z, X, C, V, B', text: 'In the tag pad: the words of the third row', sometimes: true },
+  { keys: 'Up, Down', text: m.explore_key_step },
+  { keys: 'Shift Up, Shift Down', text: m.explore_key_range },
+  { keys: 'Enter', text: m.explore_key_add },
+  { keys: '/', text: m.explore_key_search },
+  { keys: 'S', text: m.explore_key_random },
+  { keys: 'T', text: m.explore_key_pad },
+  { keys: 'Escape', text: m.explore_key_escape },
+  { keys: 'Q, W, E, R, T', text: m.explore_key_first_row, sometimes: true },
+  { keys: 'A, S, D, F, G', text: m.explore_key_second_row, sometimes: true },
+  { keys: 'Z, X, C, V, B', text: m.explore_key_third_row, sometimes: true },
 ]);
 
 const NOTHING: ReadonlySet<TrackId> = new Set();
@@ -57,8 +57,8 @@ export function Explore() {
   const current = useStore((s) => s.current);
   const playing = usePlaying();
   const { search, result, change, showAll } = useSearch();
-  const [selected, setSelected] = useState(NOTHING);
-  const [onlyChosen, setOnlyChosen] = useState(false);
+  /** The chosen tracks, and if the list shows only them. */
+  const [{ selected, only }, setChoice] = useState({ selected: NOTHING, only: false });
   const [pointed, setPointed] = useState<TrackId | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const pad = usePad();
@@ -70,16 +70,17 @@ export function Explore() {
     const inList = found.filter((t) => selected.has(t.id));
     return inList.length === selected.size ? inList : tracks.filter((t) => selected.has(t.id));
   }, [found, tracks, selected]);
-  const listed = onlyChosen && chosen.length ? found.filter((t) => selected.has(t.id)) : found;
+  const listed = only && chosen.length ? found.filter((t) => selected.has(t.id)) : found;
 
-  const choose = (ids: Iterable<TrackId>) => setSelected(new Set(ids));
-  const clearChoice = () => {
-    choose([]);
-    setOnlyChosen(false);
+  const choose = (ids: Iterable<TrackId>, onlyThese = only) => {
+    const next = new Set(ids);
+    setChoice({ selected: next, only: onlyThese && next.size > 0 });
   };
+  const clearChoice = () => choose([]);
+  const showOnly = (onlyThese: boolean) => choose(selected, onlyThese);
   const clearFilters = () => {
     showAll();
-    setOnlyChosen(false);
+    showOnly(false);
   };
   const addChosen = (added: Track[]) => {
     addTracks(added);
@@ -102,9 +103,8 @@ export function Explore() {
     if (way === 'like') clearChoice();
   };
   const order = (next: Sort) => (next === 'next' || next === 'like' ? near(next) : change({ sort: next }));
-  const group = useGroup(found, chosen.length, (ids) => {
-    choose(ids);
-    setOnlyChosen(true);
+  const group = useGroup(found, chosen, (ids) => {
+    choose(ids, true);
     if (!search.pad) togglePad();
     change({ pad: true });
   });
@@ -150,12 +150,12 @@ export function Explore() {
     return () => removeEventListener('keydown', onKey);
   }, []);
 
-  const { view, panel } = useListScroll(JSON.stringify([search.text, search.tags, search.without, search.noTag, sort, result.folders, onlyChosen, search.like, search.offer]));
+  const { view, panel } = useListScroll(`${only} ${result.asked}`);
 
   return (
     <div className="explore-page">
       <div ref={view} className="view two explore">
-        <section className="well explore-map" aria-label="Sound map">
+        <section className="well explore-map" aria-label={m.explore_sound_map()}>
           <MapNotice unplaced={result.unplaced} total={inFolders.length} only={search.unplaced} onOnly={(only) => change({ unplaced: only })} />
           {!mapIsEmpty && (
             <SoundMap
@@ -168,30 +168,29 @@ export function Explore() {
               onTrack={onTrack}
               onChoose={toggleChoice}
               onSelect={(ids, add) => {
-                choose(add ? [...selected, ...ids] : ids);
-                setOnlyChosen(true);
+                choose(add ? [...selected, ...ids] : ids, true);
               }}
             />
           )}
         </section>
 
-        <section ref={panel} className="explore-panel scroll" aria-label="Find tracks">
+        <section ref={panel} className="explore-panel scroll" aria-label={m.explore_find_tracks()}>
           <div className="explore-top">
             <div className="track-search">
               <IconSearch size={18} stroke={1.75} aria-hidden="true" />
               <input
                 ref={field}
                 type="search"
-                aria-label="Search"
-                placeholder="Artist, 8A, 124-126"
+                aria-label={m.explore_search()}
+                placeholder={m.explore_search_example()}
                 value={search.text}
                 onChange={(event) => change({ text: event.target.value })}
                 onKeyDown={goToFirst}
               />
             </div>
-            <button className="pad-open" aria-pressed={search.pad} aria-keyshortcuts="T" title="Give the tracks tags with the keys (T)" onClick={togglePad}>
+            <button className="pad-open" aria-pressed={search.pad} aria-keyshortcuts="T" title={m.explore_tag_title()} onClick={togglePad}>
               <IconTag size={18} stroke={1.75} />
-              Tag
+              {m.explore_tag()}
             </button>
             <button
               className={chosen.length || offer ? 'drops' : 'go drops'}
@@ -200,25 +199,25 @@ export function Explore() {
               onClick={() => (drops ? player.stop() : playDrops(isTour ? mixedOrder(toPlay) : toPlay))}
             >
               {drops ? <IconPlayerStopFilled size={18} /> : <IconPlayerPlayFilled size={18} />}
-              <span className="word">{drops ? 'Stop the drops' : 'Play the drops'}</span>
+              <span className="word">{drops ? m.explore_stop_drops() : m.explore_play_drops()}</span>
             </button>
             {drops ? (
-              <button className="icon" aria-label="Next drop" title="Next drop (right key)" onClick={() => player.skipTo(1)}><IconPlayerSkipForwardFilled size={18} /></button>
+              <button className="icon" aria-label={m.explore_next_drop()} title={m.explore_next_drop_title()} onClick={() => player.skipTo(1)}><IconPlayerSkipForwardFilled size={18} /></button>
             ) : (
-              <button className="icon" aria-label="Surprise me" title="Surprise me: play a random track (S)" disabled={!toPlay.length} onClick={surprise}><IconArrowsShuffle size={18} stroke={1.75} /></button>
+              <button className="icon" aria-label={m.explore_random()} title={m.explore_random_title()} disabled={!toPlay.length} onClick={surprise}><IconArrowsShuffle size={18} stroke={1.75} /></button>
             )}
 
             <span className="result-count">
-              <span role="status">{count(listed.length, 'track')}</span>
+              <span role="status">{m.app_tracks({ count: listed.length })}</span>
               {result.untagged > 0 && !search.noTag && !search.filterOpen && (
-                <button className="quiet" title="Show the tracks without a tag" onClick={() => change({ noTag: true })}>No tag <small>{result.untagged}</small></button>
+                <button className="quiet" title={m.explore_untagged_title()} onClick={() => change({ noTag: true })}>{m.explore_no_tag()} <small>{result.untagged}</small></button>
               )}
             </span>
             <button className="filter-open" aria-expanded={search.filterOpen} aria-controls="filters" onClick={() => change({ filterOpen: !search.filterOpen })}>
-              Filter <IconChevronDown size={18} stroke={1.75} />
+              {m.explore_filter()} <IconChevronDown size={18} stroke={1.75} />
             </button>
-            <select aria-label="Order" value={sort} onChange={(event) => order(event.target.value as Sort)}>
-              {Object.entries(SORTS).map(([value, name]) => ((value === 'stars' && !result.stars) || (value === 'plays' && !result.plays) ? null : <option key={value} value={value}>{name}</option>))}
+            <select aria-label={m.explore_sort()} value={sort} onChange={(event) => order(event.target.value as Sort)}>
+              {Object.entries(SORTS).map(([value, name]) => ((value === 'stars' && !result.stars) || (value === 'plays' && !result.plays) ? null : <option key={value} value={value}>{name()}</option>))}
             </select>
           </div>
 
@@ -229,7 +228,12 @@ export function Explore() {
           <NearBar search={search} starts={result.starts} change={change} onSwitch={near} />
           {group.line}
           {result.sound === 'unmeasured' ? (
-            <Unmeasured text="Musicky did not measure the sound of this song yet." />
+            <Unmeasured text={m.explore_track_unmeasured()} />
+          ) : result.sound === 'failed' ? (
+            <div className="stack no-result">
+              <p>{m.explore_sound_failed()}</p>
+              <div><button onClick={result.loadAgain}>{m.app_try_again()}</button></div>
+            </div>
           ) : result.sound === 'loading' ? null : listed.length ? (
             <Results
               found={listed}
@@ -238,7 +242,7 @@ export function Explore() {
               notesUnplaced={!mapIsEmpty}
               selected={selected}
               onChoose={toggleChoice}
-              onSelect={choose}
+              onSelect={(ids) => choose(ids)}
               onPress={onTrack}
               onStep={search.pad ? hear : undefined}
               pad={pad}
@@ -247,14 +251,14 @@ export function Explore() {
             />
           ) : (
             <div className="stack no-result">
-              <p>{result.hidden && search.text ? 'No track matches your search here.' : 'No track matches.'}</p>
-              <div><button onClick={clearFilters}>{result.hidden && search.text ? `Show ${count(result.hidden, 'track')} from all music` : 'Show all tracks'}</button></div>
+              <p>{result.hidden && search.text ? m.explore_no_match_here() : m.explore_no_match()}</p>
+              <div><button onClick={clearFilters}>{result.hidden && search.text ? m.explore_show_library({ count: result.hidden }) : m.explore_show_all_tracks()}</button></div>
             </div>
           )}
-          {!search.pad && <SelectionBar chosen={chosen} tags={result.tags.map((t) => t.tag)} only={onlyChosen} onOnly={setOnlyChosen} onAdd={addChosen} onClear={clearChoice} main={!offer} />}
+          {!search.pad && <SelectionBar chosen={chosen} tags={result.tags.map((t) => t.tag)} only={only} onOnly={showOnly} onAdd={addChosen} onClear={clearChoice} main={!offer} />}
         </section>
       </div>
-      {search.pad && <Pad listed={listed} chosen={chosen} only={onlyChosen} onOnly={setOnlyChosen} onAdd={addChosen} onClear={clearChoice} onClose={togglePad} main={!offer} />}
+      {search.pad && <Pad listed={listed} chosen={chosen} only={only} onOnly={showOnly} onAdd={addChosen} onClear={clearChoice} onClose={togglePad} main={!offer} />}
     </div>
   );
 }

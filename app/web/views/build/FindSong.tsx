@@ -7,6 +7,7 @@ import { useStore } from '../../store';
 import { findSongs } from './find';
 import './FindSong.css';
 import { Numbers } from './Numbers';
+import { m } from '../../words';
 
 const SHOWN = 8;
 
@@ -66,8 +67,8 @@ export function FindSong({ inSet, onSong }: FindSongProps) {
         aria-expanded={isOpen}
         aria-controls="find-list"
         aria-activedescendant={isOpen && found[at] ? `find-${found[at].id}` : undefined}
-        aria-label="Find or add a song"
-        placeholder="Find or add a song"
+        aria-label={m.build_find_track()}
+        placeholder={m.build_find_track()}
         value={text}
         onFocus={() => setOpen(true)}
         onChange={(event) => {
@@ -78,7 +79,7 @@ export function FindSong({ inSet, onSong }: FindSongProps) {
         onKeyDown={onKeyDown}
       />
       {isOpen && (
-        <ul id="find-list" role="listbox" aria-label="Songs">
+        <ul id="find-list" role="listbox" aria-label={m.explore_tracks()}>
           {found.map((track, i) => (
             <li key={track.id} id={`find-${track.id}`} role="option" aria-selected={i === at} onPointerDown={(event) => event.preventDefault()} onClick={() => choose(track.id)}>
               <Cover id={track.id} size={36} />
@@ -87,10 +88,10 @@ export function FindSong({ inSet, onSong }: FindSongProps) {
                 <small className="cut">{track.artist}</small>
               </span>
               <span className="find-numbers"><Numbers track={track} /></span>
-              {inSet.has(track.id) ? <small>in the set</small> : <IconPlus size={18} stroke={1.75} aria-label="Put into the set" />}
+              {inSet.has(track.id) ? <small>{m.explore_in_set()}</small> : <IconPlus size={18} stroke={1.75} aria-label={m.explore_add_to_set()} />}
             </li>
           ))}
-          {!found.length && <li className="dim">No song has these words.</li>}
+          {!found.length && <li className="dim">{m.explore_no_match()}</li>}
         </ul>
       )}
     </div>

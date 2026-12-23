@@ -5,6 +5,7 @@ import type { Graph, Link } from '../../../../core/graph';
 import { reasonsFor } from '../../../../core/reasons';
 import type { Section, SetItem, Track, TrackId } from '../../../../core/types';
 import type { PlacedSong, RiverMap } from './layout';
+import type { Said } from '../../../../core/said';
 
 /** A song as the picture needs it. */
 export interface RiverSong extends PlacedSong {
@@ -28,7 +29,7 @@ export interface RiverLine {
   /** Null: the route goes here, but there is no link yet. */
   rating: Link['rating'] | null;
   /** Why the match is weak, in short words, or null. */
-  weak: string | null;
+  weak: Said | null;
   /** The step of the route, from 0, or null. */
   step: number | null;
 }
@@ -116,7 +117,7 @@ export interface Way {
   song: RiverSong;
   /** Not in the set yet. */
   isNew: boolean;
-  weak: string | null;
+  weak: Said | null;
 }
 
 export function waysFrom(from: TrackId | null, ways: TrackId[], { byId, phases }: Content, { tracks, graph }: SetData): Way[] {

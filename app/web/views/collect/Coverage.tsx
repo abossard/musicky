@@ -2,6 +2,7 @@ import type { JobName } from '../../../core/types';
 import { api } from '../../api';
 import { attempt } from '../../notice';
 import { useStore } from '../../store';
+import { m } from '../../words';
 
 interface Part {
   name: string;
@@ -17,23 +18,23 @@ export function Coverage() {
   const { allin1 = 0, dropdetector = 0, edmformer = 0 } = coverage.candidates;
   const sections = Math.max(allin1, edmformer);
   const parts: Part[] = [
-    { name: 'On the sound map', tracks: tracks.filter((t) => t.x != null).length, job: 'map' },
-    { name: 'Full waveform', tracks: coverage.withWave, job: 'waves' },
-    { name: 'Drops with a second look', tracks: dropdetector, job: 'dropdetector' },
+    { name: m.collect_part_on_map(), tracks: tracks.filter((t) => t.x != null).length, job: 'map' },
+    { name: m.collect_part_waveform(), tracks: coverage.withWave, job: 'waves' },
+    { name: m.collect_job_dropdetector(), tracks: dropdetector, job: 'dropdetector' },
     // The program for this needs more memory than most computers have, so there is no button for it.
-    ...(sections ? [{ name: 'Sections with a second look', tracks: sections }] : []),
-    { name: 'Key', tracks: coverage.withKey },
-    { name: 'Energy', tracks: coverage.withEnergy },
-    { name: 'In VirtualDJ', tracks: coverage.inVirtualDj },
-    { name: 'Checked by you', tracks: coverage.withAnswers },
+    ...(sections ? [{ name: m.collect_job_allin1(), tracks: sections }] : []),
+    { name: m.export_key(), tracks: coverage.withKey },
+    { name: m.explore_measure_energy(), tracks: coverage.withEnergy },
+    { name: m.collect_part_in_virtualdj(), tracks: coverage.inVirtualDj },
+    { name: m.collect_part_answered(), tracks: coverage.withAnswers },
   ];
   return (
     <>
-      <dl className="meter knows">{parts.map((part) => <Row key={part.name} part={part} all={coverage.tracks} busy={busy} />)}</dl>
+      <dl className="meter knows">{parts.map((part, i) => <Row key={i} part={part} all={coverage.tracks} busy={busy} />)}</dl>
       {parts.some(({ job, tracks: known }) => job && known < coverage.tracks) && (
-        <p className="dim">To add this for many tracks can take hours. You can stop it and continue later.</p>
+        <p className="dim">{m.collect_coverage_hours()}</p>
       )}
-      <p className="dim">Key and energy come from the tags of Mixed In Key.</p>
+      <p className="dim">{m.collect_coverage_mixed_in_key()}</p>
     </>
   );
 }
@@ -44,10 +45,10 @@ function Row({ part: { name, tracks, job }, all, busy }: { part: Part; all: numb
     <div className="knows-row" data-action={Boolean(job && open)}>
       <dt>{name}</dt>
       <dd className="bar" aria-hidden><i style={{ width: `${all ? (tracks / all) * 100 : 0}%` }} /></dd>
-      <dd className="value">{tracks} of {all}</dd>
+      <dd className="value">{m.collect_part_of_all({ count: tracks, total: all })}</dd>
       {job && open > 0 && (
         <dd>
-          <button disabled={busy} aria-label={`${name}: add ${open} tracks`} onClick={() => void attempt(() => api.startJob(job))}>Add {open}</button>
+          <button disabled={busy} aria-label={m.collect_part_add_label({ name, count: open })} onClick={() => void attempt(() => api.startJob(job))}>{m.collect_part_add({ count: open })}</button>
         </dd>
       )}
     </div>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Round } from '../../../core/types';
 import { api } from '../../api';
 import { notify } from '../../notice';
+import { m } from '../../words';
 import { nextOpen, withAnswer } from './probe';
 
 /** The given answer stays on the screen this long, in milliseconds. A named bar is easier to miss, so it stays longer. */
@@ -85,7 +86,7 @@ export function useRound(): OpenRound {
     show(next);
     saving = saving.then(() => api.answer(id, value)).catch((failure: Error) => {
       if (known) show(withAnswer(known, id, before));
-      notify(`Your answer for "${title}" is not saved. ${failure.message}`, true);
+      notify(m.check_answer_not_saved({ title, reason: failure.message }), true);
     });
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => goTo(nextOpen(next, index)), value.startsWith('bar:') ? STAY_BAR : STAY);

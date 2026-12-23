@@ -14,6 +14,17 @@ export const hasKeyFocus = (control: Element | null) => withKey && !!control?.cl
 export const isWriting = (target: EventTarget | null) =>
   target instanceof Element && !!target.closest('input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select, [contenteditable="true"], dialog, [popover]');
 
+/** Does the key write or delete text here? */
+export const isInText = (target: EventTarget | null) =>
+  target instanceof Element && target.matches('input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, [contenteditable="true"]');
+
+// In some browsers, Backspace leaves the page. The views use this key too, so this listener comes after all others.
+const stay = (event: KeyboardEvent) => event.key === 'Backspace' && !isInText(event.target) && event.preventDefault();
+addEventListener('keydown', () => addEventListener('keydown', stay, { once: true }), true);
+
+/** A window or a menu is open over the view. */
+export const isCovered = () => !!document.querySelector('dialog[open], [role="menu"]');
+
 /** May a view use this key? Not when another part used it, with a command key, while the person writes, or while a dialog or a menu is open. */
 export const isForView = (event: KeyboardEvent) =>
-  !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.altKey && !isWriting(event.target) && !document.querySelector('dialog[open], [role="menu"]');
+  !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.altKey && !isWriting(event.target) && !isCovered();

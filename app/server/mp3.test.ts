@@ -77,12 +77,12 @@ test.each(forms)('a file with %s takes the analysis and the hashtags, and undo g
   const info = await readMp3Info(FILE);
   if (bytes.length) expect(info).toEqual({ artist: 'Juno Hale', title: 'Hold The Line', key: '8A', energy: 7, genres: ['Tech House', 'House'], cover: expect.any(String), release: {}, tags: [], hidden: null });
 
-  const { before, after, changed } = await write({ hidden: HIDDEN, tags: ['peak', 'deep house', 'a_b', 'Σ'] });
+  const { before, after, changed } = await write({ hidden: HIDDEN, tags: ['peak', 'deep house', 'a_b', 'Σ', '🔥', '90'] });
   expect(changed).toEqual(['hidden', 'tags']);
-  expect(await readMp3Info(FILE)).toEqual({ ...info, hidden: HIDDEN, tags: ['deep house', 'a_b', 'Σ'] });
+  expect(await readMp3Info(FILE)).toEqual({ ...info, hidden: HIDDEN, tags: ['deep house', 'a_b', 'Σ', '🔥', '90'] });
   expect(read(readFileSync(FILE))).toEqual(read(original));
 
-  const again = await previewMp3(FILE, { hidden: { ...HIDDEN, written: 'later' }, tags: ['peak', 'deep house', 'a_b', 'Σ'] });
+  const again = await previewMp3(FILE, { hidden: { ...HIDDEN, written: 'later' }, tags: ['peak', 'deep house', 'a_b', 'Σ', '🔥', '90'] });
   expect(again.changed).toEqual([]);
   await replaceTag(FILE, hashOf(after), before);
   expect(readFileSync(FILE).equals(original)).toBe(true);
@@ -94,7 +94,8 @@ test.each([
   ['5A - 6 #old #deep_house', ['peak', 'deep house'], '5A - 6 #peak #deep_house'],
   ['#old #dark 5A - 6 #x', ['peak'], '5A - 6 #peak'],
   ['Bought at shop #42, see #7 for the edit, cue #2', ['peak'], 'Bought at shop #42, see #7 for the edit, cue #2 #peak'],
-  ['Shop #42 #old #2026', ['peak', '2026'], 'Shop #42 #peak #2026'],
+  ['Shop #42 #old #2026', ['peak', '2026'], 'Shop #42 #peak #_2026'],
+  ['Shop #42 #_90', ['90'], 'Shop #42 #_90'],
   ['C# Minor, A#m', ['peak'], 'C# Minor, A#m #peak'],
   ['Two\nlines  here #x', [], 'Two\nlines  here'],
   ['Café', ['Øst'], 'Café #Øst'],
@@ -112,13 +113,13 @@ test.each([
   ['an empty file', Buffer.alloc(0)],
 ])('%s with the name of an MP3 file stays as it is', async (_, bytes) => {
   writeFileSync(FILE, bytes);
-  await expect(write({ tags: ['peak'] })).rejects.toThrow('This is not an MP3 file.');
+  await expect(write({ tags: ['peak'] })).rejects.toThrow('server_not_mp3');
   expect(readFileSync(FILE).equals(bytes)).toBe(true);
 });
 
 test.each([
-  ['too old', Buffer.concat([Buffer.from('ID3\x02\0\0', 'latin1'), safe(6), Buffer.from('TT2\0\0\0')]), /too old/],
-  ['damaged', tag(4, 0, [...frames(safe), Buffer.from('not a frame')]), /damaged/],
+  ['too old', Buffer.concat([Buffer.from('ID3\x02\0\0', 'latin1'), safe(6), Buffer.from('TT2\0\0\0')]), /server_tag_too_old/],
+  ['damaged', tag(4, 0, [...frames(safe), Buffer.from('not a frame')]), /server_tag_damaged/],
 ])('a tag that is %s stays as it is, with a reason', async (_, bytes, reason) => {
   writeFileSync(FILE, Buffer.concat([bytes, AUDIO]));
   await expect(write({ tags: ['peak'] })).rejects.toThrow(reason);
@@ -130,6 +131,6 @@ test('a file that a different program changed stays as it is', async () => {
   const { before, after } = await previewMp3(FILE, { tags: ['peak'] });
   const other = Buffer.concat([tag(4, 0, frames(safe, 'eng\0other words')), AUDIO]);
   writeFileSync(FILE, other);
-  await expect(replaceTag(FILE, hashOf(before), after)).rejects.toThrow(/different program/);
+  await expect(replaceTag(FILE, hashOf(before), after)).rejects.toThrow('server_file_edited_meanwhile');
   expect(readFileSync(FILE).equals(other)).toBe(true);
 });

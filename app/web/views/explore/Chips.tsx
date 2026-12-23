@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { inPadOrder } from '../../../core/tags';
 import type { PadRow } from '../../../core/types';
+import { listOf } from '../../words';
 
 const GAP = 4;
 
@@ -36,7 +37,7 @@ export function Chips({ words, pad }: { words: string[]; pad: PadRow[] }) {
   if (!words.length) return null;
   const sorted = inPadOrder(words, pad);
   return (
-    <i ref={line} className="chips" title={sorted.join(', ')}>
+    <i ref={line} className="chips" title={listOf(sorted)}>
       {sorted.map((word) => <b key={word}>{word}</b>)}
       <b />
     </i>

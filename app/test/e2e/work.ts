@@ -1,4 +1,5 @@
 import { expect, test as base, type APIRequestContext, type Page } from '@playwright/test';
+import { said } from '../../core/said';
 import { songName } from '../../core/songs';
 import { padOf } from '../../core/tags';
 import type { Action, Library, OneAction, PersonLayer, Session, Track } from '../../core/types';
@@ -30,7 +31,7 @@ async function forgetPerson(request: APIRequestContext) {
     ...Object.keys(pad).map(Number).map((row): OneAction => ({ type: 'padRow', row, to: padOf({ pad: {} })[row] })),
     ...(covered.length ? [{ type: 'cover' as const, ids: covered, from: 'artwork' as const }] : []),
   ];
-  if (actions.length) await act(request, (await newSession(request, 'Start again')).id, { type: 'together', name: 'start again', actions });
+  if (actions.length) await act(request, (await newSession(request, 'Start again')).id, { type: 'together', name: said('core_step_nothing'), actions });
 }
 
 export const libraryOf = async (request: APIRequestContext) => (await (await request.get('/api/library')).json()) as Library;

@@ -8,16 +8,17 @@ import type { Mode } from './BuildHead';
 import { closeChange, shape, useWork } from './look';
 import { hear, hearOrStop, route } from './pairs';
 import { goOn, nextInTour } from './walk';
+import { m } from '../../words';
 
 export const BUILD_KEYS: KeyHint[] = [
-  { keys: '1, 2, 3, 4, 5, 6, 7, 8, 9', text: 'With a song in focus: hear the change into a song that can come next', sometimes: true },
-  { keys: 'Shift 1, Shift 9', text: 'Link this song and go on into it', sometimes: true },
-  { keys: 'Space', text: 'Hear the change in focus, or stop it', sometimes: true },
-  { keys: 'Enter', text: 'Link the change in focus and go on', sometimes: true },
-  { keys: 'R', text: 'The route goes there' },
-  { keys: 'N', text: 'The next change that you did not hear yet', sometimes: true },
-  { keys: 'W', text: 'Say what you want from the route: its length and its energy' },
-  { keys: '/', text: 'Find or add a song' },
+  { keys: '1, 2, 3, 4, 5, 6, 7, 8, 9', text: m.build_key_preview_number, sometimes: true },
+  { keys: 'Shift 1, Shift 9', text: m.build_key_link_number, sometimes: true },
+  { keys: 'Space', text: m.build_key_preview, sometimes: true },
+  { keys: 'Enter', text: m.build_key_link, sometimes: true },
+  { keys: 'R', text: m.build_key_use },
+  { keys: 'N', text: m.build_key_tour, sometimes: true },
+  { keys: 'W', text: m.build_key_plan },
+  { keys: '/', text: m.build_find_track },
 ];
 
 interface BuildKeys {

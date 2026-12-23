@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import type { Action, SessionState, TrackId } from '../../../core/types';
-import { hasKeyFocus } from '../../focus';
+import { hasKeyFocus, isCovered } from '../../focus';
 import type { KeyHint } from '../../Help';
 import { player } from '../../player';
 import { act, getState, useStore } from '../../store';
@@ -9,17 +9,18 @@ import { moveOne, moveTo, moveToPhase, onRoute, type Place } from './order';
 import { useReach } from './useReach';
 import { useSetSound } from './useSetSound';
 import { focusOn, useWork } from './look';
+import { m } from '../../words';
 
 export const LIST_KEYS: KeyHint[] = [
-  { keys: 'Up, Down', text: 'Go to the track before or after. It plays if a track plays now.' },
-  { keys: 'Shift Up, Shift Down', text: 'Choose more tracks' },
-  { keys: 'Cmd A', text: 'Choose all tracks' },
-  { keys: 'Cmd Up, Cmd Down', text: 'Move the chosen tracks' },
-  { keys: 'Cmd Left, Cmd Right', text: 'Move the chosen tracks to the phase before or after' },
-  { keys: 'Enter', text: 'Hear the change into the track', sometimes: true },
-  { keys: 'A', text: 'Take the chosen tracks off the route' },
-  { keys: 'Delete', text: 'Remove the chosen tracks from the set' },
-  { keys: 'Esc', text: 'Choose only one track' },
+  { keys: 'Up, Down', text: m.explore_key_step },
+  { keys: 'Shift Up, Shift Down', text: m.explore_key_range },
+  { keys: 'Cmd A', text: m.build_key_list_all },
+  { keys: 'Cmd Up, Cmd Down', text: m.build_key_list_move },
+  { keys: 'Cmd Left, Cmd Right', text: m.build_key_list_phase },
+  { keys: 'Enter', text: m.build_key_list_preview, sometimes: true },
+  { keys: 'A', text: m.build_key_list_crate },
+  { keys: 'Delete', text: m.build_key_list_remove },
+  { keys: 'Esc', text: m.build_key_list_one },
 ];
 
 export type Pick = 'one' | 'range' | 'toggle';
@@ -74,7 +75,7 @@ export function useSetEditor() {
     const inside = list.current?.contains(target);
     // After a click on a button, such as "List", the keys are for the set.
     const isFree = target === document.body || (target.matches('button') && !hasKeyFocus(target));
-    if (!(inside || isFree) || event.defaultPrevented || event.altKey || target.matches('input')) return;
+    if (!(inside || isFree) || event.defaultPrevented || event.altKey || target.matches('input') || isCovered()) return;
     // Before the first choice, the first row has the focus.
     const command = commandFor(event, target.matches('button'), inside && !choice.cursor ? only(ids[0] ?? null) : choice);
     if (!command) return;

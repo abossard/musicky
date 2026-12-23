@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { compareGrids, differenceWords } from '../core/gridDifference';
-import { count } from '../core/session';
+import { said, type Said } from '../core/said';
 import type { HiddenTag, Section, Track, TrackChange } from '../core/types';
 import { toHashtag, type TagPreview } from './mp3';
 import type { SongNews } from './virtualdj';
@@ -31,12 +31,12 @@ export interface Facts {
   /** How many cues the track gets. */
   cues: number;
   /** Reason that the track cannot be written, or null. */
-  blocked: string | null;
+  blocked: Said | string | null;
 }
 
 export function describeTrack({ track: { id, file, duration }, aside, mp3, virtualDj, cues, blocked }: Facts): TrackChange {
   const words = {
-    mp3: mp3 ? [...(mp3.changed.includes('hidden') ? hiddenWords(mp3) : []), ...(mp3.changed.includes('tags') ? [mp3.hashtags.map(toHashtag).join(' ') || 'old hashtags removed'] : [])] : [],
+    mp3: mp3 ? [...(mp3.changed.includes('hidden') ? hiddenWords(mp3) : []), ...(mp3.changed.includes('tags') ? [mp3.hashtags.map(toHashtag).join(' ') || said('server_hashtags_removed')] : [])] : [],
     virtualDj: virtualDj ? virtualDjWords(virtualDj, cues, duration) : [],
   };
   return {
@@ -44,7 +44,7 @@ export function describeTrack({ track: { id, file, duration }, aside, mp3, virtu
     file,
     ...(aside && { aside: true }),
     ...words,
-    ...(virtualDj?.gridStays && { gridStays: 'VirtualDJ has no steady beat grid for this song, so yours stays in Musicky.' }),
+    ...(virtualDj?.gridStays && { gridStays: said('server_grid_stays') }),
     blocked,
     upToDate: !blocked && !words.mp3.length && !words.virtualDj.length,
   };
@@ -57,45 +57,46 @@ function countChanges(sections: Section[], original: Section[]): number {
   return Math.max(fresh, gone);
 }
 
-function hiddenWords({ old, fresh, original, isGridKept, changed }: Mp3News): string[] {
+function hiddenWords({ old, fresh, original, isGridKept, changed }: Mp3News): Said[] {
   const now = fresh!;
   const isNew = (part: keyof HiddenTag) => !old || !isDeepStrictEqual(old[part], now[part]);
-  const words: string[] = [];
-  const byYou: string[] = [];
+  const words: Said[] = [];
+  let isGridEdited = false;
+  let edited = 0;
   if (isNew('grid') || old?.from.grid !== now.from.grid) {
-    if (isGridKept) words.push('beat grid checked by you');
-    else if (now.from.grid === 'person') byYou.push('beat grid');
-    else if (now.from.grid === 'virtualdj') words.push('beat grid of VirtualDJ');
-    else if (old && old.from.grid !== 'analysis') words.push('original beat grid');
+    if (isGridKept) words.push(said('server_grid_confirmed'));
+    else if (now.from.grid === 'person') isGridEdited = true;
+    else if (now.from.grid === 'virtualdj') words.push(said('server_grid_from_virtualdj'));
+    else if (old && old.from.grid !== 'analysis') words.push(said('server_grid_original'));
   }
   if (isNew('sections')) {
-    const changes = countChanges(now.sections, original);
+    edited = countChanges(now.sections, original);
     const checked = now.sections.filter((s) => s.by).length;
-    if (changes) byYou.push(count(changes, 'section'));
-    else if (checked) words.push(checked === now.sections.length ? 'all sections checked by you' : `${count(checked, 'section')} checked by you`);
-    else if (old?.from.sections === 'person') words.push('original sections');
+    if (!edited && checked) words.push(checked === now.sections.length ? said('server_sections_all_confirmed') : said('server_sections_confirmed', { count: checked }));
+    else if (!edited && old?.from.sections === 'person') words.push(said('server_sections_original'));
   }
-  if (byYou.length) words.unshift(`${byYou.join(' and ')} changed by you`);
-  if (isNew('links') && (old || now.links.length)) words.push(now.links.length ? count(now.links.length, 'link') : 'links removed');
-  if (!old) words.push('analysis');
+  if (isGridEdited) words.unshift(edited ? said('server_grid_and_sections_edited', { count: edited }) : said('server_grid_edited'));
+  else if (edited) words.unshift(said('server_sections_edited', { count: edited }));
+  if (isNew('links') && (old || now.links.length)) words.push(now.links.length ? said('server_links', { count: now.links.length }) : said('server_links_removed'));
+  if (!old) words.push(said('server_analysis'));
   if (words.length) return words;
   // New hashtags name the phase and the tags already.
-  const isSaid = changed.includes('tags') && (isNew('phase') || isNew('tags'));
-  const quiet = [!isSaid && isNew('phase') && `phase ${now.phase}`, !isSaid && isNew('tags') && 'tags'].filter((word) => word !== false);
-  return isSaid || quiet.length ? quiet : ['new analysis'];
+  const isShown = changed.includes('tags') && (isNew('phase') || isNew('tags'));
+  const quiet = [!isShown && isNew('phase') && said('server_phase', { phase: now.phase ?? '' }), !isShown && isNew('tags') && said('server_tags')].filter((word) => word !== false);
+  return isShown || quiet.length ? quiet : [said('server_new_analysis')];
 }
 
-function virtualDjWords({ added, cues, place, grid }: SongNews, cueCount: number, duration: number): string[] {
+function virtualDjWords({ added, cues, place, grid }: SongNews, cueCount: number, duration: number): Said[] {
   return [
-    grid && `beat grid: ${gridWords(grid, duration)}`,
-    place != null && `place ${place}`,
-    cues && count(cueCount, 'new cue'),
-    added && 'new in the collection',
-  ].filter((word): word is string => Boolean(word));
+    grid && said('server_grid_change', { change: gridWords(grid, duration) }),
+    place != null && said('server_position', { position: place }),
+    cues && said('server_new_cues', { count: cueCount }),
+    added && said('server_new_in_collection'),
+  ].filter((word): word is Said => Boolean(word));
 }
 
 /** How the new beat grid is different from the old one. */
-function gridWords({ old, fresh }: NonNullable<SongNews['grid']>, duration: number): string {
+function gridWords({ old, fresh }: NonNullable<SongNews['grid']>, duration: number): Said {
   const [from, to] = [old, fresh].map(({ period, phase }) => ({ bpm: 60 / period, period, firstDownbeat: phase, confidence: null }));
-  return compareGrids(from, to, duration).same ? 'more exact' : differenceWords(from, to, duration);
+  return compareGrids(from, to, duration).same ? said('server_grid_more_exact') : differenceWords(from, to, duration);
 }

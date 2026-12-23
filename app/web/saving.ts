@@ -1,7 +1,9 @@
 import { applyToPerson, difference, withPatch } from '../core/person';
+import type { Said } from '../core/said';
 import { apply, describe, sameData } from '../core/session';
 import type { Action, Changed, Person, PersonLayer, PersonNews, Session, SessionState } from '../core/types';
 import { api, ApiError, NO_ANSWER, noAnswer } from './api';
+import { m } from './words';
 
 export interface SavingEvents {
   /**
@@ -10,6 +12,8 @@ export interface SavingEvents {
    */
   onWork(session: Session, person: Person, unsaved: number): void;
   onNews(text: string, failed?: boolean): void;
+  /** A different window deleted the open session. */
+  onGone(): void;
 }
 
 interface Change {
@@ -20,13 +24,14 @@ interface Change {
 /** The time between two tries to reach the server, in milliseconds. */
 const PAUSE = 2000;
 const CHANGED_ELSEWHERE = 409;
+const GONE = 404;
 
 /**
  * Brings the changes of the person to the server, in order. The browser shows each change at once.
  * A change waits in a list until the server has it, so it survives a server that is away and a change in a second window.
  * To send a change two times is safe: each action names its result, such as "this track at place 3".
  */
-export function createSaving({ onWork, onNews }: SavingEvents) {
+export function createSaving({ onWork, onNews, onGone }: SavingEvents) {
   /** What the server knows about each session that was open, and about the layer of the person. */
   const saved = new Map<number, Session>();
   let layer: PersonLayer;
@@ -75,7 +80,7 @@ export function createSaving({ onWork, onNews }: SavingEvents) {
         const { status } = error as ApiError;
         if (status === CHANGED_ELSEWHERE) {
           isOld = true;
-          if (!isAway) onNews('This session changed in a different window. Musicky shows both changes.');
+          if (!isAway) onNews(m.core_both_edits());
         } else if (status === NO_ANSWER) {
           isAway = true;
           show();
@@ -102,7 +107,11 @@ export function createSaving({ onWork, onNews }: SavingEvents) {
       listen(async () => {
         const known = saved.get(open)!;
         if (news && (news.id !== open || news.step === known.step)) return;
-        saved.set(open, await api.session(open));
+        const session = await api.session(open).catch((error: ApiError) => {
+          if (error.status === GONE) onGone();
+          throw error;
+        });
+        saved.set(open, session);
         show();
       }),
     onPersonNews: (news: PersonNews) =>
@@ -122,7 +131,7 @@ export function createSaving({ onWork, onNews }: SavingEvents) {
         const isBack = isAway && !waiting.length;
         if (isBack) isAway = false;
         if (problem) onNews(problem, true);
-        else if (isBack) onNews('Musicky answers again. All changes are saved.');
+        else if (isBack) onNews(m.core_back_online());
         show();
       });
     },
@@ -132,9 +141,9 @@ export function createSaving({ onWork, onNews }: SavingEvents) {
       return ask(async () => void saved.set(session, await work(saved.get(session)!)));
     },
     /** Undo and redo. */
-    async step(work: (saved: Session) => Promise<Changed>): Promise<{ moved: boolean; stays: string | null }> {
+    async step(work: (saved: Session) => Promise<Changed>): Promise<{ moved: boolean; stays: Said | string | null }> {
       const session = open;
-      const result = { moved: false, stays: null as string | null };
+      const result = { moved: false, stays: null as Changed['stays'] };
       await ask(async () => {
         const before = saved.get(session)!;
         const answer = await work(before);

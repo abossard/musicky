@@ -8,6 +8,8 @@ import { next as nextCamera, spanOf, type Camera, type CameraEvent } from './cam
 import { correctedBy } from './changes';
 import { drop, sourcesOf } from './edit';
 import { editing, openOf, type Editing, type Held } from './editing';
+import { LABEL_NAMES } from '../wave/look';
+import { m } from '../words';
 
 /** The picture of the track in the deck, and all that a hand does with it. React only gives it the data. */
 export interface Surface {
@@ -84,7 +86,8 @@ export function createSurface({ box, canvas, back }: Parts): Surface {
     if (bar === toldBar) return;
     toldBar = bar;
     box.setAttribute('aria-valuenow', String(bar));
-    box.setAttribute('aria-valuetext', `${clock(seconds)}, bar ${bar + 1}, ${sectionAt(sections, bar)?.label ?? ''}`);
+    const label = sectionAt(sections, bar)?.label;
+    box.setAttribute('aria-valuetext', m.deck_playhead_text({ time: clock(seconds), bar: bar + 1, section: label ? LABEL_NAMES[label]() : '' }));
   }
 
   /* What the person holds */
@@ -141,12 +144,22 @@ export function createSurface({ box, canvas, back }: Parts): Surface {
     if (held.is === 'border') player.play(track, Math.max(0, barTime(track.grid, held.bar - 1)));
   }
 
+  /** The drag ends without a change. The clicks go back to the beats that the person sees again. */
+  function letGo() {
+    change({ type: 'letGo' });
+    editing.send({ type: 'cancel' });
+    const open = openOf(editing.now());
+    if (open.is === 'grid' && open.clicks === 'shown') player.setClicks(picture!.track.grid);
+  }
+
   function grab(point: Point, event: PointerEvent) {
     const spot = wave.at(point, REACH[event.pointerType as keyof typeof REACH] ?? REACH.mouse);
     if (spot.part === 'detail' && work === 'song' && spot.border == null) return null;
+    const { id } = picture!.track;
     return {
       atOnce: spot.part === 'overview',
       move(at: Point) {
+        if (picture!.track.id !== id) return;
         if (!('then' in editing.now())) {
           mouse = null;
           if (spot.part === 'detail') change({ type: 'hold' });
@@ -154,11 +167,11 @@ export function createSurface({ box, canvas, back }: Parts): Surface {
         editing.send({ type: 'hold', what: heldAt(spot, at) });
       },
       drop(at: Point | null) {
-        const held = heldAt(spot, at ?? point);
-        const changed = !!at && (held.is === 'playhead' || drop(picture!.track, held));
-        if (changed) hear(held);
+        if (!at || picture!.track.id !== id) return letGo();
+        const held = heldAt(spot, at);
+        if (held.is === 'playhead' || drop(picture!.track, held)) hear(held);
         change({ type: 'letGo' });
-        editing.send({ type: at ? 'drop' : 'cancel' });
+        editing.send({ type: 'drop' });
       },
     };
   }
@@ -221,6 +234,7 @@ export function createSurface({ box, canvas, back }: Parts): Surface {
     show(next) {
       const isNew = next.track.id !== picture?.track.id;
       picture = next;
+      if (isNew && 'then' in editing.now()) letGo();
       wave.show(next);
       if (isNew) {
         bars.song ||= Math.min(BARS, canvas.clientWidth / SMALL_BAR);

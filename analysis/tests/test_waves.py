@@ -2,6 +2,7 @@
 
 import json
 import struct
+import subprocess
 
 import numpy as np
 import pytest
@@ -9,6 +10,7 @@ import pytest
 from edm_analysis import audio, job, waves
 from edm_analysis.features import SR
 from edm_analysis.waves import STEMS, has_wave, make_wave
+from edm_analysis.said import said
 
 
 def test_the_curves_are_the_real_sound_at_an_exact_rate(tmp_path, with_stems):
@@ -70,16 +72,27 @@ def test_the_job_starts_with_the_quick_tracks_and_goes_on_after_a_stop(library, 
     monkeypatch.setattr(job, "make_wave", lambda out, track_id, path, separate: made.append((ids.index(track_id), separate)) or make_wave(out, track_id, path, separate))
     make_wave(library, ids[0], str(library / with_stems[0].path.name))
 
-    assert job.waves(library, []) == "3 new waveforms are ready."
+    assert job.waves(library, []) == said("analysis_new_waveforms_ready", count=3)
     assert (sorted(made[:2]), sorted(made[2:])) == ([(2, False), (3, False)], [(1, True), (3, True)])
     assert sorted(separated) == [1, 3]
     progress = [json.loads(line)["progress"] for line in capsys.readouterr().out.split("\n") if line]
     assert progress[0] == 0 and max(progress) < 1
-    assert job.waves(library, []) == "All tracks have a waveform."
+    assert job.waves(library, []) == said("analysis_all_waveforms")
 
 
 def test_one_damaged_file_does_not_stop_the_others(library, with_stems, monkeypatch, capsys):
     monkeypatch.setattr(waves.audio, "separate_demucs", lambda path, sr: pytest.fail("damaged"))
     monkeypatch.setattr(job, "make_wave", lambda out, track_id, *rest: 1 / 0 if track_id == with_stems[1].id else True)
-    assert job.waves(library, []) == "3 new waveforms are ready. 1 file failed. The log shows why."
-    assert "1: Musicky cannot draw this waveform." in capsys.readouterr().out
+    assert job.waves(library, []) == said("analysis_sentences", first=said("analysis_new_waveforms_ready", count=3), rest=said("analysis_files_failed", count=1))
+    assert '"analysis_log_waveform_failed", "values": {"name": "1"' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("returncode,damaged", [(1, True), (-9, False)])
+def test_only_a_file_that_ffmpeg_cannot_read_is_damaged(tmp_path, monkeypatch, returncode, damaged):
+    def broken(*args):
+        raise subprocess.CalledProcessError(returncode, "ffmpeg")
+    monkeypatch.setattr(job, "make_wave", broken)
+    (tmp_path / "index.json").write_text(json.dumps({"a": {"path": "/m/a.mp3"}}))
+    with pytest.raises(job.JobError) as error:
+        job.wave(tmp_path, ["a"])
+    assert isinstance(error.value, job.DamagedFile) == damaged

@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { said } from '../../core/said';
 import { withoutCopies } from '../../core/songs';
 import type { Library, ServerEvent } from '../../core/types';
 import { act, libraryOf, newSession, openStep, personOf, test } from './work';
@@ -33,7 +34,7 @@ const taggedWith = async (page: Page, word: string) => Object.values((await pers
 /** A word on the first place, without a song. */
 async function putWord(page: Page) {
   await page.keyboard.press('q');
-  await page.getByRole('textbox', { name: 'New word' }).fill(`#${WORD}`);
+  await page.getByRole('textbox', { name: 'New tag' }).fill(`#${WORD}`);
   await page.keyboard.press('Enter');
   await expect(place(page, WORD)).toBeVisible();
 }
@@ -74,7 +75,7 @@ test('the keys give words to the line with the frame and to the chosen tracks', 
 
   // Rename on all songs, one step with undo. Then the name of the row.
   await place(page, WORD).click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Rename on 2 songs' }).click();
+  await page.getByRole('menuitem', { name: 'Rename on 2 tracks' }).click();
   await page.getByRole('textbox', { name: `New name for ${WORD}` }).fill(NEW_NAME);
   await page.keyboard.press('Enter');
   await expect(place(page, NEW_NAME)).toBeVisible();
@@ -82,8 +83,8 @@ test('the keys give words to the line with the frame and to the chosen tracks', 
   await page.getByRole('button', { name: /^Undo/ }).click();
   await expect(place(page, WORD)).toBeVisible();
   await expect.poll(() => taggedWith(page, WORD)).toBe(2);
-  await pad(page).getByRole('button', { name: 'In the set', exact: true }).dblclick();
-  await page.getByRole('textbox', { name: 'Name of the row' }).fill('When');
+  await pad(page).getByRole('button', { name: 'Moment', exact: true }).dblclick();
+  await page.getByRole('textbox', { name: 'Row name' }).fill('When');
   await page.keyboard.press('Enter');
   await expect(pad(page).getByRole('group', { name: 'When' })).toBeVisible();
 
@@ -98,7 +99,7 @@ test('the keys give words to the line with the frame and to the chosen tracks', 
 test('no tag, without a word, and a list that stays while the pad is open', async ({ page, request }) => {
   const untagged = songs.filter((t) => !t.tags.length);
   const [track] = untagged;
-  await act(request, session, { type: 'padRow', row: 0, to: { name: 'In the set', words: [WORD, null, null, null, null] } });
+  await act(request, session, { type: 'padRow', row: 0, to: { name: 'Moment', words: [WORD, null, null, null, null] } });
   await act(request, session, { type: 'tag', ids: [track.id], tag: WORD, on: true, before: { [track.id]: [] } });
   await page.reload();
   const left = untagged.length - 1;
@@ -113,25 +114,39 @@ test('no tag, without a word, and a list that stays while the pad is open', asyn
   await pad(page).getByRole('button', { name: 'Close' }).click();
   await expect(found(page)).toHaveText(`${left - 1} tracks`);
 
-  await page.getByRole('group', { name: 'Filters that are on' }).getByRole('button', { name: 'No tag' }).click();
+  await page.getByRole('group', { name: 'Active filters' }).getByRole('button', { name: 'No tag' }).click();
   await page.getByRole('button', { name: 'Filter' }).click();
-  await page.getByRole('group', { name: 'In the set' }).getByRole('button', { name: WORD }).click({ modifiers: ['Alt'] });
+  await page.getByRole('group', { name: 'Moment' }).getByRole('button', { name: WORD }).click({ modifiers: ['Alt'] });
   await expect(found(page)).toHaveText(`${songs.length - 2} tracks`);
-  await page.getByRole('group', { name: 'Filters that are on' }).getByRole('button', { name: `without ${WORD}` }).click();
+  await page.getByRole('group', { name: 'Active filters' }).getByRole('button', { name: `without ${WORD}` }).click();
   await expect(found(page)).toHaveText(`${songs.length} tracks`);
+
+  // Without a chosen track, the list shows all tracks, also after the next choice.
+  const choose = (i: number) => rows(page).nth(i).click({ modifiers: ['ControlOrMeta'] });
+  await choose(0);
+  await choose(1);
+  await page.locator('.chosen-count').click();
+  await expect(found(page)).toHaveText('2 tracks');
+  await choose(1);
+  await choose(0);
+  await expect(found(page)).toHaveText(`${songs.length} tracks`);
+  await choose(2);
+  await expect(page.locator('.chosen-count')).toBeVisible();
+  await expect(found(page)).toHaveText(`${songs.length} tracks`);
+  await choose(2);
 
   await rows(page).filter({ hasText: WORD }).first().click();
   await deck(page).getByRole('button', { name: /^Tags:/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Tags' }).getByRole('group', { name: 'In the set' }).getByRole('button', { name: WORD })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('dialog', { name: 'Tags' }).getByRole('group', { name: 'Moment' }).getByRole('button', { name: WORD })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('after an analysis with new tracks, one button opens the pad for the tracks without a tag', async ({ page }) => {
-  const ended: ServerEvent = { type: 'job', job: { job: 'analyze', running: false, progress: 1, message: '2 new tracks are ready.', failed: false, log: [] } };
+  const ended: ServerEvent = { type: 'job', job: { job: 'analyze', running: false, progress: 1, message: said('analysis_new_tracks_ready', { count: 2 }), failed: false, log: [] } };
   await page.route('**/api/events', (route) => route.fulfill({ contentType: 'text/event-stream', body: `data: ${JSON.stringify(ended)}\n\n` }));
   await page.goto('/#collect');
   await page.reload();
-  await page.getByRole('button', { name: 'Tag them' }).click();
+  await page.getByRole('button', { name: 'Tag tracks' }).click();
   await expect(pad(page)).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Filters that are on' }).getByRole('button', { name: 'No tag' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Active filters' }).getByRole('button', { name: 'No tag' })).toBeVisible();
   await expect(found(page)).toHaveText(`${songs.filter((t) => !t.tags.length).length} tracks`);
 });

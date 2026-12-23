@@ -24,7 +24,7 @@ export function gridQuestions(tracks: Track[], edits: Person['edits']): GridQues
   const questions = new Map<string, GridQuestion>();
   for (const { track, difference } of otherGrids(tracks)) {
     if (edits[track.id]?.grid) continue;
-    const name = `${copyName(track)} ${differenceWords(track.grid, track.virtualDjGrid!, track.duration)}`;
+    const name = `${copyName(track)} ${JSON.stringify(differenceWords(track.grid, track.virtualDjGrid!, track.duration))}`;
     const known = questions.get(name);
     if (known) known.copies.push(track);
     else questions.set(name, { track, copies: [], kind: kindOf(difference) });

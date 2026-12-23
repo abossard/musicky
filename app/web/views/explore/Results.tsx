@@ -1,7 +1,5 @@
 import { IconCheck, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus } from '@tabler/icons-react';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import { bpmText } from '../../../core/bars';
-import { count } from '../../../core/session';
 import type { PadRow, Track, TrackId } from '../../../core/types';
 import { Canvas } from '../../Canvas';
 import { Cover } from '../../Cover';
@@ -14,6 +12,7 @@ import type { Sorted, Why } from './find';
 import { lineStore, useLine } from './line';
 import { watchLongPress } from './longPress';
 import { VirtualList } from './VirtualList';
+import { bpmText, m, textOf } from '../../words';
 
 interface Props {
   found: Track[];
@@ -146,7 +145,7 @@ export function Results({ found, why, stats, notesUnplaced, selected, onSelect, 
       className="results"
       role="listbox"
       tabIndex={0}
-      aria-label="Tracks"
+      aria-label={m.explore_tracks()}
       aria-multiselectable
       aria-activedescendant={cursor ? rowId(cursor) : undefined}
       onClick={onClick}
@@ -171,7 +170,7 @@ export function Results({ found, why, stats, notesUnplaced, selected, onSelect, 
             inSet={inSet.has(track.id)}
             sounds={playing.playing && playing.id === track.id}
             pad={pad}
-            note={track.missing ? 'The file is not at its place. ' : notesUnplaced && track.x == null ? 'Not on the map yet. ' : ''}
+            note={track.missing ? m.explore_file_missing() : notesUnplaced && track.x == null ? m.explore_not_on_map() : ''}
           />
         )}
       />
@@ -215,30 +214,30 @@ const Row = memo(function Row({ track, top, height, why, stats, active, selected
         <span className="cut" title={track.title}>{track.title}</span>
         <small className="result-sub">
           {stats && <b className="result-stats">{stats}</b>}
-          <em className="cut">{note}{track.artist || 'Artist unknown'}</em>
+          <em className="cut">{note && <>{note} </>}{track.artist || m.artist_unknown()}</em>
           <Chips words={track.tags} pad={pad} />
         </small>
       </span>
       <Canvas className="result-strip" draw={draw} aria-hidden="true" />
       <span className="result-facts">
         <span>{bpmText(track)}</span>
-        <small>{track.key ?? 'no key'}</small>
+        <small>{track.key ?? m.core_unknown_key()}</small>
       </span>
       <button
         className={inSet ? 'quiet icon is-in-set' : 'quiet icon'}
         tabIndex={-1}
-        aria-label={inSet ? `Remove ${track.title} from the set` : `Add ${track.title} to the set`}
-        title={inSet ? 'In the set. Click to remove it.' : 'Add to the set'}
+        aria-label={inSet ? m.explore_remove_title({ title: track.title }) : m.explore_add_title({ title: track.title })}
+        title={inSet ? m.explore_in_set_remove() : m.explore_add_to_set()}
       >
         {inSet ? <IconCheck size={18} stroke={2.25} /> : <IconPlus size={18} stroke={1.75} />}
       </button>
-      {why && <small className={why.good ? 'result-fit good cut' : 'result-fit cut'} title={why.text}>{why.text}</small>}
+      {why && <small className={why.good ? 'result-fit good cut' : 'result-fit cut'} title={textOf(why.text)}>{textOf(why.text)}</small>}
     </div>
   );
 });
 
 /** Such as "★★★★ 7 plays". */
-const statsOf = ({ virtualDj }: Track) => [virtualDj?.stars && '★'.repeat(virtualDj.stars), virtualDj?.plays && count(virtualDj.plays, 'play')].filter(Boolean).join(' ');
+const statsOf = ({ virtualDj }: Track) => [virtualDj?.stars && '★'.repeat(virtualDj.stars), virtualDj?.plays && m.explore_plays({ count: virtualDj.plays })].filter(Boolean).join(' ');
 
 /** False for the first moment. Rows that only go past in a fast scroll do not ask for a picture. */
 function useSettled() {

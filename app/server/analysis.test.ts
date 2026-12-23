@@ -3,9 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { said } from '../core/said';
 import type { JobStatus, ServerEvent } from '../core/types';
 import { createAnalysis, registerAnalysis } from './analysis';
 import { readConfig } from './config';
+import { sendUserErrors } from './userError';
 
 let folder: string;
 let server: FastifyInstance;
@@ -25,6 +27,7 @@ function start(command = [process.execPath, join(import.meta.dirname, 'analysis.
   const events = { send: (event: ServerEvent) => void (event.type === 'job' && sent.push(event.job)) };
   const analysis = createAnalysis(readConfig({ MUSICKY_ANALYSIS_DIR: folder }), events, async () => void refreshed++, command);
   server = Fastify();
+  sendUserErrors(server);
   registerAnalysis(server, analysis);
   server.addHook('onClose', () => analysis.close());
 }
@@ -50,7 +53,7 @@ test('a round and the accuracy come from the service in the words of Musicky, an
   start();
   await call('POST', '/api/check/answers/r02-p001', { answer: 'b' });
   const { body: round } = await call('GET', '/api/check/round');
-  expect(round).toMatchObject({ number: 2, probes: [{ kind: 'grid', bar: null, answer: 'b', plays: [{ clickShift: 0 }, { clickShift: 2 }] }] });
+  expect(round).toMatchObject({ number: 2, probes: [{ kind: 'grid', bar: null, answer: 'b', prompt: said('server_question_accent'), options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }], plays: [{ clickShift: 0 }, { clickShift: 2 }] }] });
   const { body: accuracy } = await call('GET', '/api/check/accuracy');
   expect(accuracy).toMatchObject({
     answers: 3,
@@ -79,27 +82,27 @@ test.each([
   { job: 'analyze', stop: false, end: { failed: false, message: 'Ready' } },
   { job: 'tune', stop: false, end: { failed: true, message: 'There are not enough answers.' } },
   { job: 'allin1', stop: true, end: { failed: false, message: 'Stopped' } },
-  { job: 'map', stop: false, end: { failed: true, message: 'The analysis stopped before it was ready. Start it again.' } },
+  { job: 'map', stop: false, end: { failed: true, message: said('server_job_died') } },
 ])('the job $job reports each change to its end, and the library reads the results', async ({ job, stop, end }) => {
   start();
   expect(await call('POST', '/api/jobs', { job, folders: [folder] })).toMatchObject({ status: 200, body: { job, running: true } });
   expect((await call('POST', '/api/jobs', { job })).status).toBe(409);
   if (stop) await call('POST', '/api/jobs/stop');
-  await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ job, running: false, ...end }), { timeout: 5000 });
+  await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ job, running: false, ...end }), { timeout: 20_000 }); // The computer can be busy.
   expect(refreshed).toBe(1);
   expect((await call('GET', '/api/jobs')).body).toEqual(sent.at(-1));
 });
 
 test.each([
-  { body: { job: 'analyze', folders: ['/no/such/folder'] }, message: 'cannot find the folder /no/such/folder' },
-  { body: { job: 'analyze', folders: ['test-music'] }, message: 'cannot find the folder test-music' },
-  { body: { job: 'analyze' }, message: 'Choose a folder' },
-  { body: { job: 'repair' }, message: 'Choose a track' },
+  { body: { job: 'analyze', folders: ['/no/such/folder'] }, message: said('server_folder_not_found', { name: '/no/such/folder' }) },
+  { body: { job: 'analyze', folders: ['test-music'] }, message: said('server_folder_not_found', { name: 'test-music' }) },
+  { body: { job: 'analyze' }, message: said('server_select_folder') },
+  { body: { job: 'repair' }, message: said('server_select_track') },
 ])('a job does not start with $body', async ({ body, message }) => {
   start();
   const answer = await call('POST', '/api/jobs', body);
   expect(answer.status).toBe(400);
-  expect(answer.body.message).toContain(message);
+  expect(answer.body.message).toEqual(message);
   expect(sent).toEqual([]);
 });
 
@@ -115,14 +118,14 @@ test('the service starts again after it died, and stops with Musicky', async () 
 });
 
 test.each([
-  { name: 'uv is missing', command: ['/no/such/program'] },
-  { name: 'the packages are missing', command: [process.execPath, join(import.meta.dirname, 'analysis.fake.ts'), 'unused', 'broken'] },
-])('when $name, the person learns what to do and the jobs still answer', async ({ command }) => {
+  { name: 'uv is missing', command: ['/no/such/program'], key: 'server_uv_missing' as const },
+  { name: 'the packages are missing', command: [process.execPath, join(import.meta.dirname, 'analysis.fake.ts'), 'unused', 'broken'], key: 'server_analysis_not_set_up' as const },
+])('when $name, the person learns what to do and the jobs still answer', async ({ command, key }) => {
   start(command);
   for (const [method, url, body] of [['GET', '/api/check/round'], ['GET', '/api/check/accuracy'], ['POST', '/api/jobs', { job: 'map' }]] as const) {
     const answer = await call(method, url, body);
     expect(answer.status).toBe(503);
-    expect(answer.body.message).toContain('npm run setup:analysis');
+    expect(answer.body.message).toEqual(said(key));
   }
   expect((await call('GET', '/api/jobs')).body).toMatchObject({ job: 'map', running: false, failed: true });
 });

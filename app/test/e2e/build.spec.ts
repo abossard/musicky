@@ -2,9 +2,10 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import Database from 'better-sqlite3';
 import { join } from 'node:path';
 import { linkId, newLink, type Link } from '../../core/graph';
+import { said } from '../../core/said';
 import { routeOf } from '../../core/session';
 import type { OneAction } from '../../core/types';
-import { act, clearSongs, inSet, libraryOf, newSession, openStep, personOf, sessionOf, test } from './work';
+import { act, clearSongs, inSet, libraryOf, newSession, openStep, personOf, sessionOf, step, test } from './work';
 
 test.skip(({ isMobile }) => isMobile, 'The mouse and the keys of this test need a wide screen.');
 
@@ -22,7 +23,7 @@ test('draft a set, link songs, move the bars of a change, find a route, and take
 
   // The draft follows the length and the energy line before the person takes it.
   await page.getByRole('slider', { name: 'Length' }).fill('30');
-  await page.getByRole('button', { name: 'Draft a set for me' }).click();
+  await page.getByRole('button', { name: 'Draft set' }).click();
   await page.getByRole('button', { name: 'List', exact: true }).click();
   await expect(rows(page).nth(4)).toBeVisible();
   const drafted = await order(page);
@@ -32,7 +33,7 @@ test('draft a set, link songs, move the bars of a change, find a route, and take
   await page.keyboard.press('ArrowDown');
   const [, first] = drafted;
   await page.keyboard.press('Digit1');
-  await expect(deck(page).getByText(/^goes out at bar/).or(deck(page).getByText(/goes out at bar \d+/)).first()).toBeVisible();
+  await expect(deck(page).getByText(/^mix out at bar/).or(deck(page).getByText(/mix out at bar \d+/)).first()).toBeVisible();
   await expect(deck(page).getByRole('button', { name: 'Stop' })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await linksOf(request)).filter((l) => l.from === first).length).toBe(1);
@@ -42,7 +43,7 @@ test('draft a set, link songs, move the bars of a change, find a route, and take
   await expect.poll(async () => (await linksOf(request)).filter((l) => l.from === second).length).toBe(1);
 
   // A drag of the second song changes the bar where it starts, and the link keeps it.
-  await rows(page).nth(2).getByRole('button', { name: /^Hear the change/ }).click();
+  await rows(page).nth(2).getByRole('button', { name: /^Preview the transition/ }).click();
   await expect(deck(page).getByRole('button', { name: 'Stop' })).toBeVisible();
   const before = await places(page);
   const picture = (await deck(page).locator('.change-picture').boundingBox())!;
@@ -56,9 +57,9 @@ test('draft a set, link songs, move the bars of a change, find a route, and take
   const now = await order(page);
   await expect.poll(async () => (await linksOf(request)).find((l) => l.from === now[1] && l.to === now[2])).toMatchObject({ bars: expect.any(Number), in: expect.any(Number) });
   await page.reload();
-  await rows(page).nth(2).getByRole('button', { name: /^Hear the change/ }).click();
+  await rows(page).nth(2).getByRole('button', { name: /^Preview the transition/ }).click();
   await expect.poll(() => places(page)).toBe(moved);
-  await deck(page).getByRole('button', { name: 'Musicky chooses the bars again' }).click();
+  await deck(page).getByRole('button', { name: 'Use automatic mix points' }).click();
   await expect.poll(() => places(page)).toBe(before);
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => places(page)).toBe(moved);
@@ -68,7 +69,7 @@ test('draft a set, link songs, move the bars of a change, find a route, and take
   const { set, phases } = (await sessionOf(request, id)).state;
   const free = (await libraryOf(request)).tracks.filter((t) => t.energy != null && !set.some((s) => s.id === t.id)).map((t) => t.id);
   const actions = phases.map((phase, i): OneAction => ({ type: 'add', ids: free.slice(i * 3, i * 3 + 3), phase, aside: true }));
-  await act(request, id, { type: 'together', name: 'add songs aside', actions });
+  await act(request, id, { type: 'together', name: said('core_step_to_crate', { count: 3 * phases.length }), actions });
   await inSet(page, set.length + 3 * phases.length);
 
   // The route follows the energy line. One step back brings the route and the wish of before.
@@ -85,7 +86,7 @@ test('draft a set, link songs, move the bars of a change, find a route, and take
   await expect.poll(stepNow).toBe(step + 1);
   expect((await sessionOf(request, id)).state.wish.energy.at(-1)).toBeGreaterThan(8);
   const followed = await routeIds(request, id);
-  await page.getByRole('button', { name: 'Another one' }).click();
+  await page.getByRole('button', { name: 'Another plan' }).click();
   await expect.poll(stepNow).toBe(step + 2);
   const found = await routeIds(request, id);
   expect(found).not.toEqual(followed);
@@ -111,11 +112,15 @@ test('play live: the route plays by itself, a way out comes at the next phrase, 
   // The person wants a different song now.
   const way = page.locator('.way', { hasText: titleOf(ids[2]) }).or(page.locator('.way').nth(1)).first();
   const wanted = await way.locator('strong').innerText();
-  await way.getByRole('button', { name: /^Hear/ }).click();
+  await way.getByRole('button', { name: /^Preview/ }).click();
   await expect(live).toContainText(`then ${wanted}`);
+  // The deck follows the sound in the other steps too.
+  await step(page, 'Explore').click();
+  await expect(page.getByRole('region', { name: 'Deck' }).getByRole('heading')).toContainText(wanted, { timeout: 60_000 });
+  await step(page, 'Build').click();
   await expect(live.getByRole('listitem')).toHaveCount(2, { timeout: 60_000 });
   await live.getByRole('button', { name: 'Stop' }).click();
-  await live.getByRole('button', { name: 'Keep this way as the route' }).click();
+  await live.getByRole('button', { name: 'Keep as set' }).click();
   await expect.poll(async () => (await routeIds(request, id)).map(titleOf)).toEqual([titleOf(ids[0]), wanted]);
 });
 
@@ -137,12 +142,12 @@ test('answer the links from the files of a different library', async ({ page, re
   offer(project.name, [{ ...newLink(a.id, b.id), rating: 3, note: 'after the break' }, newLink(b.id, c.id), newLink(c.id, d.id), newLink(a.id, 'not-in-the-library')]);
   await openStep(page, id, 'build');
 
-  await page.getByRole('button', { name: 'More for this set' }).click();
-  await page.getByRole('menuitem', { name: 'Links from your files: 3' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Links from your files' });
+  await page.getByRole('button', { name: 'Set menu' }).click();
+  await page.getByRole('menuitem', { name: 'Links from files: 3' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Links from files' });
   const answers = dialog.getByRole('listitem');
   await expect(answers).toHaveCount(3);
-  await answers.first().getByRole('button', { name: /^Hear / }).click();
+  await answers.first().getByRole('button', { name: /^Preview / }).click();
   await expect(answers.first().getByRole('button', { name: 'Stop' })).toBeVisible();
 
   // Enter answers, and the focus goes to the next row.
@@ -151,16 +156,16 @@ test('answer the links from the files of a different library', async ({ page, re
   await expect(answers).toHaveCount(2);
   await expect(answers.first().getByRole('button', { name: /^Link / })).toBeFocused();
   await dialog.getByRole('button', { name: 'Link all 2' }).click();
-  await expect(dialog.getByText('All answered.')).toBeVisible();
+  await expect(dialog.getByText('All links reviewed.')).toBeVisible();
   await dialog.getByRole('button', { name: 'Close' }).last().click();
-  await expect(page.getByText(/^Links from your files/)).toHaveCount(0);
+  await expect(page.getByText(/^Links from files/)).toHaveCount(0);
   await expect.poll(async () => (await linksOf(request)).length).toBe(3);
 
   // One step back brings the two links of "Link all" as offers again.
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(page.getByText('Links from your files: 2')).toBeVisible();
+  await expect(page.getByText('Links from files: 2')).toBeVisible();
   await page.getByRole('button', { name: 'Show', exact: true }).click();
-  await dialog.getByRole('button', { name: 'No to all' }).click();
-  await expect(dialog.getByText('All answered.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Reject all' }).click();
+  await expect(dialog.getByText('All links reviewed.')).toBeVisible();
   expect((await personOf(request)).offers).toEqual({ [linkId(a.id, 'not-in-the-library')]: expect.anything() });
 });

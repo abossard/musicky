@@ -20,6 +20,8 @@ import { registerMedia } from './media';
 import { createOnline } from './online';
 import { musicFolders } from './newFiles';
 import { readRange } from './sendFile';
+import { said } from '../core/said';
+import { sendUserErrors } from './userError';
 
 const FOLDER = join(import.meta.dirname, '../../.work/tests/media', String(process.pid));
 const RATE = 44100;
@@ -55,6 +57,7 @@ describe.skipIf(noRealMusic())('with real music', () => {
     const config = { port: 0, production: false, home: files.home, analysisDir: files.analysisDir, virtualDjDir: files.virtualDjDir, pythonProject: '' };
     library = createLibrary(db, config, { send: () => {} });
     await library.refresh();
+    sendUserErrors(server);
     registerMedia(server, library, config, createCovers(join(files.home, 'covers')), createArtwork(createOnline(db, config)));
     await server.listen({ port: 0, host: '127.0.0.1' });
     track = library.read().tracks[0];
@@ -139,7 +142,7 @@ describe.skipIf(noRealMusic())('with real music', () => {
     ['from=5000&to=5004', 400],
   ])('an excerpt with %s has a plain error', async (query, status) => {
     const response = await ask(url(`/api/tracks/${track.id}/clip?${query}`));
-    expect([response.status, (await response.json()).message]).toEqual([status, expect.stringMatching(/^(An|This) excerpt /)]);
+    expect([response.status, (await response.json()).message]).toEqual([status, expect.objectContaining({ say: expect.stringMatching(/^server_preview_/) })]);
   });
 
   test('the folder with the excerpts stays small, and the excerpt that is used stays', async () => {
@@ -174,7 +177,7 @@ describe.skipIf(noRealMusic())('with real music', () => {
     await library.refresh();
     expect((await cover(bare, '?size=96')).status).toBe(204);
     const answer = await cover(gone);
-    expect([answer.status, (await answer.json()).message]).toEqual([404, `The file "${gone.file}" is not at its known place.`]);
+    expect([answer.status, (await answer.json()).message]).toEqual([404, said('server_file_missing', { name: gone.file })]);
   });
 
   test('new files beside the known tracks, without the copies that have a note', async () => {
@@ -217,9 +220,9 @@ describe.skipIf(noRealMusic())('with real music', () => {
       folders: [folder('Club 9', 2), folder('Club 10', 0), folder('Link', known, 0), { ...folder('Locked', 0), closed: 'permission' }],
     });
     expect((await list('/')).parent).toBeNull();
-    expect((await list(join(root, 'none'))).message).toBe('The folder "none" does not exist.');
-    expect((await list(join(root, 'a.mp3'))).message).toBe('"a.mp3" is not a folder.');
-    expect((await list(join(root, 'Locked'))).message).toMatch(/^Musicky has no permission to read "Locked"/);
-    expect((await list('Music')).message).toBe('Give the full path of the folder.');
+    expect((await list(join(root, 'none'))).message).toEqual(said('server_folder_not_found', { name: 'none' }));
+    expect((await list(join(root, 'a.mp3'))).message).toEqual(said('server_not_a_folder', { name: 'a.mp3' }));
+    expect((await list(join(root, 'Locked'))).message).toEqual(said('server_folder_no_permission', { name: 'Locked' }));
+    expect((await list('Music')).message).toEqual(said('server_full_path'));
   });
 });

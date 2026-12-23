@@ -4,6 +4,7 @@ import { changeGrid, changeSections } from '../core/edits';
 import { fit } from '../core/fit';
 import { linkId, newLink } from '../core/graph';
 import { routeOf } from '../core/session';
+import { padOf } from '../core/tags';
 import { PAD_PLACES, type Action, type ArtistInfo, type Changed, type ExportPlan, type ExportRun, type Library, type OnlineState, type Round, type Session, type SessionInfo, type Track, type TrackDetail } from '../core/types';
 
 /**
@@ -126,7 +127,7 @@ const settle = (page: Page, ms = 1000) => page.waitForTimeout(ms);
 const settleOn = async (page: Page, step: string) => {
   if (step === 'Check') {
     await page.getByRole('region', { name: 'Question' }).waitFor({ timeout: 90_000 });
-    await page.getByText('Musicky compares your answers').waitFor({ state: 'detached', timeout: 90_000 });
+    await page.getByText('Comparing your answers').waitFor({ state: 'detached', timeout: 90_000 });
   }
   if (step === 'Export') await page.locator('.plan').waitFor();
   await settle(page, step === 'Check' ? 1800 : 1000);
@@ -179,20 +180,20 @@ async function workOnSet(tracks: Track[]): Promise<Action[]> {
 
 /** The words on the pad, with the chance that a song has them, from 0 to 9. */
 const PAD: { name: string; words: [string, number][] }[] = [
-  { name: 'In the set', words: [['starter', 1], ['buildup', 3], ['peak', 3], ['release', 2], ['closer', 1]] },
+  { name: 'Moment', words: [['starter', 1], ['buildup', 3], ['peak', 3], ['release', 2], ['closer', 1]] },
   { name: 'Sound', words: [['dark', 3], ['melodic', 4], ['heavy bass', 3], ['driving', 2], ['warm', 2]] },
-  { name: 'Voice', words: [['female voice', 3], ['male voice', 2], ['no voice', 3]] },
+  { name: 'Vocals', words: [['female', 3], ['male', 2], ['no vocals', 3]] },
 ];
 
 /** Words on most songs. It returns the actions that take them away again. */
 async function giveWords(tracks: Track[]): Promise<Action[]> {
   const before = Object.fromEntries(tracks.map((t) => [t.id, []]));
-  const row = ({ name, words }: (typeof PAD)[number], filled: boolean) => ({ name, words: Array.from({ length: PAD_PLACES }, (_, i) => (filled ? (words[i]?.[0] ?? null) : null)) });
+  const row = ({ name, words }: (typeof PAD)[number]) => ({ name, words: Array.from({ length: PAD_PLACES }, (_, i) => words[i]?.[0] ?? null) });
   for (const [i, { name, words }] of PAD.entries()) {
-    await act({ type: 'padRow', row: i, to: row({ name, words }, true) });
+    await act({ type: 'padRow', row: i, to: row({ name, words }) });
     for (const [w, [tag, chance]] of words.entries()) await act({ type: 'tag', ids: tracks.filter((t) => pick(t.id, 60 + i * 5 + w, 10) < chance).map((t) => t.id), tag, on: true, before });
   }
-  return [{ type: 'resetTags', ids: tracks.map((t) => t.id) }, ...PAD.map((r, i): Action => ({ type: 'padRow', row: i, to: row(r, false) }))];
+  return [{ type: 'resetTags', ids: tracks.map((t) => t.id) }, ...PAD.map((_, i): Action => ({ type: 'padRow', row: i, to: padOf({ pad: {} })[i] }))];
 }
 
 let takeAway: Action[] = [];
@@ -200,8 +201,8 @@ try {
   const { tracks } = await ask<Library>('/library');
   const draft = await open(1440, 900);
   await goTo(draft, 'Build');
-  await draft.getByText(/^\d+ songs, /).waitFor();
-  await draft.getByRole('button', { name: 'Draft a set for me' }).click();
+  await draft.getByText(/^\d+ tracks, /).waitFor();
+  await draft.getByRole('button', { name: 'Draft set' }).click();
   while (!(await present()).state.set.length) await settle(draft, 300);
   await draft.context().close();
   takeAway = await workOnSet(tracks);

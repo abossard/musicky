@@ -9,6 +9,7 @@ import { watchMap } from './mapGestures';
 import type { TrackDot } from './painter';
 import { createStage, type Stage } from './stage';
 import { MEASURES, toneScale, type Measure } from './tone';
+import { m } from '../../words';
 
 interface Props {
   tracks: Track[];
@@ -133,27 +134,27 @@ export function SoundMap(props: Props) {
     const { camera, size, look } = stage.current!;
     look(zoomAt(camera(), size(), { x: size().width / 2, y: size().height / 2 }, factor), true);
   };
-  const measures = (Object.keys(MEASURES) as Measure[]).filter((m) => m !== 'vocals' || tracks.some((t) => t.vocals != null));
+  const measures = (Object.keys(MEASURES) as Measure[]).filter((name) => name !== 'vocals' || tracks.some((t) => t.vocals != null));
 
-  if (!usable) return <p className="map-empty">This browser cannot draw the sound map. You can use the list. To see the map, turn on WebGL in the browser settings.</p>;
+  if (!usable) return <p className="map-empty">{m.explore_no_webgl()}</p>;
   return (
     <div className="sound-map">
       <canvas ref={canvas} aria-hidden="true" />
-      <canvas ref={paper} className="paper" role="img" aria-label="Sound map. Similar tracks are near each other. The list shows the same tracks." />
+      <canvas ref={paper} className="paper" role="img" aria-label={m.explore_map_description()} />
       <div className="map-tools">
-        <div className="segments" role="group" aria-label="What bright dots show">
-          {measures.map((m) => (
-            <button key={m} aria-pressed={m === measure} onClick={() => onMeasure(m)}>{MEASURES[m]}</button>
+        <div className="segments" role="group" aria-label={m.explore_brightness()}>
+          {measures.map((measureName) => (
+            <button key={measureName} aria-pressed={measureName === measure} onClick={() => onMeasure(measureName)}>{MEASURES[measureName]()}</button>
           ))}
         </div>
         <Legend low={scale.low} high={scale.high} />
         <div className="row push">
-          <button className="icon" aria-pressed={lassoOn} aria-label="Draw a line around tracks" title="Draw a line around tracks (Shift and drag)" onClick={() => setLassoOn(!lassoOn)}>
+          <button className="icon" aria-pressed={lassoOn} aria-label={m.explore_lasso()} title={m.explore_lasso_title()} onClick={() => setLassoOn(!lassoOn)}>
             <IconLasso size={18} stroke={1.75} />
           </button>
-          <button className="icon map-zoom" aria-label="Farther" title="Farther" onClick={() => zoom(1 / 1.6)}><IconMinus size={18} stroke={1.75} /></button>
-          <button className="icon map-zoom" aria-label="Nearer" title="Nearer" onClick={() => zoom(1.6)}><IconPlus size={18} stroke={1.75} /></button>
-          <button className="icon" aria-label="Show the full map" title="Show the full map" onClick={() => stage.current!.look(WHOLE, true)}>
+          <button className="icon map-zoom" aria-label={m.explore_zoom_out()} title={m.explore_zoom_out()} onClick={() => zoom(1 / 1.6)}><IconMinus size={18} stroke={1.75} /></button>
+          <button className="icon map-zoom" aria-label={m.explore_zoom_in()} title={m.explore_zoom_in()} onClick={() => zoom(1.6)}><IconPlus size={18} stroke={1.75} /></button>
+          <button className="icon" aria-label={m.explore_full_map()} title={m.explore_full_map()} onClick={() => stage.current!.look(WHOLE, true)}>
             <IconFocusCentered size={18} stroke={1.75} />
           </button>
         </div>

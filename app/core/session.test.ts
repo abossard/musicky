@@ -1,6 +1,7 @@
 import { describe as suite, expect, test } from 'vitest';
 import { newLink } from './graph';
 import { apply, compareSets, describe, EMPTY_SESSION, inScope, otherChanges, routeOf } from './session';
+import { said, type Said } from './said';
 import type { Action, SessionState, SetItem, Track } from './types';
 
 /** "a:starter b*" is two set items, and b is aside. Without a phase, the phase is the one of the item before. */
@@ -68,7 +69,7 @@ suite('the route', () => {
     ['a move puts a song on the route', some, { type: 'move', ids: ['d'], to: 0, phase: 'starter' }, 'd:starter a b* c:peak e:release'],
     ['a move of a song that stays aside', some, { type: 'move', ids: ['d'], to: 0, phase: 'starter', aside: true }, 'd:starter* a b* c:peak e:release'],
     ['a move to the same place', some, { type: 'move', ids: ['c'], to: 1 }, some],
-    ['two actions that are one step', some, { type: 'together', name: 'both', actions: [{ type: 'add', ids: ['x'], at: 3 }, { type: 'aside', ids: ['e'], aside: true }] }, 'a:starter b* c:peak d* e*:release x'],
+    ['two actions that are one step', some, { type: 'together', name: said('core_step_nothing'), actions: [{ type: 'add', ids: ['x'], at: 3 }, { type: 'aside', ids: ['e'], aside: true }] }, 'a:starter b* c:peak d* e*:release x'],
     ['a phase keeps a song aside', some, { type: 'phase', ids: ['b'], phase: 'peak' }, 'a:starter b*:peak c d* e:release'],
   ])('%s', (_, before, action, expected) => expect(apply({ ...start, set: setOf(before) }, action).set).toEqual(setOf(expected)));
 
@@ -144,15 +145,15 @@ test('the comparison names the parts that are not in the set', () => {
     { type: 'addPhase', name: 'encore' },
     { type: 'remove', ids: ['a'] },
   );
-  expect(otherChanges(start, now)).toEqual(['the folders', 'the list of phases', 'the wish for the route']);
+  expect(otherChanges(start, now)).toEqual([said('core_changed_folders'), said('core_changed_phases'), said('core_changed_wish')]);
 });
 
-test.each<[Action, string]>([
-  [{ type: 'add', ids: ['x'] }, 'add 1 track'],
-  [{ type: 'move', ids: ['a', 'b'], to: 0 }, 'move 2 tracks'],
-  [{ type: 'replaceSet', set: [] }, 'clear the set'],
-  [{ type: 'restore', state: start, name: 'First idea' }, 'return to First idea'],
-  [{ type: 'edit', edits: { a: { sections: [{ label: 'intro', start: 0, end: 9 }] }, b: null } }, 'edit 2 tracks'],
-  [{ type: 'edit', edits: { a: null } }, 'bring back the original of 1 track'],
-  [{ type: 'link', link: newLink('a', 'b') }, 'link two tracks'],
-])('describe %#', (action, expected) => expect(describe(action)).toBe(expected));
+test.each<[Action, Said]>([
+  [{ type: 'add', ids: ['x'] }, said('core_step_add_tracks', { count: 1 })],
+  [{ type: 'move', ids: ['a', 'b'], to: 0 }, said('core_step_move_tracks', { count: 2 })],
+  [{ type: 'replaceSet', set: [] }, said('core_step_clear_set')],
+  [{ type: 'restore', state: start, name: 'First idea' }, said('core_step_restore_snapshot', { name: 'First idea' })],
+  [{ type: 'edit', edits: { a: { sections: [{ label: 'intro', start: 0, end: 9 }] }, b: null } }, said('core_step_edit_tracks', { count: 2 })],
+  [{ type: 'edit', edits: { a: null } }, said('core_step_restore_tracks', { count: 1 })],
+  [{ type: 'link', link: newLink('a', 'b') }, said('core_step_link')],
+])('describe %#', (action, expected) => expect(describe(action)).toEqual(expected));

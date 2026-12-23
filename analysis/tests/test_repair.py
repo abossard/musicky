@@ -11,6 +11,7 @@ import pytest
 from edm_analysis import audio, candidates, job
 from edm_analysis.job import SPEED_FILE
 from edm_analysis.repair import MISSING_BARS, OLD_FILE, WRONG_TEMPO, find_old, has_errors
+from edm_analysis.said import said
 
 from conftest import REAL
 
@@ -73,7 +74,7 @@ def test_the_job_makes_old_tracks_new_and_keeps_all_that_was_there(tmp_path, wit
 
     find_old(out)
     assert json.loads((out / OLD_FILE).read_text()) == [track.id for track in tracks]
-    assert job.repair(out, [tracks[1].id, tracks[0].id]) == "1 track is ready. 1 file failed. The log shows why."
+    assert job.repair(out, [tracks[1].id, tracks[0].id]) == said("analysis_sentences", first=said("analysis_tracks_ready", count=1), rest=said("analysis_files_failed", count=1))
 
     assert json.loads((out / OLD_FILE).read_text()) == [tracks[1].id, tracks[2].id]
     assert not has_errors(json.loads((out / f"{tracks[0].id}.json").read_text()))
@@ -82,4 +83,4 @@ def test_the_job_makes_old_tracks_new_and_keeps_all_that_was_there(tmp_path, wit
     assert [path.read_bytes() for path in kept] == before
     assert set(json.loads((out / "map.json").read_text())["tracks"]) == set(index)
     assert json.loads((out / SPEED_FILE).read_text())["seconds"] > 0
-    assert f"{tracks[1].path.name}: Musicky cannot analyze this file." in capsys.readouterr().out
+    assert f'"analysis_log_file_failed", "values": {{"name": "{tracks[1].path.name}"' in capsys.readouterr().out

@@ -3,6 +3,7 @@ import type { TrackEdit } from './edits';
 import { newLink, type Link } from './graph';
 import { changedParts, shownTrack } from './layers';
 import { applyToPerson, difference, EMPTY_PERSON, replay, withPatch } from './person';
+import { said, type Said } from './said';
 import type { Action, Person, Track } from './types';
 
 const grid: TrackEdit = { grid: { source: 'virtualdj', bpm: 126, period: 60 / 126, firstDownbeat: 0.2 } };
@@ -26,7 +27,7 @@ test.each<[string, Action[], Partial<Person>]>([
   ['a new link', [{ type: 'link', link: newLink('b', 'a') }], { links: { 'a>b': link(), 'b>a': newLink('b', 'a') } }],
   ['a link replaces the link between the same songs', [{ type: 'link', link: link({ rating: 3, out: 200 }) }], { links: { 'a>b': link({ rating: 3, out: 200 }) } }],
   ['no link', [{ type: 'unlink', from: 'a', to: 'b' }], { links: {} }],
-  ['two actions that are one step', [{ type: 'together', name: 'both', actions: [{ type: 'unlink', from: 'a', to: 'b' }, { type: 'link', link: newLink('b', 'c') }] }], { links: { 'b>c': newLink('b', 'c') } }],
+  ['two actions that are one step', [{ type: 'together', name: said('core_step_nothing'), actions: [{ type: 'unlink', from: 'a', to: 'b' }, { type: 'link', link: newLink('b', 'c') }] }], { links: { 'b>c': newLink('b', 'c') } }],
   ['an offer that becomes a link', [answer(true)], { links: { 'a>b': link(), 'a>c': newLink('a', 'c') } }],
 ])('%s', (_, actions, expected) => expect(after(...actions)).toMatchObject(expected));
 
@@ -54,13 +55,14 @@ suite('one step', () => {
 
   /** The step gives tag "dark" to the tracks a and b, or makes a different change. Then the other actions come. Then undo. */
   const dark = on('dark', 'a', 'b');
-  test.each<[string, Action, Action[], Partial<Person>, string | null]>([
+  const kept = (name: Said) => said('core_later_stays', { names: [name] });
+  test.each<[string, Action, Action[], Partial<Person>, Said | null]>([
     ['nothing came later', dark, [], { tags: { a: ['old', 'vocal'] } }, null],
     ['a different entry changed later', dark, [on('new', 'c')], { tags: { a: ['old', 'vocal'], c: ['new'] } }, null],
-    ['one of the entries changed later', dark, [on('new', 'b')], { tags: { a: ['old', 'vocal'], b: ['dark', 'new'] } }, 'the tags of 1 track'],
+    ['one of the entries changed later', dark, [on('new', 'b')], { tags: { a: ['old', 'vocal'], b: ['dark', 'new'] } }, kept(said('core_later_tags', { count: 1 }))],
     ['a different session already did the same', dark, [{ type: 'resetTags', ids: ['b'] }], { tags: { a: ['old', 'vocal'] } }, null],
-    ['the edit changed later', { type: 'edit', edits: { a: grid } }, [{ type: 'edit', edits: { a: null } }], { edits: {} }, 'the edit of 1 track'],
-    ['the link changed later', { type: 'link', link: link({ rating: 3 }) }, [{ type: 'link', link: link({ rating: 1 }) }], { links: { 'a>b': link({ rating: 1 }) } }, '1 link'],
+    ['the edit changed later', { type: 'edit', edits: { a: grid } }, [{ type: 'edit', edits: { a: null } }], { edits: {} }, kept(said('core_later_edits', { count: 1 }))],
+    ['the link changed later', { type: 'link', link: link({ rating: 3 }) }, [{ type: 'link', link: link({ rating: 1 }) }], { links: { 'a>b': link({ rating: 1 }) } }, kept(said('core_later_links', { count: 1 }))],
     ['the offers were refused', answer(false), [], {}, null],
     ['the offers became links', answer(true), [], {}, null],
   ])('undo when %s', (_, action, later, expected, stays) => {
@@ -69,7 +71,7 @@ suite('one step', () => {
     const undone = replay(now, change.after, change.before);
     const person = withPatch(now, undone.patch);
     expect(person).toEqual({ ...before, ...expected });
-    expect(undone.stays).toBe(stays);
+    expect(undone.stays).toEqual(stays);
     // Redo brings back all that undo took.
     if (!stays) expect(withPatch(person, replay(person, change.before, change.after).patch)).toEqual(applyToPerson(person, action));
   });

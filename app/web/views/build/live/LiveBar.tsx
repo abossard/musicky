@@ -2,12 +2,13 @@ import { IconPlayerStopFilled, IconPlayerTrackNextFilled, IconRoute, IconX } fro
 import { useEffect, useRef } from 'react';
 import { clock } from '../../../../core/bars';
 import type { Graph } from '../../../../core/graph';
-import { count } from '../../../../core/session';
 import type { Track, TrackId } from '../../../../core/types';
 import { Cover } from '../../../Cover';
 import { act } from '../../../store';
 import { close, refresh, secondsLeft, stop, take, useLive } from './live';
 import './LiveBar.css';
+import { m } from '../../../words';
+import { Rich } from '../../../Rich';
 
 interface LiveBarProps {
   byId: ReadonlyMap<TrackId, Track>;
@@ -30,22 +31,24 @@ export function LiveBar({ byId, graph, route }: LiveBarProps) {
   const into = byId.get(coming?.to ?? '');
   const isIn = coming != null && coming.from !== present?.id;
   return (
-    <section className="live" aria-label="Live">
-      <ol className="live-trail" aria-label="The way that was played">
+    <section className="live" aria-label={m.build_live()}>
+      <ol className="live-trail" aria-label={m.build_played_tracks()}>
         {songs.slice(-SHOWN).map((t) => <li key={t.id} title={t.title}><Cover id={t.id} size={36} /></li>)}
       </ol>
       {live.is === 'on' ? (
         <>
           <p className="live-now cut" aria-live="polite">
-            <strong>{present?.title}</strong>
-            {into ? <span>, then <strong>{into.title}</strong> {isIn ? '' : <>in <Countdown /></>}</span> : <span>, the last song of the route</span>}
+            <Rich
+              text={!into ? m.build_live_last({ title: present?.title ?? '' }) : isIn ? m.build_live_then({ title: present?.title ?? '', next: into.title }) : m.build_live_then_in({ title: present?.title ?? '', next: into.title })}
+              parts={{ b: (title) => <strong>{title}</strong>, t: () => <Countdown /> }}
+            />
           </p>
-          {into && live.taken !== into.id && <button onClick={() => take(into.id)} title="It comes at the next phrase of 8 bars"><IconPlayerTrackNextFilled size={18} />Now</button>}
-          <button onClick={stop}><IconPlayerStopFilled size={18} />Stop</button>
+          {into && live.taken !== into.id && <button onClick={() => take(into.id)} title={m.build_now_title()}><IconPlayerTrackNextFilled size={18} />{m.build_now()}</button>}
+          <button onClick={stop}><IconPlayerStopFilled size={18} />{m.deck_stop()}</button>
         </>
       ) : (
         <>
-          <p className="live-now cut">You played {count(songs.length, 'song')}.</p>
+          <p className="live-now cut">{m.build_live_played({ count: songs.length })}</p>
           <button
             className="go"
             onClick={() => {
@@ -53,9 +56,9 @@ export function LiveBar({ byId, graph, route }: LiveBarProps) {
               close();
             }}
           >
-            <IconRoute size={18} stroke={1.75} />Keep this way as the route
+            <IconRoute size={18} stroke={1.75} />{m.build_live_keep()}
           </button>
-          <button className="quiet icon" onClick={close} aria-label="Close" title="Close"><IconX size={18} stroke={1.75} /></button>
+          <button className="quiet icon" onClick={close} aria-label={m.app_close()} title={m.app_close()}><IconX size={18} stroke={1.75} /></button>
         </>
       )}
     </section>
@@ -68,7 +71,7 @@ function Countdown() {
   useEffect(() => {
     const show = () => {
       const left = secondsLeft();
-      const now = left == null ? 'a moment' : clock(left);
+      const now = left == null ? m.build_live_soon() : m.build_live_in({ time: clock(left) });
       if (text.current && text.current.textContent !== now) text.current.textContent = now;
     };
     show();

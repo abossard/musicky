@@ -24,4 +24,6 @@ export function sameSongs(tracks: Track[]): Track[][] {
   return [...songs.values()].filter((copies) => copies.length > 1).sort((a, b) => a[0].artist.localeCompare(b[0].artist));
 }
 
+export const songLine = (artist: string, title: string) => (artist ? `${artist} - ${title}` : title);
+
 export const toggle = (scope: string[], folder: string) => (scope.includes(folder) ? scope.filter((name) => name !== folder) : [...scope, folder]);

@@ -1,9 +1,10 @@
-import { count } from './session';
+import { said } from './said';
+import { sameData } from './session';
 import { PAD_PLACES, type Action, type OneAction, type PadRow, type Person, type Track } from './types';
 
 /* The words of the person and their places on the pad. Upper and lower case are the same word. */
 
-const ROW_NAMES = ['In the set', 'Sound', 'Voice'];
+const ROW_NAMES = [said('core_row_set'), said('core_row_sound'), said('core_row_vocals')];
 
 /** All rows of the pad, also the ones that the person did not change. */
 export const padOf = ({ pad }: Pick<Person, 'pad'>): PadRow[] => ROW_NAMES.map((name, row) => pad[row] ?? { name, words: Array<null>(PAD_PLACES).fill(null) });
@@ -23,6 +24,16 @@ export function wordsOf(tracks: readonly Pick<Track, 'tags'>[]): Map<string, num
   return counts;
 }
 
+/** Two files can have "Dark" and "dark". Each song gets the spelling that most songs have. */
+export function withOneSpelling<T extends Pick<Track, 'tags'>>(tracks: T[]): T[] {
+  const spelling = new Map<string, string>();
+  for (const [word] of [...wordsOf(tracks)].sort(([a, m], [b, n]) => n - m || a.localeCompare(b))) if (!spelling.has(word.toLowerCase())) spelling.set(word.toLowerCase(), word);
+  return tracks.map((track) => {
+    const tags = [...new Set(track.tags.map((word) => spelling.get(word.toLowerCase())!))];
+    return sameData(tags, track.tags) ? track : { ...track, tags };
+  });
+}
+
 const placesOf = (pad: PadRow[]) => pad.flatMap((row) => row.words);
 
 /** The words of the songs and of the pad. */
@@ -37,12 +48,12 @@ export function inPadOrder(words: readonly string[], pad: PadRow[]): string[] {
 
 /** The rows that are not as before, as actions. */
 const rowActions = (before: PadRow[], after: PadRow[]): OneAction[] =>
-  after.flatMap((to, row) => (to.name === before[row].name && to.words.every((w, i) => w === before[row].words[i]) ? [] : [{ type: 'padRow', row, to }]));
+  after.flatMap((to, row) => (sameData(to.name, before[row].name) && to.words.every((w, i) => w === before[row].words[i]) ? [] : [{ type: 'padRow', row, to }]));
 
 /** Put a word on a place, or clear the place with null. A word has only one place, so it leaves its old one. No song changes. */
 export function placeWord(pad: PadRow[], row: number, place: number, word: string | null): Action {
   const after = pad.map((r, i) => ({ ...r, words: r.words.map((old, j) => (i === row && j === place ? word : old === word ? null : old)) }));
-  return { type: 'together', name: word ? `put ${word} on the pad` : 'clear a place of the pad', actions: rowActions(pad, after) };
+  return { type: 'together', name: word ? said('core_step_pad_add', { word }) : said('core_step_pad_clear'), actions: rowActions(pad, after) };
 }
 
 const songsWith = (tracks: readonly Track[], word: string) => tracks.filter((t) => t.tags.includes(word));
@@ -52,18 +63,18 @@ const tagAction = (songs: readonly Track[], tag: string, on: boolean): OneAction
 /** A new name on all songs and on the pad. A name that exists already joins the two words. `tracks` as the person sees them. */
 export function renameWord(tracks: readonly Track[], pad: PadRow[], from: string, to: string): Action {
   const name = spellingOf(to, knownWords(tracks, pad).filter((w) => w !== from));
-  if (!name || name === from) return { type: 'together', name: 'rename nothing', actions: [] };
+  if (!name || name === from) return { type: 'together', name: said('core_step_nothing'), actions: [] };
   const songs = songsWith(tracks, from);
   // A name that has a place keeps it.
   const taken = placesOf(pad).includes(name);
   const after = pad.map((r) => ({ ...r, words: r.words.map((w) => (w === from ? (taken ? null : name) : w)) }));
-  return { type: 'together', name: `rename ${from} to ${name}`, actions: [...tagAction(songs, name, true), ...tagAction(songs, from, false), ...rowActions(pad, after)] };
+  return { type: 'together', name: said('core_step_rename_tag', { from, to: name }), actions: [...tagAction(songs, name, true), ...tagAction(songs, from, false), ...rowActions(pad, after)] };
 }
 
 /** The word goes away from all songs and from the pad. */
 export function removeWord(tracks: readonly Track[], pad: PadRow[], word: string): Action {
   const after = pad.map((r) => ({ ...r, words: r.words.map((w) => (w === word ? null : w)) }));
-  return { type: 'together', name: `remove ${word}`, actions: [...tagAction(songsWith(tracks, word), word, false), ...rowActions(pad, after)] };
+  return { type: 'together', name: said('core_step_remove_tag', { tag: word }), actions: [...tagAction(songsWith(tracks, word), word, false), ...rowActions(pad, after)] };
 }
 
 export interface WordOffer {
@@ -95,13 +106,13 @@ const answerAction = (songs: readonly Track[], word: string): OneAction => ({ ty
 /** The offer of `word` becomes the tag `as` on these songs. One step with undo. `tracks` as the person sees them. */
 export function keepWord(songs: readonly Track[], word: string, as: string, known: Iterable<string>): Action {
   const tag = spellingOf(as, known);
-  if (!tag) return { type: 'together', name: 'keep nothing', actions: [] };
+  if (!tag) return { type: 'together', name: said('core_step_nothing'), actions: [] };
   const without = songs.filter((t) => !t.tags.includes(tag));
-  return { type: 'together', name: `keep ${tag} on ${count(songs.length, 'song')}`, actions: [...tagAction(without, tag, true), answerAction(songs, word)] };
+  return { type: 'together', name: said('core_step_keep_tag', { tag, count: songs.length }), actions: [...tagAction(without, tag, true), answerAction(songs, word)] };
 }
 
 /** The offer of `word` goes away for these songs. */
-export const refuseWord = (songs: readonly Track[], word: string): Action => ({ type: 'together', name: `refuse ${word} on ${count(songs.length, 'song')}`, actions: [answerAction(songs, word)] });
+export const refuseWord = (songs: readonly Track[], word: string): Action => ({ type: 'together', name: said('core_step_reject_tag', { word, count: songs.length }), actions: [answerAction(songs, word)] });
 
 export interface WordFilter {
   words: readonly string[];

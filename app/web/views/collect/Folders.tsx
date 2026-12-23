@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { count } from '../../../core/session';
 import { act, useStore } from '../../store';
+import { m } from '../../words';
 import { foldersOf, toggle } from './summary';
 
 /** The folders of the library. The person chooses which of them the session uses. */
@@ -14,12 +14,12 @@ export function Folders() {
     <>
       <p className="dim" role="status">
         {scope.length
-          ? `This session uses ${count(chosen.length, 'folder')} with ${count(used, 'track')}.`
-          : 'This session uses all folders. Select folders to use only these.'}
+          ? m.collect_session_folders({ folders: chosen.length, tracks: used })
+          : m.collect_session_all()}
       </p>
-      <div className="folders" role="group" aria-label="Folders in this session">
+      <div className="folders" role="group" aria-label={m.collect_session_group()}>
         <button aria-pressed={!scope.length} onClick={() => act({ type: 'scope', folders: [] })}>
-          <span className="cut">All folders</span>
+          <span className="cut">{m.collect_all_folders()}</span>
           <span>{tracks.length}</span>
         </button>
         {folders.map(({ name, tracks: n }) => (

@@ -1,12 +1,13 @@
 import { barTime } from '../../core/bars';
 import { checkedIn } from '../../core/edits';
-import { count, routeOf } from '../../core/session';
+import { routeOf } from '../../core/session';
 import type { Track } from '../../core/types';
 import { notify } from '../notice';
 import { player } from '../player';
 import { getState, load, lookAt } from '../store';
 import { changeSection } from './edit';
 import { editing } from './editing';
+import { m } from '../words';
 
 /* The person says yes to the sections of a song, one after the other. A song is checked when each section has a yes or a correction. */
 
@@ -43,6 +44,6 @@ export function confirm(track: Track, section: number) {
   const { byId, view } = getState();
   if (isOpen(byId.get(track.id)!)) return;
   const left = view === 'build' ? openSongs(getState()).length : 0;
-  notify(`"${track.title}" is checked.${left ? ` ${count(left, 'song is', 'songs are')} left in the set.` : ''}`);
+  notify(left ? m.deck_confirmed_left({ title: track.title, count: left }) : m.deck_confirmed_track({ title: track.title }));
   if (left) checkSet();
 }

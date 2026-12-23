@@ -1,7 +1,5 @@
 import { IconArrowLeft, IconCheck, IconChevronRight } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { bpmText } from '../../core/bars';
-import { count } from '../../core/session';
 import { differenceWords } from '../../core/gridDifference';
 import { Cover } from '../Cover';
 import { isForView } from '../focus';
@@ -13,11 +11,12 @@ import { decideGrids } from './edit';
 import { editing } from './editing';
 import './GridList.css';
 import { decisionOf, fromVirtualDj, gridQuestions, keepGrid, type GridKind, type GridQuestion } from './grids';
+import { bpmText, m, textOf } from '../words';
 
 registerKeys('collect', [
-  { keys: 'Up, Down', text: 'In the list of beat grids: go to the track before or after' },
-  { keys: 'K', text: 'In the list of beat grids: keep the grid of Musicky' },
-  { keys: 'V', text: 'In the list of beat grids: take the grid of VirtualDJ' },
+  { keys: 'Up, Down', text: m.deck_key_list_move },
+  { keys: 'K', text: m.deck_key_list_keep },
+  { keys: 'V', text: m.deck_key_list_take },
 ]);
 
 const useQuestions = () => {
@@ -32,16 +31,16 @@ export function GridLine({ onOpen }: { onOpen: () => void }) {
   if (!length) return null;
   return (
     <button className="grid-line" onClick={onOpen}>
-      Beat grids: {count(length, 'track is', 'tracks are')} different in VirtualDJ
+      {m.deck_grid_line({ count: length })}
       <IconChevronRight size={18} stroke={1.75} />
     </button>
   );
 }
 
-const KINDS: { kind: GridKind; name: string }[] = [
-  { kind: 'bar 1', name: 'Bar 1 is different' },
-  { kind: 'beats', name: 'Beats earlier or later' },
-  { kind: 'tempo', name: 'Tempo is different' },
+const KINDS: { kind: GridKind; name: () => string }[] = [
+  { kind: 'bar 1', name: m.deck_kind_bar_one },
+  { kind: 'beats', name: m.deck_kind_beats },
+  { kind: 'tempo', name: m.deck_kind_tempo },
 ];
 
 /** The cursor rests this long on a track before its sound starts, in milliseconds. */
@@ -121,34 +120,34 @@ export function GridList({ onClose }: { onClose: () => void }) {
   const sameBeats = open.filter((question) => question.kind === 'bar 1');
   const takeAll = () => {
     takeGrids(sameBeats);
-    notify(`${count(sameBeats.length, 'track has', 'tracks have')} the beat grid of VirtualDJ now. Undo brings the old ones back.`);
+    notify(m.deck_grids_taken({ count: sameBeats.length }));
   };
   return (
     <div className="view grids with-deck">
       <div className="row grids-head">
-        <button className="quiet icon" aria-label="Back to Collect" title="Back (Escape)" onClick={onClose}>
+        <button className="quiet icon" aria-label={m.deck_back_to_collect()} title={m.deck_back_key()} onClick={onClose}>
           <IconArrowLeft size={18} stroke={1.75} />
         </button>
-        <h2>Beat grids in VirtualDJ</h2>
-        <span className="dim" role="status">{left ? `${left} of ${count(all.length, 'track')} to decide` : 'All decided'}</span>
+        <h2>{m.deck_grids_title()}</h2>
+        <span className="dim" role="status">{left ? m.deck_grids_left({ left, count: all.length }) : m.deck_grids_done()}</span>
       </div>
-      <p className="dim grids-how">Play a track to hear its clicks, first the ones of Musicky, then the ones of VirtualDJ. Keep the grid that is on the beat. The files do not change.</p>
+      <p className="dim grids-how">{m.deck_grids_how()}</p>
       <div className="row">
-        <div className="segments grids-kinds" role="group" aria-label="Kind of difference">
-          <button aria-pressed={!kind} onClick={() => setKind(null)}>All <small>{all.length}</small></button>
+        <div className="segments grids-kinds" role="group" aria-label={m.deck_grids_kinds()}>
+          <button aria-pressed={!kind} onClick={() => setKind(null)}>{m.deck_all()} <small>{all.length}</small></button>
           {KINDS.map((k) => (
             <button key={k.kind} aria-pressed={kind === k.kind} onClick={() => setKind(k.kind)}>
-              {k.name} <small>{all.filter((row) => row.kind === k.kind).length}</small>
+              {k.name()} <small>{all.filter((row) => row.kind === k.kind).length}</small>
             </button>
           ))}
         </div>
         {(!kind || kind === 'bar 1') && sameBeats.length > 1 && (
-          <button className="push" title="These tracks have the same tempo and the same beats in both. Only bar 1 is a different beat." onClick={takeAll}>
-            Take VirtualDJ for all {sameBeats.length} where bar 1 is different
+          <button className="push" title={m.deck_grids_take_title()} onClick={takeAll}>
+            {m.deck_grids_take_all({ count: sameBeats.length })}
           </button>
         )}
       </div>
-      <ol ref={list} className="grids-rows scroll" tabIndex={-1} aria-label="Tracks with a different beat grid in VirtualDJ">
+      <ol ref={list} className="grids-rows scroll" tabIndex={-1} aria-label={m.deck_grids_list()}>
         {rows.map((row) => (
           <Row key={row.track.id} row={row} decision={decisions.get(row.track.id)!} isCurrent={row.track.id === current} onShow={() => show(row, true)} onKeep={() => keep(row)} onTake={() => takeGrids([row])} />
         ))}
@@ -157,7 +156,7 @@ export function GridList({ onClose }: { onClose: () => void }) {
   );
 }
 
-const DECIDED = { kept: 'Musicky', virtualdj: 'VirtualDJ', person: 'Changed by you' } as const;
+const DECIDED = { kept: () => 'Musicky', virtualdj: () => 'VirtualDJ', person: m.deck_edited_by_you };
 
 interface RowProps {
   row: GridQuestion;
@@ -170,25 +169,26 @@ interface RowProps {
 
 function Row({ row: { track, copies }, decision, isCurrent, onShow, onKeep, onTake }: RowProps) {
   const { grid } = sourceOf(track.id) ?? track;
+  const artist = track.artist || m.artist_unknown();
   return (
     <li data-id={track.id} aria-current={isCurrent || undefined}>
-      <button className="grids-track" onClick={onShow} aria-label={`Hear ${track.title}`}>
+      <button className="grids-track" onClick={onShow} aria-label={m.deck_preview({ title: track.title })}>
         <Cover id={track.id} size={40} />
         <span>
           <span className="cut">{track.title}</span>
-          <small className="cut">{track.artist || 'Artist unknown'}{copies.length > 0 && `, ${copies.length + 1} copies`}</small>
+          <small className="cut">{copies.length ? m.deck_artist_copies({ artist, count: copies.length + 1 }) : artist}</small>
         </span>
       </button>
       <span className="grids-words">
-        VirtualDJ: {differenceWords(grid, track.virtualDjGrid!, track.duration)}
-        <small className="cut">{bpmText({ grid })} BPM</small>
+        {m.deck_virtualdj_difference({ difference: textOf(differenceWords(grid, track.virtualDjGrid!, track.duration)) })}
+        <small className="cut">{m.deck_bpm({ bpm: bpmText({ grid }) })}</small>
       </span>
       {decision ? (
-        <span className="grids-decided"><IconCheck size={18} stroke={1.75} /> {DECIDED[decision]}</span>
+        <span className="grids-decided"><IconCheck size={18} stroke={1.75} /> {DECIDED[decision]()}</span>
       ) : (
         <span className="segments">
-          <button onClick={onKeep}>Keep Musicky {isCurrent && <kbd>K</kbd>}</button>
-          <button onClick={onTake}>Take VirtualDJ {isCurrent && <kbd>V</kbd>}</button>
+          <button onClick={onKeep}>{m.deck_keep_musicky()} {isCurrent && <kbd>K</kbd>}</button>
+          <button onClick={onTake}>{m.deck_use_virtualdj()} {isCurrent && <kbd>V</kbd>}</button>
         </span>
       )}
     </li>

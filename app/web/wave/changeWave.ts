@@ -8,6 +8,7 @@ import { drawBorders, drawGrid, drawGround, drawNames, drawNote, drawPhrases, dr
 import { moveSpan, scaleOf, secondsAt, xOf, type Box, type Scale } from './scale';
 import { createStage } from './stage';
 import { drawStems, prepare, type Picture, type Ready } from './wave';
+import { m } from '../words';
 
 type Song = Pick<Picture, 'track' | 'source' | 'curve'>;
 
@@ -160,7 +161,7 @@ export function createChangeWave(canvas: HTMLCanvasElement): ChangeWave {
       g.fillStyle = GROUND;
       const gap = clashes.findIndex(([a], i) => i > 0 && a - clashes[i - 1][1] > 1);
       const [left, right] = [Math.max(0, clashes[0][0]), clashes[gap < 0 ? clashes.length - 1 : gap - 1][1]];
-      const text = [`two voices, ${clashes.length} ${clashes.length === 1 ? 'bar' : 'bars'}`, 'two voices'].find((t) => right - left > g.measureText(t).width + 24);
+      const text = [m.core_vocal_clash({ count: clashes.length }), m.deck_vocal_clash()].find((t) => right - left > g.measureText(t).width + 24);
       if (text) g.fillText(text, left + 12, y + height / 2 + 1);
     }
   }
@@ -184,8 +185,8 @@ export function createChangeWave(canvas: HTMLCanvasElement): ChangeWave {
     }
     if (small) return;
     const before = { x: 0, y: top, width: Math.max(0, out - 6), height: bottom - top };
-    drawNote(g, out, top + 4, `bar ${change.out + 1}`, before, true);
-    drawNote(g, out, bottom - 26, `bar ${change.in + 1}`, before, true);
+    drawNote(g, out, top + 4, m.deck_bar_number({ bar: change.out + 1 }), before, true);
+    drawNote(g, out, bottom - 26, m.deck_bar_number({ bar: change.in + 1 }), before, true);
   }
 
   return {

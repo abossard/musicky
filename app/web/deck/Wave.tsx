@@ -8,6 +8,7 @@ import { useOpen } from './editing';
 import { FullWave } from './FullWave';
 import { usePosition } from './position';
 import { createSurface, type Surface } from './surface';
+import { m } from '../words';
 
 /** The picture of the track: the detail around the playhead, and the full track below it. A tap plays from a place, a drag of a border moves it. */
 export function Wave({ track }: { track: Track }) {
@@ -17,7 +18,7 @@ export function Wave({ track }: { track: Track }) {
   const surface = useRef<Surface>(null);
   const curve = useCurve(track.id);
   const found = useTrackDetail(track)?.virtualDjCues;
-  const cues = useMemo(() => found?.map(({ name, number, time }) => ({ name: name || `cue ${number ?? ''}`, seconds: time })), [found]);
+  const cues = useMemo(() => found?.map(({ name, number, time }) => ({ name: name || m.deck_cue({ number: number ?? '' }), seconds: time })), [found]);
   const source = sourceOf(track.id) ?? track;
   const otherGrid = useOpen().is === 'grid' ? track.virtualDjGrid : null;
 
@@ -29,10 +30,10 @@ export function Wave({ track }: { track: Track }) {
   usePosition(track, useCallback((seconds, plays) => surface.current!.goTo(seconds, plays), []));
 
   return (
-    <div ref={box} className="wave" role="slider" tabIndex={0} aria-label="Place in the track" aria-valuemin={0} aria-valuemax={track.bars}>
+    <div ref={box} className="wave" role="slider" tabIndex={0} aria-label={m.deck_position()} aria-valuemin={0} aria-valuemax={track.bars}>
       <canvas ref={canvas} aria-hidden="true" />
       <button ref={back} className="wave-back" data-side="" tabIndex={-1} onClick={() => surface.current!.back()}>
-        Playhead <IconArrowRight size={16} stroke={2} />
+        {m.deck_playhead()} <IconArrowRight size={16} stroke={2} />
       </button>
       {!curve && <FullWave track={track} />}
     </div>

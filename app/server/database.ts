@@ -78,6 +78,12 @@ const MIGRATIONS: (string | ((db: Database) => void))[] = [
   -- The beat grids that Musicky wrote to VirtualDJ, as own_cues for the cues.
   CREATE TABLE own_grids (track TEXT NOT NULL, period REAL NOT NULL, phase REAL NOT NULL, PRIMARY KEY (track, period, phase)) WITHOUT ROWID;
   `,
+  `
+  -- The phases that Musicky wrote into the comments as hashtags. They are not tags of the person.
+  CREATE TABLE own_phases (track TEXT NOT NULL, word TEXT NOT NULL, PRIMARY KEY (track, word)) WITHOUT ROWID;
+  -- Each tag that a file ever had, in lower case.
+  CREATE TABLE file_words (track TEXT NOT NULL, word TEXT NOT NULL, PRIMARY KEY (track, word)) WITHOUT ROWID;
+  `,
 ];
 
 export function openDatabase(file: string): Database {

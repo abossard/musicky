@@ -14,11 +14,11 @@ test('changes wait while the server does not answer, and nothing is lost', async
   await page.route(ACTIONS, (route) => route.abort());
   await add(page, one);
   await add(page, other);
-  await expect(page.getByRole('alert')).toContainText('2 changes are not saved yet');
+  await expect(page.getByRole('alert')).toContainText('2 edits not saved yet');
   await inSet(page, 2);
 
   await page.unroute(ACTIONS);
-  await expect(page.getByRole('status').filter({ hasText: 'All changes are saved' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'All edits are saved' })).toBeVisible();
   await inSet(page, 2);
   expect((await sessionOf(request, id)).state.set).toHaveLength(2);
 });
@@ -47,7 +47,7 @@ test('a window that missed a change keeps the changes of both', async ({ page, c
   await add(page, one);
   await inSet(page, 1);
   await add(second, other);
-  await expect(second.getByText('changed in a different window')).toBeVisible();
+  await expect(second.getByText('edited in another window')).toBeVisible();
   await inSet(second, 2);
   await expect.poll(async () => (await sessionOf(request, id)).state.set.length).toBe(2);
 });

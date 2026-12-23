@@ -11,6 +11,7 @@ import { heightOf, timeOnRoute, type Layout, type Place } from './layout';
 import { drawNames, halo, NAME } from './names';
 import type { Pictures } from './pictures';
 import type { Water } from './water';
+import { textOf } from '../../../words';
 
 export interface Scene {
   content: Content;
@@ -187,7 +188,7 @@ export function paint(canvas: HTMLCanvasElement, size: Size, camera: Camera, sce
       if (!line.weak || !line.rating || (line.from !== present && line.to !== present)) continue;
       const [a, b] = [screen(line.from), screen(line.to)];
       // A short line has no space for words.
-      if (Math.hypot(a.x - b.x, a.y - b.y) > side * 2.6) note(line.weak, pointOn(curve(line.from, line.to), 0.5));
+      if (Math.hypot(a.x - b.x, a.y - b.y) > side * 2.6) note(textOf(line.weak), pointOn(curve(line.from, line.to), 0.5));
     }
   }
 

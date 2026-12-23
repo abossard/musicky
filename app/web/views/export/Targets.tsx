@@ -1,13 +1,13 @@
 import type { ExportTargets } from '../../../core/types';
 import { VIRTUALDJ_GRID } from '../../../core/edits';
-import { count } from '../../../core/session';
 import { act, useStore } from '../../store';
+import { m } from '../../words';
 
-const TARGETS: { target: keyof ExportTargets; name: string; text: (list: string) => string }[] = [
-  { target: 'hidden', name: 'Hidden tag', text: () => 'Beats, sections, key, energy, phase, and all that you changed or linked go into each MP3 file. Other players do not show them.' },
-  { target: 'visible', name: 'Hashtags', text: () => 'Your tags and the phase go into the comment, such as #peak. Your other words there stay.' },
-  { target: 'cues', name: 'Section cues in VirtualDJ', text: () => 'Each section gets a cue at its first beat. Your own cues stay.' },
-  { target: 'list', name: 'Set list in VirtualDJ', text: (list) => `The route becomes a list with the name “${list}”, in play order. Songs that are aside go to a second list.` },
+const TARGETS: { target: keyof ExportTargets; name: () => string; text: (list: string) => string }[] = [
+  { target: 'hidden', name: m.export_hidden, text: () => m.export_hidden_text() },
+  { target: 'visible', name: m.export_hashtags, text: () => m.export_hashtags_text() },
+  { target: 'cues', name: m.export_cues, text: () => m.export_cues_text() },
+  { target: 'list', name: m.export_list, text: (name) => m.export_list_text({ name }) },
 ];
 
 const IN_VIRTUALDJ: (keyof ExportTargets)[] = ['cues', 'list', 'grids'];
@@ -19,12 +19,12 @@ export function Targets({ disabled, hasVirtualDj, outside }: { disabled: boolean
   const shown = [
     ...TARGETS.filter(({ target }) => hasVirtualDj || !IN_VIRTUALDJ.includes(target)),
     // Without a beat grid of the person, there is nothing to decide.
-    ...(hasVirtualDj && (grids || targets.grids) ? [{ target: 'grids' as const, name: 'Your beat grids in VirtualDJ', text: () => `You decided the beat grid of ${count(grids, 'song')} in your set. VirtualDJ then uses the same tempo and the same bar 1.` }] : []),
-    ...(outside ? [{ target: 'outside' as const, name: 'Tags of songs that are not in the set', text: () => `${count(outside, 'song')} with changed tags. Only the comment and the hidden tag change.` }] : []),
+    ...(hasVirtualDj && (grids || targets.grids) ? [{ target: 'grids' as const, name: m.export_grids, text: () => m.export_grids_text({ count: grids }) }] : []),
+    ...(outside ? [{ target: 'outside' as const, name: m.export_outside_tags, text: () => m.export_outside_tags_text({ count: outside }) }] : []),
   ];
   return (
     <fieldset className="targets" disabled={disabled}>
-      <legend>Where to write</legend>
+      <legend>{m.export_to()}</legend>
       {shown.map(({ target, name: label, text }) => (
         <label key={target} className="check">
           <input
@@ -34,12 +34,12 @@ export function Targets({ disabled, hasVirtualDj, outside }: { disabled: boolean
             onChange={(event) => act({ type: 'targets', targets: { ...targets, [target]: event.target.checked } })}
           />
           <span>
-            {label}
+            {label()}
             <small id={`target-${target}`}>{text(name)}</small>
           </span>
         </label>
       ))}
-      {!hasVirtualDj && <small>Musicky did not find VirtualDJ on this computer, so it writes only to the MP3 files.</small>}
+      {!hasVirtualDj && <small>{m.export_no_virtualdj()}</small>}
     </fieldset>
   );
 }

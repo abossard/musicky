@@ -1,12 +1,14 @@
 import { IconX } from '@tabler/icons-react';
 import { useMemo, useState, useSyncExternalStore, type FormEvent } from 'react';
-import { inScope, count } from '../../../core/session';
+import { inScope } from '../../../core/session';
 import { withoutCopies } from '../../../core/songs';
 import { keepWord, knownWords, offeredWords, refuseWord, type WordOffer } from '../../../core/tags';
 import type { Track } from '../../../core/types';
+import { Rich } from '../../Rich';
 import { act, getState, useStore } from '../../store';
 import { usePad } from '../../toggleTag';
 import { show } from './useSearch';
+import { m } from '../../words';
 
 /* The words of VirtualDJ that wait for a yes or a no. */
 
@@ -27,14 +29,14 @@ const useStripHidden = () => useSyncExternalStore(subscribe, () => hidden);
 export function OfferStrip({ offers, onOpen }: { offers: WordOffer[]; onOpen(word: string): void }) {
   if (useStripHidden() || !offers.length) return null;
   return (
-    <div className="offer-strip" role="group" aria-label="From VirtualDJ">
-      <small>From VirtualDJ</small>
+    <div className="offer-strip" role="group" aria-label={m.explore_from_virtualdj()}>
+      <small>{m.explore_from_virtualdj()}</small>
       <div className="offer-words scroll">
         {offers.map(({ word, songs }) => (
           <button key={word} className="offered" onClick={() => onOpen(word)}>{word} <small>{songs.length}</small></button>
         ))}
       </div>
-      <button className="quiet icon" aria-label="Hide the words from VirtualDJ" title="Hide until the next start" onClick={() => setStripHidden(true)}><IconX size={16} stroke={1.75} /></button>
+      <button className="quiet icon" aria-label={m.explore_offers_hide()} title={m.explore_offers_hide_title()} onClick={() => setStripHidden(true)}><IconX size={16} stroke={1.75} /></button>
     </div>
   );
 }
@@ -64,13 +66,13 @@ export function OfferBar({ offer: { word, songs }, listed, chosen, onAnswered }:
     if (target.length && as.trim()) answer(true);
   };
   return (
-    <form className="offer-bar" aria-label={`${word} in VirtualDJ`} onSubmit={keep}>
+    <form className="offer-bar" aria-label={m.explore_offer_label({ tag: word })} onSubmit={keep}>
       <label>
-        <strong className="cut">{word}</strong> in VirtualDJ
+        <Rich text={m.explore_offer_mark({ tag: word })} parts={{ b: (inside) => <strong className="cut">{inside}</strong> }} />
       </label>
-      <input type="text" aria-label="Word to keep" value={as} maxLength={40} onChange={(event) => setAs(event.target.value)} />
-      <button className="go" disabled={!target.length || !as.trim()}>Keep on {chosen.length ? count(target.length, 'chosen song') : count(target.length, 'song')}</button>
-      <button type="button" className="quiet" disabled={!target.length} onClick={() => answer(false)}>Not this word</button>
+      <input type="text" aria-label={m.explore_offer_name()} value={as} maxLength={40} onChange={(event) => setAs(event.target.value)} />
+      <button className="go" disabled={!target.length || !as.trim()}>{chosen.length ? m.explore_offer_keep_selected({ count: target.length }) : m.explore_offer_keep({ count: target.length })}</button>
+      <button type="button" className="quiet" disabled={!target.length} onClick={() => answer(false)}>{m.explore_offer_reject()}</button>
     </form>
   );
 }
@@ -80,7 +82,7 @@ export function OfferReturn({ words }: { words: number }) {
   if (!useStripHidden() || !words) return null;
   return (
     <div className="row tag-filter">
-      <button onClick={() => setStripHidden(false)}>Words from VirtualDJ <small>{words}</small></button>
+      <button onClick={() => setStripHidden(false)}>{m.explore_offers_return()} <small>{words}</small></button>
     </div>
   );
 }
@@ -104,8 +106,8 @@ export function OfferLine() {
   if (!songs) return null;
   return (
     <div className="row word-line">
-      <span className="dim">VirtualDJ has words for {count(songs, 'song')}</span>
-      <button onClick={showOffers}>Show</button>
+      <span className="dim">{m.explore_offers_line({ count: songs })}</span>
+      <button onClick={showOffers}>{m.explore_offers_show()}</button>
     </div>
   );
 }

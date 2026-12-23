@@ -3,6 +3,7 @@ import type { RouteWish } from '../../../../core/route';
 import type { Track, TrackId } from '../../../../core/types';
 import { notify } from '../../../notice';
 import type { Question } from './planner.worker';
+import { m } from '../../../words';
 
 /*
  * Finds a route beside the page, so a drag of the energy line loses no frame.
@@ -44,7 +45,7 @@ function start(): Worker {
   made.onmessage = ({ data }: MessageEvent<TrackId[]>) => done(data);
   made.onerror = (event) => {
     console.error(event);
-    notify('Musicky cannot find a route now. Reload the page and try again.', true);
+    notify(m.build_plan_failed(), true);
     done(null);
   };
   return made;

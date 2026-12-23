@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { count } from '../../../core/session';
 import type { Accuracy as Measured } from '../../../core/types';
 import { api } from '../../api';
+import { m, percentText } from '../../words';
 import { useJobEnd } from '../collect/useJobEnd';
 import { Trend } from './Trend';
 
-const percent = (share: number) => `${Math.round(share * 100)}%`;
+/** For the width of a bar, not for the person. */
+const width = (share: number) => `${Math.round(share * 100)}%`;
 
 const bandName = (band: string) => {
   const [from, to] = band.split('-');
-  if (from === '0') return `Less than ${to}% sure`;
-  return to === '100' ? `${from}% sure or more` : `${from}% to ${to}% sure`;
+  const [low, high] = [percentText(Number(from) / 100), percentText(Number(to) / 100)];
+  if (from === '0') return m.check_band_below({ high });
+  return to === '100' ? m.check_band_top({ low }) : m.check_band_range({ low, high });
 };
 
 /** The last known numbers. They stay on the screen while Musicky counts again. */
@@ -37,37 +39,37 @@ export function Accuracy({ moment }: { moment: string }) {
 
   return (
     <aside className="accuracy scroll" aria-labelledby="accuracy-title">
-      <h3 id="accuracy-title">When Musicky is sure, is it right?</h3>
-      {accuracy ? <Numbers accuracy={accuracy} /> : <p className="dim" role="status">{error ?? 'Musicky compares your answers with the analysis. After a start, this can take a minute.'}</p>}
+      <h3 id="accuracy-title">{m.check_accuracy()}</h3>
+      {accuracy ? <Numbers accuracy={accuracy} /> : <p className="dim" role="status">{error ?? m.check_comparing()}</p>}
     </aside>
   );
 }
 
 function Numbers({ accuracy: { answers, tracks, bands, coverage, target, reviewer, rounds } }: { accuracy: Measured }) {
   const sure = bands.at(-1);
-  if (!answers) return <p className="dim">Answer some questions first. Then you see here how often Musicky is right.</p>;
+  if (!answers) return <p className="dim">{m.check_no_answers_yet()}</p>;
   return (
     <>
       <dl className="meter">
         {bands.map((band) => (
-          <Row key={band.band} name={bandName(band.band)} share={band.exact} goal={band === sure ? target.sureExact : null} value={band.exact == null ? 'no answers' : `${percent(band.exact)} of ${band.answers}`} />
+          <Row key={band.band} name={bandName(band.band)} share={band.exact} goal={band === sure ? target.sureExact : null} value={band.exact == null ? m.check_no_answers() : m.check_share_of({ share: percentText(band.exact), count: band.answers })} />
         ))}
       </dl>
       <p>
         {sure?.exact == null
-          ? 'You did not check a statement yet where Musicky is 95% sure or more.'
-          : `When Musicky is 95% sure or more, it is right in ${percent(sure.exact)} of ${count(sure.answers, 'answer')}. The goal is ${percent(target.sureExact)}.`}
+          ? m.check_sure_none()
+          : m.check_sure({ share: percentText(sure.exact), count: sure.answers, goal: percentText(target.sureExact) })}
       </p>
       <dl className="meter">
-        <Row name="How often it is so sure" share={coverage} goal={target.coverage} value={coverage == null ? 'not known' : percent(coverage)} />
+        <Row name={m.check_coverage()} share={coverage} goal={target.coverage} value={coverage == null ? m.check_unknown() : percentText(coverage)} />
       </dl>
       <p className="dim">
-        {target.met ? 'Musicky reached both goals.' : `The dashed lines show the goals: ${percent(target.sureExact)} right, and so sure in ${percent(target.coverage)} of all statements.`}
+        {target.met ? m.check_goals_met() : m.check_goals({ right: percentText(target.sureExact), coverage: percentText(target.coverage) })}
       </p>
       <Trend rounds={rounds} />
       <p className="dim">
-        You gave {count(answers, 'answer')} on {count(tracks, 'track')}.
-        {reviewer.same != null && ` Musicky asked ${count(reviewer.repeats, 'question')} two times. You gave the same answer again in ${percent(reviewer.same)} of them, so the numbers above cannot be exact.`}
+        {m.check_total({ answers, tracks })}
+        {reviewer.same != null && <> {m.check_repeats({ count: reviewer.repeats, share: percentText(reviewer.same) })}</>}
       </p>
     </>
   );
@@ -78,8 +80,8 @@ function Row({ name, share, goal, value }: { name: string; share: number | null;
     <>
       <dt>{name}</dt>
       <dd className="bar" aria-hidden>
-        {share != null && <i style={{ width: percent(share) }} />}
-        {goal != null && <b style={{ left: percent(goal) }} />}
+        {share != null && <i style={{ width: width(share) }} />}
+        {goal != null && <b style={{ left: width(goal) }} />}
       </dd>
       <dd className="value">{value}</dd>
     </>

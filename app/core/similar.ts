@@ -1,4 +1,5 @@
 import { tempoChange } from './fit';
+import { said, type Said } from './said';
 import { songName } from './songs';
 import type { Track, TrackId } from './types';
 
@@ -8,11 +9,11 @@ export type Sounds = Record<TrackId, number[]>;
 
 /** The stem levels are the last five numbers, in this order: kick, bass, hats, voice, melody. */
 const STEMS = [
-  { at: 36, alike: 'kick as strong', more: 'stronger kick', less: 'weaker kick' },
-  { at: 37, alike: 'bass as strong', more: 'more bass', less: 'less bass' },
-  { at: 38, alike: 'as many hats', more: 'more hats', less: 'fewer hats' },
-  { at: 39, alike: 'as much voice', more: 'more voice', less: 'less voice' },
-  { at: 40, alike: 'as much melody', more: 'more melody', less: 'less melody' },
+  { at: 36, alike: said('core_same_kick'), more: said('core_stronger_kick'), less: said('core_weaker_kick') },
+  { at: 37, alike: said('core_same_bass'), more: said('core_more_bass'), less: said('core_less_bass') },
+  { at: 38, alike: said('core_same_hats'), more: said('core_more_hats'), less: said('core_fewer_hats') },
+  { at: 39, alike: said('core_same_vocals'), more: said('core_more_vocals'), less: said('core_less_vocals') },
+  { at: 40, alike: said('core_same_melody'), more: said('core_more_melody'), less: said('core_less_melody') },
 ];
 
 /*
@@ -39,25 +40,25 @@ function apart(a: number[], b: number[], limit = Infinity): number {
 }
 
 /** At most four: what is most alike, then the clearest difference, then tempo and key. */
-function reasonsOf(near: Track, track: Track, a: number[], b: number[]): string[] {
+function reasonsOf(near: Track, track: Track, a: number[], b: number[]): Said[] {
   let squares = 0;
   for (let i = 0; i < 12; i++) squares += (a[i] - b[i]) * (a[i] - b[i]);
   const tone = Math.sqrt(squares / 12);
   const stems = STEMS.map((stem) => ({ ...stem, step: b[stem.at] - a[stem.at] })).sort((x, y) => Math.abs(x.step) - Math.abs(y.step));
   const alike = stems.filter((s) => Math.abs(s.step) <= SAME_STEM).map((s) => s.alike);
-  if (tone <= CLOSE_TONE) alike.unshift(tone <= SAME_TONE ? 'same tone' : 'tone close');
+  if (tone <= CLOSE_TONE) alike.unshift(tone <= SAME_TONE ? said('core_same_timbre') : said('core_similar_timbre'));
   const most = stems[stems.length - 1];
   const stemDiffers = Math.abs(most.step) >= OTHER_STEM;
-  const difference = tone >= OTHER_TONE && tone / OTHER_TONE >= Math.abs(most.step) / OTHER_STEM ? 'different tone'
+  const difference = tone >= OTHER_TONE && tone / OTHER_TONE >= Math.abs(most.step) / OTHER_STEM ? said('core_different_timbre')
     : stemDiffers ? (most.step > 0 ? most.more : most.less) : null;
   const faster = Math.round((near.grid.bpm * tempoChange(near.grid.bpm, track.grid.bpm)) / 100);
-  const tempo = faster ? `${Math.abs(faster)} BPM ${faster > 0 ? 'faster' : 'slower'}` : 'same tempo';
-  const key = near.key && track.key ? (near.key === track.key ? 'same key' : `${near.key} to ${track.key}`) : null;
+  const tempo = faster > 0 ? said('core_bpm_faster', { bpm: faster }) : faster ? said('core_bpm_slower', { bpm: -faster }) : said('core_same_tempo');
+  const key = near.key && track.key ? (near.key === track.key ? said('core_same_key') : said('core_key_to_key', { from: near.key, to: track.key })) : null;
   return [...alike.slice(0, 2), difference, tempo, key].filter((text) => text != null).slice(0, 4);
 }
 
 /** The songs that sound like one of the start songs, the nearest first. */
-export function similarTo(starts: Track[], among: Track[], sounds: Sounds): { track: Track; near: Track; reasons: string[] }[] {
+export function similarTo(starts: Track[], among: Track[], sounds: Sounds): { track: Track; near: Track; reasons: Said[] }[] {
   const from = starts.filter((t) => sounds[t.id]);
   if (!from.length) return [];
   const used = new Set(starts.map((t) => t.id));

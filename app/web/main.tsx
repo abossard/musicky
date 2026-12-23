@@ -6,7 +6,9 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { guardPage } from './gestures';
 import { start } from './store';
+import { language } from './words';
 
+document.documentElement.lang = language();
 guardPage();
 void start();
 createRoot(document.getElementById('root')!).render(

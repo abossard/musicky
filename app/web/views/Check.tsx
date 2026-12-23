@@ -4,6 +4,7 @@ import { registerKeys } from '../Help';
 import { player } from '../player';
 import { attempt } from '../notice';
 import { useStore } from '../store';
+import { m } from '../words';
 import { Accuracy } from './check/Accuracy';
 import { Question } from './check/Question';
 import { countAnswers } from './check/probe';
@@ -14,12 +15,12 @@ import { JobProgress } from './collect/JobProgress';
 import { useJobEnd } from './collect/useJobEnd';
 
 registerKeys('check', [
-  { keys: 'Space', text: 'Play or stop the excerpt' },
-  { keys: 'Y, N, S', text: 'Answer yes, no, or "I cannot tell"' },
-  { keys: 'A, B', text: 'Answer with A or B' },
-  { keys: 'Left, Right', text: 'Go to the question before or to the next question' },
-  { keys: '1, 2, 3, 4', text: 'Name the section after the answer no', sometimes: true },
-  { keys: 'Cmd Z', text: 'Go back to your last answer' },
+  { keys: 'Space', text: m.check_key_play },
+  { keys: 'Y, N, S', text: m.check_key_answer },
+  { keys: 'A, B', text: m.check_key_ab },
+  { keys: 'Left, Right', text: m.check_key_questions },
+  { keys: '1, 2, 3, 4', text: m.check_key_section, sometimes: true },
+  { keys: 'Cmd Z', text: m.check_key_undo },
 ]);
 
 /** One question at a time, and next to it the numbers that show how good the analysis is. */
@@ -46,12 +47,12 @@ export function Check() {
       <div className="view check-start">
         {error ? (
           <>
-            <h2>Musicky cannot get the questions</h2>
+            <h2>{m.check_load_failed()}</h2>
             <p>{error}</p>
-            <button className="go" onClick={() => void reload()}>Try again</button>
+            <button className="go" onClick={() => void reload()}>{m.app_try_again()}</button>
           </>
         ) : (
-          <p className="dim" role="status">Musicky gets the questions. After a start, this can take a minute.</p>
+          <p className="dim" role="status">{m.check_loading()}</p>
         )}
       </div>
     );
@@ -69,12 +70,12 @@ function NoRound() {
   const job = useStore((s) => s.job);
   return (
     <div className="view check-start">
-      <h2>Help Musicky to hear like you</h2>
-      <p>Musicky plays short parts of your tracks and asks a question about each. Your answers show how often it is right, and they make it better.</p>
+      <h2>{m.check_start_title()}</h2>
+      <p>{m.check_start_text()}</p>
       {job?.job === 'round' && job.running ? (
-        <JobProgress job={job} title="Musicky makes the first round" />
+        <JobProgress job={job} title={m.check_first_round_busy()} />
       ) : (
-        <button className="go" disabled={job?.running} onClick={() => void attempt(() => api.startJob('round'))}>Make the first round</button>
+        <button className="go" disabled={job?.running} onClick={() => void attempt(() => api.startJob('round'))}>{m.check_first_round()}</button>
       )}
     </div>
   );

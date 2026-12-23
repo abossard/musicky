@@ -1,6 +1,6 @@
 import { IconArrowBackUp, IconCheck, IconGridDots, IconStack2, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef } from 'react';
-import { bpmText, clock } from '../core/bars';
+import { clock } from '../core/bars';
 import { changedBy, checkedIn, OWN } from '../core/edits';
 import type { Track } from '../core/types';
 import { ArtistNames } from './artist';
@@ -19,8 +19,10 @@ import { Volume } from './deck/Volume';
 import { Wave } from './deck/Wave';
 import { Help } from './Help';
 import { player, usePlaying } from './player';
-import { act, sourceOf, useStore } from './store';
+import { act, load, sourceOf, useStore } from './store';
 import { Change } from './views/build/change/Change';
+import { Rich } from './Rich';
+import { bpmText, m } from './words';
 
 /** The bottom of each screen: it shows and plays one track, and the person edits its sections and its beat grid there. */
 export function Deck() {
@@ -30,14 +32,20 @@ export function Deck() {
   const from = useStore((s) => s.byId.get(s.change?.from ?? ''));
   const into = useStore((s) => s.byId.get(s.change?.to ?? ''));
   useDeckKeys();
+  // The deck follows the sound from one song into the next one.
+  const sound = usePlaying();
+  const follows = sound.playing && (sound.mode === 'transition' || sound.mode === 'live') ? sound.id : null;
+  useEffect(() => {
+    if (follows) load(follows);
+  }, [follows]);
   const isHere = useStore(showsTrack);
   useEffect(() => {
     if (!isHere) editing.close();
   }, [isHere]);
   if (view === 'check') return <Help />;
   return (
-    <section className="deck" aria-label="Deck">
-      {!isHere && from && into ? <Change from={from} to={into} /> : track ? <Loaded track={track} /> : <p className="dim">The deck is empty. Choose a track in a list, and it plays here.</p>}
+    <section className="deck" aria-label={m.deck_title()}>
+      {!isHere && from && into ? <Change from={from} to={into} /> : track ? <Loaded track={track} /> : <p className="dim">{m.deck_empty()}</p>}
       <Help />
     </section>
   );
@@ -74,7 +82,7 @@ function Loaded({ track }: { track: Track }) {
             <SetButton track={track} />
           </div>
           <div className="deck-actions deck-more">
-            <button className="icon" aria-pressed={open.is === 'grid'} aria-keyshortcuts="G" aria-label="Beat grid" title="Beat grid (G)" onClick={open.is === 'grid' ? editing.close : openGrid}>
+            <button className="icon" aria-pressed={open.is === 'grid'} aria-keyshortcuts="G" aria-label={m.deck_beat_grid()} title={m.deck_beat_grid_key()} onClick={open.is === 'grid' ? editing.close : openGrid}>
               <IconGridDots size={18} stroke={1.75} />
             </button>
             <Tags track={track} />
@@ -93,8 +101,6 @@ function Release({ track: { release, genres = [] } }: { track: Track }) {
   return text && <span className="deck-release cut" title={text}>{text}</span>;
 }
 
-const NAMES = { grid: 'Beat grid', sections: 'Sections' } as const;
-
 function Facts({ track }: { track: Track }) {
   const time = useRef<HTMLSpanElement>(null);
   const show = useCallback((seconds: number) => {
@@ -108,23 +114,23 @@ function Facts({ track }: { track: Track }) {
   const [checked, all] = [checkedIn(track), track.sections.length];
   return (
     <div className="deck-facts">
-      <span>{bpmText(track)}<span className="deck-unit"> BPM</span></span>
-      <span>{track.key ?? 'key unknown'}</span>
-      <span>{track.energy == null ? 'energy unknown' : `energy ${track.energy}`}</span>
+      <span><Rich text={m.deck_bpm_unit({ bpm: bpmText(track) })} parts={{ unit: (inside) => <span className="deck-unit">{inside}</span> }} /></span>
+      <span>{track.key ?? m.core_unknown_key()}</span>
+      <span>{track.energy == null ? m.core_unknown_energy() : m.deck_energy({ energy: track.energy })}</span>
       <span className="deck-time">
         <span ref={time} /> / {clock(track.duration)}
       </span>
       <div className="deck-decided">
         {changed.length > 0 && (
-          <button className="deck-changed" title="Bring back the original of the beat grid and of all sections" onClick={() => bringBack(track)}>
-            <span className="cut">{changed.map((part, i) => (i ? NAMES[part].toLowerCase() : NAMES[part])).join(' and ')} changed by you</span>
+          <button className="deck-changed" title={m.deck_restore_all()} onClick={() => bringBack(track)}>
+            <span className="cut">{m.deck_edited({ part: changed.length > 1 ? 'both' : changed[0] })}</span>
             <span className="deck-original">
-              <IconArrowBackUp size={16} stroke={1.75} /> Original
+              <IconArrowBackUp size={16} stroke={1.75} /> {m.deck_original()}
             </span>
           </button>
         )}
-        <button className="deck-sources" aria-pressed={isOpen} aria-keyshortcuts="O" title="Who decides the sections and the beat grid (O)" onClick={isOpen ? editing.close : openSources}>
-          <IconStack2 size={16} stroke={1.75} /> {checked === all ? 'Checked' : `${checked} of ${all} checked`}
+        <button className="deck-sources" aria-pressed={isOpen} aria-keyshortcuts="O" title={m.deck_priority_key()} onClick={isOpen ? editing.close : openSources}>
+          <IconStack2 size={16} stroke={1.75} /> {checked === all ? m.deck_all_confirmed() : m.deck_some_confirmed({ checked, all })}
         </button>
       </div>
     </div>
@@ -135,9 +141,9 @@ function PlayButton({ track }: { track: Track }) {
   const { id, playing, loading } = usePlaying();
   const plays = playing && id === track.id;
   return (
-    <button className="go" disabled={track.missing} aria-busy={plays && loading} aria-keyshortcuts="Space" title={track.missing ? 'Musicky cannot find the file' : undefined} onClick={() => player.toggle(track)}>
+    <button className="go" disabled={track.missing} aria-busy={plays && loading} aria-keyshortcuts="Space" title={track.missing ? m.server_file_not_found() : undefined} onClick={() => player.toggle(track)}>
       {plays ? <IconPlayerStopFilled size={18} /> : <IconPlayerPlayFilled size={18} />}
-      <span className="word">{plays ? 'Stop' : 'Play'}</span>
+      <span className="word">{plays ? m.deck_stop() : m.deck_play()}</span>
     </button>
   );
 }
@@ -147,12 +153,12 @@ function SetButton({ track }: { track: Track }) {
   if (inSet)
     return (
       <span className="deck-in-set">
-        <IconCheck size={18} stroke={1.75} /> <span className="word">In the set</span>
+        <IconCheck size={18} stroke={1.75} /> <span className="word">{m.deck_in_set()}</span>
       </span>
     );
   return (
     <button onClick={() => act({ type: 'add', ids: [track.id] })}>
-      <IconPlus size={18} stroke={1.75} /> <span className="word">Add to set</span>
+      <IconPlus size={18} stroke={1.75} /> <span className="word">{m.deck_add_to_set()}</span>
     </button>
   );
 }

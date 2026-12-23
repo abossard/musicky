@@ -1,5 +1,20 @@
 import { barAt } from '../../../core/bars';
+import type { Key, Said } from '../../../core/said';
 import { LABELS, type Grid, type Label, type Probe, type Round, type Section, type Track } from '../../../core/types';
+
+/** The sections that a question names. */
+const NAMED: Partial<Record<Key, Label[]>> = {
+  server_question_drop_start: ['drop'],
+  server_question_buildup_start: ['buildup'],
+  server_question_breakdown_start: ['breakdown'],
+  server_question_buildup_before: ['buildup', 'drop'],
+  server_question_is_intro: ['intro'],
+  server_question_is_buildup: ['buildup'],
+  server_question_is_drop: ['drop'],
+  server_question_is_breakdown: ['breakdown'],
+  server_question_is_outro: ['outro'],
+};
+const namedIn = (prompt: Said | string): Label[] => (typeof prompt === 'string' ? [] : (NAMED[prompt.say] ?? []));
 
 /** Bars in the picture. A longer excerpt makes the picture longer. */
 const SHOWN = 16;
@@ -42,7 +57,7 @@ export function visibleSections(probe: Probe, { sections, grid }: Track): Sectio
   if (probe.answer != null) return sections;
   if (probe.question !== 'yesno' && probe.question !== 'label') return [];
   const bar = markBar(grid, probe.plays[0].mark);
-  return sections.filter((s) => s.start === bar && probe.prompt.includes(s.label)).map((s) => ({ ...s, confidence: null }));
+  return sections.filter((s) => s.start === bar && namedIn(probe.prompt).includes(s.label)).map((s) => ({ ...s, confidence: null }));
 }
 
 /** An answer that names a bar. The bar at the marker means yes. */
@@ -57,13 +72,11 @@ export const answeredLabel = (answer: string | null) => (answer?.startsWith('is:
 /** For "Is this part a drop?" with the answer No: the names that it can have. */
 export function otherLabels(probe: Probe): Label[] {
   if (probe.question !== 'label' || isAboutGrid(probe)) return [];
-  return LABELS.filter((label) => !probe.prompt.includes(label));
+  return LABELS.filter((label) => !namedIn(probe.prompt).includes(label));
 }
 
 const KEYS: Record<string, string> = { yes: 'Y', no: 'N', none: 'N', neither: 'N', skip: 'S', a: 'A', b: 'B' };
 export const keyOf = (value: string) => KEYS[value] ?? null;
-
-export const textOf = ({ value, label }: Probe['options'][number]) => (value === 'skip' ? 'I cannot tell' : label);
 
 export interface RoundCount {
   given: number;

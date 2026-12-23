@@ -1,6 +1,7 @@
 import { IconX } from '@tabler/icons-react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import './Dialog.css';
+import { m } from './words';
 
 interface DialogProps {
   title: string;
@@ -39,7 +40,7 @@ export function Dialog({ title, onClose, children, wide = false }: DialogProps) 
     >
       <div className="dialog-head">
         <h2 id={heading}>{title}</h2>
-        <button className="quiet icon" aria-label="Close" onClick={onClose}>
+        <button className="quiet icon" aria-label={m.app_close()} onClick={onClose}>
           <IconX size={18} stroke={1.75} />
         </button>
       </div>

@@ -1,17 +1,16 @@
 import { IconArrowLeft } from '@tabler/icons-react';
-import { count } from '../../../core/session';
 import type { JobName, Round } from '../../../core/types';
 import { api } from '../../api';
 import { attempt } from '../../notice';
 import { useStore } from '../../store';
+import { m } from '../../words';
 import { JobProgress } from '../collect/JobProgress';
 import { JOB_TITLES } from '../collect/jobs';
 import { countAnswers, nextOpen } from './probe';
 
-
-const STEPS: { job: JobName; name: string; text: string }[] = [
-  { job: 'tune', name: 'Improve the analysis with your answers', text: 'Musicky learns from all your answers. Then it looks at each track again.' },
-  { job: 'round', name: 'Make the next round', text: 'Musicky looks for the places where your answers help the most.' },
+const STEPS: { job: JobName; name: () => string; text: () => string }[] = [
+  { job: 'tune', name: m.check_tune, text: m.check_tune_text },
+  { job: 'round', name: m.check_next_round, text: m.check_next_round_text },
 ];
 
 /** The end of a round: what the person did, and the two steps that turn the answers into a better analysis. */
@@ -21,18 +20,18 @@ export function RoundEnd({ round, goTo }: { round: Round; goTo: (index: number) 
   const learned = job?.job === 'tune' && !job.running && !job.failed;
   const main = open ? null : learned ? 'round' : 'tune';
   return (
-    <section className="round-end" aria-label="End of the round">
+    <section className="round-end" aria-label={m.check_round_end()}>
       <div className="stack">
-        <h2>{open ? `${count(open, 'question')} without an answer` : `Round ${round.number} is complete`}</h2>
+        <h2>{open ? m.check_unanswered({ count: open }) : m.check_round_complete({ round: round.number })}</h2>
         <p>
-          You gave {count(given, 'answer')} in this round.
-          {unsure > 0 && ` For ${unsure} of them, you could not tell.`}
+          {m.check_given({ count: given })}
+          {unsure > 0 && <> {m.check_unsure({ count: unsure })}</>}
         </p>
         <div className="row">
-          {open > 0 && <button className="go" onClick={() => goTo(nextOpen(round, -1))}>Go to the next question</button>}
+          {open > 0 && <button className="go" onClick={() => goTo(nextOpen(round, -1))}>{m.check_next_question()}</button>}
           <button onClick={() => goTo(round.probes.length - 1)}>
             <IconArrowLeft size={18} stroke={1.75} />
-            Look at your answers
+            {m.check_review_answers()}
           </button>
         </div>
       </div>
@@ -41,14 +40,14 @@ export function RoundEnd({ round, goTo }: { round: Round; goTo: (index: number) 
           <li key={step.job}>
             <span className="round-number" aria-hidden>{i + 1}</span>
             <div className="stack">
-              <button className={main === step.job ? 'go' : undefined} disabled={job?.running} onClick={() => void attempt(() => api.startJob(step.job))}>{step.name}</button>
-              <p className="dim">{step.text}</p>
-              {job?.job === step.job && <JobProgress job={job} title={JOB_TITLES[step.job]} />}
+              <button className={main === step.job ? 'go' : undefined} disabled={job?.running} onClick={() => void attempt(() => api.startJob(step.job))}>{step.name()}</button>
+              <p className="dim">{step.text()}</p>
+              {job?.job === step.job && <JobProgress job={job} title={JOB_TITLES[step.job]()} />}
             </div>
           </li>
         ))}
       </ol>
-      {job?.running && !STEPS.some((step) => step.job === job.job) && <p className="dim">Musicky analyzes music now. Wait until it is ready, then start here.</p>}
+      {job?.running && !STEPS.some((step) => step.job === job.job) && <p className="dim">{m.check_analysis_running()}</p>}
     </section>
   );
 }

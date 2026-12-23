@@ -36,6 +36,8 @@ def final_document(doc):
 
 def write_final(out_dir, doc):
     """doc: the rule analysis or its fusion; the file always holds the fused structure."""
+    from .analyze import write_atomic
+
     out_dir = Path(out_dir)
     doc = doc if "rules" in doc else fused(out_dir, doc)
     model = load_model(out_dir)
@@ -43,7 +45,5 @@ def write_final(out_dir, doc):
         doc = with_confidence(doc, model)
     path = out_dir / "final" / f"{doc['track']['sha256'][:16]}.json"
     path.parent.mkdir(exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(final_document(doc), separators=(",", ":")))
-    tmp.replace(path)
+    write_atomic(path, json.dumps(final_document(doc), separators=(",", ":")))
     return path

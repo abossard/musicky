@@ -1,11 +1,11 @@
 import { useCallback } from 'react';
-import { bpmText } from '../../../core/bars';
 import type { Track } from '../../../core/types';
 import { ArtistNames } from '../../artist';
 import { Canvas } from '../../Canvas';
 import { useStore } from '../../store';
 import { drawStrip } from '../../wave';
 import type { Point, Size } from './camera';
+import { bpmText, m } from '../../words';
 
 const WIDTH = 272;
 const HEIGHT = 150;
@@ -43,10 +43,10 @@ export function HoverCard({ track, at, radius, room, onEnter, onLeave }: Props) 
       <span className="cut dim"><ArtistNames track={track} inList /></span>
       <Canvas className="hover-strip" draw={draw} aria-hidden="true" />
       <span className="hover-facts">
-        <span>{bpmText(track)} BPM</span>
-        <span>{track.key ?? 'key unknown'}</span>
-        <span>{track.energy == null ? 'energy unknown' : `energy ${track.energy}`}</span>
-        {inSet && <span className="is-in-set">in the set</span>}
+        <span>{m.deck_bpm({ bpm: bpmText(track) })}</span>
+        <span>{track.key ?? m.core_unknown_key()}</span>
+        <span>{track.energy == null ? m.core_unknown_energy() : m.deck_energy({ energy: track.energy })}</span>
+        {inSet && <span className="is-in-set">{m.explore_in_set()}</span>}
       </span>
     </div>
   );

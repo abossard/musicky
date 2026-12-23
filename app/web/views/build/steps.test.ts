@@ -4,6 +4,7 @@ import { applyToPerson, EMPTY_PERSON } from '../../../core/person';
 import { apply, EMPTY_SESSION } from '../../../core/session';
 import type { SessionState } from '../../../core/types';
 import { addAfter, goThere, linkAndGoOn, openSteps } from './steps';
+import { said } from '../../../core/said';
 
 /** "a b* | c": a and b in the first phase, c in the second one, and b is aside. */
 const read = (text: string): SessionState => {
@@ -36,7 +37,7 @@ test.each<[string, string, string, string, string[]]>([
   ['all of it is done', 'a b', 'za', 'a b', ['z>a']],
 ])('link and go on: %s', (_, before, step, after, links) => {
   const known = graphOf([newLink('z', 'a')], ['z', 'a']);
-  const action = linkAndGoOn(read(before), known, pair(step), 'link');
+  const action = linkAndGoOn(read(before), known, pair(step), said('core_step_link'));
   expect(write(action ? apply(read(before), action) : read(before))).toBe(after);
   expect(Object.keys(action ? applyToPerson(EMPTY_PERSON, action).links : { 'z>a': 0 })).toEqual(links);
 });

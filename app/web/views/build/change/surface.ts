@@ -75,9 +75,11 @@ export function createSurface(canvas: HTMLCanvasElement, { onShape, onDone }: { 
         const start = span;
         const bar = barLength(first.from.track.grid);
         const isFine = event.shiftKey;
+        const isSame = () => content!.from.track.id === first.from.track.id && content!.to.track.id === first.to.track.id;
         return {
           atOnce: isEdge,
           move(now) {
+            if (!isSame()) return;
             touch = part;
             const by = ((now.x - at.x) / canvas.clientWidth) * ((start[1] - start[0]) / bar);
             const change = moved(first.from.track, first.to.track, first.change, part, by, isFine ? 1 : PHRASE);
@@ -91,6 +93,7 @@ export function createSurface(canvas: HTMLCanvasElement, { onShape, onDone }: { 
           },
           drop(end) {
             touch = null;
+            if (!isSame()) return;
             const { change } = content!;
             if (!end || change === first.change) {
               span = start;
@@ -131,8 +134,8 @@ export function createSurface(canvas: HTMLCanvasElement, { onShape, onDone }: { 
       follow();
     },
     dispose() {
-      cancelAnimationFrame(frame);
       stops.forEach((stop) => stop());
+      cancelAnimationFrame(frame);
       canvas.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerleave', onLeave);
       wave.dispose();

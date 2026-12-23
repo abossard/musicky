@@ -8,6 +8,7 @@ import { findArtist, type FoundArtist } from './deezer';
 import type { Events } from './events';
 import type { LibraryStore } from './library';
 import type { Online } from './online';
+import { said } from '../core/said';
 import { UserError } from './userError';
 import { findText } from './wikipedia';
 
@@ -27,7 +28,7 @@ export function registerArtists(server: FastifyInstance, library: LibraryStore, 
     const now = library.read();
     if (last?.library !== now) last = { library: now, find: indexArtists(now.tracks).find };
     const artist = last.find(name);
-    if (!artist) throw new UserError(`The library has no song of ${name}.`, 404);
+    if (!artist) throw new UserError(said('server_no_track_by', { name }), 404);
     return artist;
   }
 
@@ -53,11 +54,14 @@ export function registerArtists(server: FastifyInstance, library: LibraryStore, 
   }
 
   let searching: Promise<void> | null = null;
+  /** New songs came during a search, so it runs again at its end. */
+  let isAgain = false;
   function search() {
     if (!online.allowed()) return;
+    if (searching) return void (isAgain = true);
     let shown = Date.now();
     let before = 0;
-    searching ??= artwork
+    searching = artwork
       .search(library.read().tracks, (left, found) => {
         open = left;
         events.send(state());
@@ -67,7 +71,10 @@ export function registerArtists(server: FastifyInstance, library: LibraryStore, 
       })
       .then((complete) => {
         searching = null;
-        if (!complete) setTimeout(search, TRY_AGAIN).unref();
+        if (isAgain) {
+          isAgain = false;
+          search();
+        } else if (!complete) setTimeout(search, TRY_AGAIN).unref();
       });
   }
 

@@ -104,7 +104,7 @@ def fit_confidence(out_dir, say):
     previous = load_model(out_dir)
     if previous and previous != model:
         preserve(out_dir / MODEL_FILE, out_dir / "archive" / "models", f"fitted-{previous['fitted']}")
-    (out_dir / MODEL_FILE).write_text(json.dumps(model, indent=1))
+    write_atomic(out_dir / MODEL_FILE, json.dumps(model, indent=1))
     return docs
 
 

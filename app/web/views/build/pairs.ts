@@ -1,5 +1,6 @@
 import { newLink, type Link } from '../../../core/graph';
-import { count, routeOf } from '../../../core/session';
+import { said } from '../../../core/said';
+import { routeOf } from '../../../core/session';
 import type { OneAction, TrackId } from '../../../core/types';
 import { notify } from '../../notice';
 import { player } from '../../player';
@@ -7,6 +8,7 @@ import { act, getState } from '../../store';
 import * as live from './live/live';
 import { goToChange } from './look';
 import { addAfter, goThere, samePair, type Pair } from './steps';
+import { m } from '../../words';
 
 /* What the person does with two songs: hear how one goes into the other, link them, or send the route there. */
 
@@ -38,7 +40,7 @@ export function hearOrStop(pair: Pair) {
   else play(pair);
 }
 
-const nameOf = (id: TrackId) => trackOf(id)?.title ?? 'a song';
+const nameOf = (id: TrackId) => trackOf(id)?.title ?? said('build_a_track');
 
 /** Change something about the link. Without a link, this makes one. */
 export function changeLink(pair: Pair, change: Partial<Omit<Link, 'from' | 'to'>>) {
@@ -57,7 +59,7 @@ export function link(pair: Pair) {
   const { session: { state }, graph } = getState();
   const isNew = !state.set.some((s) => s.id === pair.to);
   const made: OneAction = { type: 'link', link: graph.link(pair.from, pair.to) ?? newLink(pair.from, pair.to) };
-  act(isNew ? { type: 'together', name: `link ${nameOf(pair.from)} into ${nameOf(pair.to)}`, actions: [addAfter(state, pair.from, pair.to, true), made] } : made);
+  act(isNew ? { type: 'together', name: said('build_step_link_into', { from: nameOf(pair.from), to: nameOf(pair.to) }), actions: [addAfter(state, pair.from, pair.to, true), made] } : made);
   if (!samePair(getState().change, pair)) goToChange(pair, pair.from);
 }
 
@@ -68,7 +70,7 @@ export function route(pair: Pair) {
   if (!action) return;
   act(action);
   const gone = before - routeLength();
-  notify(gone > 0 ? `The route goes there. ${count(gone, 'song goes', 'songs go')} aside.` : 'The route goes there.');
+  notify(gone > 0 ? m.build_set_updated_crate({ count: gone }) : m.build_set_updated());
 }
 
 /** A new song directly after the one that goes on. */

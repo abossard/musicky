@@ -40,14 +40,14 @@ export interface LibrarySources {
 }
 
 /** Change this number when the import makes different rows from the same files. */
-const IMPORT_RULES = '9';
+const IMPORT_RULES = '10';
 
-/** Python writes NaN for a bar without a value. That is not JSON. */
-const PYTHON_NUMBERS = /(?<=[[:,]\s*)(?:NaN|-?Infinity)(?=\s*[,\]}])/g;
+/** Python writes NaN for a bar without a value. That is not JSON. The same word in a text, such as a title, stays. */
+const PYTHON_NUMBERS = /"(?:[^"\\]|\\.)*"|(?<=[[:,]\s*)(?:NaN|-?Infinity)(?=\s*[,\]}])/g;
 
 async function parseFile<T>(path: string): Promise<T> {
   const text = await readFile(path, 'utf8');
-  return JSON.parse(text.includes('NaN') || text.includes('Infinity') ? text.replace(PYTHON_NUMBERS, 'null') : text) as T;
+  return JSON.parse(text.includes('NaN') || text.includes('Infinity') ? text.replace(PYTHON_NUMBERS, (found) => (found[0] === '"' ? found : 'null')) : text) as T;
 }
 
 /** Changes when one of the files changes. Null when a file is gone. */

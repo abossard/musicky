@@ -47,6 +47,18 @@ def test_different_music_is_apart_on_the_map_and_in_the_sounds(tmp_path):
             assert nearest[0] == tid[0]
 
 
+def test_a_new_analysis_of_a_track_changes_its_sound(tmp_path):
+    save(tmp_path, 5)
+    before = write_map(tmp_path)
+    assert write_map(tmp_path) == before
+    [first, *_] = sorted(tmp_path.glob("0*.json"))
+    doc = json.loads(first.read_text())
+    doc["bars"]["levels"]["vocal"] = [0.0] * 24
+    first.write_text(json.dumps(doc))
+    after = write_map(tmp_path)
+    assert after["sounds"][first.stem] != before["sounds"][first.stem] and after["tracks"].keys() == before["tracks"].keys()
+
+
 @pytest.mark.parametrize("n,added,far,older", [(40, 0, 0.0, False), (40, 0, 0.0, True), (40, 4, 0.12, False), (40, 4, 0.12, True), (3, 1, 0.5, False)])
 def test_the_picture_stays_when_tracks_are_added(tmp_path, n, added, far, older):
     save(tmp_path, n)

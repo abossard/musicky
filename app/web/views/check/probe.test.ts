@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { said } from '../../../core/said';
 import type { Probe, Round, Section, Track } from '../../../core/types';
 import { barAnswer, nextOpen, otherLabels, shownBars, visibleSections } from './probe';
 
@@ -12,19 +13,19 @@ const track = {
 } as Track;
 
 const probe = (change: Partial<Probe>, from = 22, to = 26, mark: number | null = 24): Probe => ({
-  id: 'r1', track: 'a', title: '', prompt: 'Does the drop start at the marker?', question: 'yesno', kind: 'drop', bar: 24, confidence: 50, tap: true, answer: null,
+  id: 'r1', track: 'a', title: '', prompt: said('server_question_drop_start'), question: 'yesno', kind: 'drop', bar: 24, confidence: 50, tap: true, answer: null,
   options: [{ value: 'yes', label: 'Yes' }, { value: 'none', label: 'Not in this clip' }, { value: 'skip', label: "Can't tell" }],
   plays: [{ id: 'main', start: at(from), end: at(to), mark: mark == null ? null : at(mark) }],
   ...change,
 });
-const locate = { question: 'locate', prompt: 'Tap the bar where the drop starts' } as const;
+const locate = { question: 'locate', prompt: said('server_question_tap_drop') } as const;
 
 test.each([
   { name: 'the section that the question names', given: probe({}), seen: ['drop'] },
-  { name: 'only the drop when the buildup before it is the question', given: probe({ prompt: 'Is there a buildup before this drop?' }), seen: ['drop'] },
+  { name: 'only the drop when the buildup before it is the question', given: probe({ prompt: said('server_question_buildup_before') }), seen: ['drop'] },
   { name: 'nothing when the person looks for the bar', given: probe(locate, 20, 26, null), seen: [] },
-  { name: 'nothing when two places compete', given: probe({ question: 'ab', prompt: 'Which marker is where the drop starts?' }), seen: [] },
-  { name: 'nothing for a new part without a name', given: probe({ prompt: 'Does a new part start at the marker?' }), seen: [] },
+  { name: 'nothing when two places compete', given: probe({ question: 'ab', prompt: said('server_question_which_marker') }), seen: [] },
+  { name: 'nothing for a new part without a name', given: probe({ prompt: said('server_question_section_start') }), seen: [] },
   { name: 'all after the answer', given: probe({ ...locate, answer: 'bar:23' }, 20, 26, null), seen: ['intro', 'breakdown', 'drop', 'outro'] },
 ])('the picture shows $name', ({ given, seen }) => {
   const sections = visibleSections(given, track);
@@ -48,9 +49,9 @@ test('the bar at the marker is the same answer as yes, but only when yes is a ch
 });
 
 test('the answer no to a name asks for the correct name, not to a question about the beat', () => {
-  const label = { question: 'label', kind: 'label', prompt: 'Is this part an outro?' } as const;
+  const label = { question: 'label', kind: 'label', prompt: said('server_question_is_outro') } as const;
   expect(otherLabels(probe(label))).toEqual(['intro', 'buildup', 'drop', 'breakdown']);
-  expect(otherLabels(probe({ ...label, kind: 'grid', prompt: 'Are the clicks on the beat?' }))).toEqual([]);
+  expect(otherLabels(probe({ ...label, kind: 'grid', prompt: said('server_question_clicks') }))).toEqual([]);
 });
 
 test.each([

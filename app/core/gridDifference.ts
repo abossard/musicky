@@ -1,4 +1,5 @@
 import { firstBar } from './edits';
+import { said, type Said } from './said';
 import type { Grid, Track } from './types';
 
 /* How two beat grids of one track are different, in numbers and in words. */
@@ -54,20 +55,22 @@ export function otherGrids(tracks: Track[]): { track: Track; difference: GridDif
 const about = (ratio: number, wanted: number) => Math.abs(ratio / wanted - 1) < 0.01;
 
 /** What changes when the track takes the other beat grid, such as "bar 1 is 2 beats later, all beats 24 ms earlier". */
-export function differenceWords(grid: Grid, other: Beats, duration: number): string {
+export function differenceWords(grid: Grid, other: Beats, duration: number): Said {
   const { tempo, offset, bar1, same } = compareGrids(grid, other, duration);
-  if (same) return 'the same beats';
+  if (same) return said('core_same_beats');
   if (bar1 === null) {
     const ratio = other.bpm / grid.bpm;
-    if (about(ratio, 0.5)) return 'half the tempo';
-    if (about(ratio, 2)) return 'double the tempo';
+    if (about(ratio, 0.5)) return said('core_half_tempo');
+    if (about(ratio, 2)) return said('core_double_tempo');
     const by = Math.abs(tempo);
-    return `${by < 1 ? by.toFixed(2) : by.toFixed(1)} BPM ${tempo > 0 ? 'faster' : 'slower'}`;
+    const bpm = Number(by.toFixed(by < 1 ? 2 : 1));
+    return tempo > 0 ? said('core_bpm_faster', { bpm }) : said('core_bpm_slower', { bpm });
   }
   const ms = Math.round(offset);
-  return [
-    bar1 === 3 ? 'bar 1 is 1 beat earlier' : bar1 ? `bar 1 is ${bar1} beat${bar1 > 1 ? 's' : ''} later` : '',
+  const items = [
+    bar1 === 3 ? said('core_bar_one_earlier', { count: 1 }) : bar1 ? said('core_bar_one_later', { count: bar1 }) : null,
     // Next to a different bar 1, some milliseconds are not worth a word.
-    Math.abs(ms) >= (bar1 ? 5 : 1) ? `all beats ${Math.abs(ms)} ms ${ms > 0 ? 'later' : 'earlier'}` : '',
-  ].filter(Boolean).join(', ');
+    Math.abs(ms) >= (bar1 ? 5 : 1) ? (ms > 0 ? said('core_beats_later', { ms }) : said('core_beats_earlier', { ms: -ms })) : null,
+  ].filter((item) => item !== null);
+  return said('core_list', { items });
 }

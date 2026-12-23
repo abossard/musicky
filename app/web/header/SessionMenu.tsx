@@ -1,10 +1,10 @@
 import { IconChevronDown, IconCopy, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
-import { count } from '../../core/session';
 import { sessions, useStore } from '../store';
 import { NameForm } from './NameForm';
 import { Popover } from './Popover';
 import { when } from './when';
+import { listOf, m } from '../words';
 
 const ICON = { size: 18, stroke: 1.75 };
 
@@ -12,9 +12,9 @@ export function SessionMenu() {
   const name = useStore((s) => s.session.name);
   return (
     <Popover
-      label="Session"
+      label={m.app_session()}
       className="session-button"
-      aria-label={`Session ${name}`}
+      aria-label={m.app_session_named({ name })}
       trigger={
         <>
           <strong className="cut">{name}</strong>
@@ -37,17 +37,17 @@ function SessionPanel({ close }: { close: () => void }) {
     return work;
   };
 
-  if (task === 'rename') return <NameForm label="New name for this session" start={session.name} save="Rename" onSave={(name) => run(sessions.rename(name))} />;
-  if (task === 'copy') return <NameForm label="Name of the copy" start={`${session.name}, copy`} save="Copy" onSave={(name) => run(sessions.create(name, session.id))} />;
-  if (task === 'new') return <NameForm label="Name of the new session" start={`Session ${all.length + 1}`} save="Start" onSave={(name) => run(sessions.create(name))} />;
+  if (task === 'rename') return <NameForm label={m.app_rename_label()} start={session.name} save={m.app_rename()} onSave={(name) => run(sessions.rename(name))} />;
+  if (task === 'copy') return <NameForm label={m.app_copy_label()} start={m.app_copy_name({ name: session.name })} save={m.app_copy()} onSave={(name) => run(sessions.create(name, session.id))} />;
+  if (task === 'new') return <NameForm label={m.app_new_session_label()} start={m.app_session_number({ number: all.length + 1 })} save={m.app_start()} onSave={(name) => run(sessions.create(name))} />;
   if (task === 'delete') {
     return (
       <div className="stack">
-        <h3>Delete “{session.name}”?</h3>
-        <p>{lost(session.state.set.length, session.snapshots.length)} You cannot undo this. Your music files stay.</p>
+        <h3>{m.app_delete_question({ name: session.name })}</h3>
+        <p>{lost(session.state.set.length, session.snapshots.length)} {m.app_delete_forever()}</p>
         <div className="row">
-          <button autoFocus onClick={close}>Keep it</button>
-          <button className="danger" onClick={() => void run(sessions.delete(session.id))}>Delete session</button>
+          <button autoFocus onClick={close}>{m.app_keep()}</button>
+          <button className="danger" onClick={() => void run(sessions.delete(session.id))}>{m.app_delete_session()}</button>
         </div>
       </div>
     );
@@ -56,23 +56,23 @@ function SessionPanel({ close }: { close: () => void }) {
     <div className="stack">
       <div>
         <h3 className="session-name">{session.name}</h3>
-        <small>{count(session.state.set.length, 'track')} in the set, {session.snapshots.length ? count(session.snapshots.length, 'snapshot') : 'no snapshots'}</small>
+        <small>{m.app_session_summary({ tracks: session.state.set.length, snapshots: session.snapshots.length })}</small>
       </div>
       <div className="row">
-        <button onClick={() => setTask('rename')}><IconPencil {...ICON} />Rename</button>
-        <button onClick={() => setTask('copy')}><IconCopy {...ICON} />Copy</button>
-        <button className="push" onClick={() => setTask('delete')}><IconTrash {...ICON} />Delete</button>
+        <button onClick={() => setTask('rename')}><IconPencil {...ICON} />{m.app_rename()}</button>
+        <button onClick={() => setTask('copy')}><IconCopy {...ICON} />{m.app_copy()}</button>
+        <button className="push" onClick={() => setTask('delete')}><IconTrash {...ICON} />{m.app_delete()}</button>
       </div>
       <div className="popover-part stack">
         {others.length > 0 && (
           <>
-            <small id="other-sessions">Open a different session</small>
+            <small id="other-sessions">{m.app_other_sessions()}</small>
             <ul className="list sessions" aria-labelledby="other-sessions">
               {others.map((s) => (
                 <li key={s.id}>
                   <button className="line quiet" onClick={() => void run(sessions.open(s.id))}>
                     <span className="cut">{s.name}</span>
-                    <small>{count(s.tracks, 'track')}</small>
+                    <small>{m.app_tracks({ count: s.tracks })}</small>
                     <small>{when(s.updated)}</small>
                   </button>
                 </li>
@@ -80,14 +80,13 @@ function SessionPanel({ close }: { close: () => void }) {
             </ul>
           </>
         )}
-        <button className="new-session" onClick={() => setTask('new')}><IconPlus {...ICON} />New session</button>
+        <button className="new-session" onClick={() => setTask('new')}><IconPlus {...ICON} />{m.app_new_session()}</button>
       </div>
     </div>
   );
 }
 
 function lost(tracks: number, snapshots: number) {
-  const parts = [tracks > 0 && `its set of ${count(tracks, 'track')}`, snapshots > 0 && `its ${count(snapshots, 'snapshot')}`].filter((part) => part !== false);
-  const text = new Intl.ListFormat('en').format(parts);
-  return `This removes ${text}.`;
+  const parts = [tracks > 0 && m.app_delete_set({ count: tracks }), snapshots > 0 && m.app_delete_snapshots({ count: snapshots })].filter((part) => part !== false);
+  return parts.length ? m.app_delete_removes({ list: listOf(parts) }) : '';
 }

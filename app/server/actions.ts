@@ -16,6 +16,10 @@ const oneOf = (...values: unknown[]): Check => (v) => values.includes(v);
 const orNull = (check: Check): Check => (v) => v === null || check(v);
 const shape = (fields: Record<string, Check>): Check => (v) => isPlain(v) && Object.entries(fields).every(([name, check]) => check(v[name]));
 
+const isValue: Check = (v) => (typeof v === 'string' && v.length <= 1000) || typeof v === 'number' || isSaid(v) || list(isValue)(v);
+/** A text as data, see said.ts. */
+const isSaid: Check = (v) => isPlain(v) && text(v.say) && optional(map(isValue))(v.values);
+
 const isPlain = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const names = list(text);
@@ -53,12 +57,12 @@ const ACTIONS: Record<Action['type'], Check> = {
   cover: shape({ ids, from: oneOf('file', 'artwork') }),
   order: shape({ orders: map(orNull(list(text, 1)), 1) }),
   tag: shape({ ids, tag: text, on: flag, before: map(names) }),
-  padRow: shape({ row: oneOf(0, 1, 2), to: shape({ name: text, words: (v) => list(orNull(text))(v) && (v as unknown[]).length === PAD_PLACES }) }),
+  padRow: shape({ row: oneOf(0, 1, 2), to: shape({ name: (v) => text(v) || isSaid(v), words: (v) => list(orNull(text))(v) && (v as unknown[]).length === PAD_PLACES }) }),
   answerWord: shape({ ids, word: text }),
   answerOffers: shape({ ids, link: flag }),
   targets: shape({ targets }),
   restore: shape({ state, name: text }),
-  together: shape({ name: text, actions: list((v) => isAction(v) && v.type !== 'together', 1) }),
+  together: shape({ name: isSaid, actions: list((v) => isAction(v) && v.type !== 'together', 1) }),
 };
 
 /** Does this data from the browser have the form of an action? */

@@ -5,8 +5,10 @@ import { clipUrl } from '../../api';
 import { player, usePlaying } from '../../player';
 import { sourceOf, useStore } from '../../store';
 import { prefetch } from '../../trackDetail';
+import { LABEL_NAMES } from '../../wave/look';
+import { m, textOf } from '../../words';
 import { Picture } from './Picture';
-import { answeredLabel, barAnswer, isAboutGrid, keyOf, otherLabels, textOf } from './probe';
+import { answeredLabel, barAnswer, isAboutGrid, keyOf, otherLabels } from './probe';
 import { useChoice } from './useChoice';
 import type { OpenRound } from './useRound';
 
@@ -14,6 +16,9 @@ import type { OpenRound } from './useRound';
 const DOUBLE_PRESS = 300;
 /** The next question loads when the person stays this long, not while the person goes through many questions, in milliseconds. */
 const REST = 300;
+/** Names of keys on the keyboard. */
+const SPACE = 'Space';
+const ESCAPE = 'Esc';
 
 function excerptUrl(probe: Probe, play: Probe['plays'][number], clicks: boolean): string {
   const url = clipUrl(probe.track, play.start, play.end, clicks || isAboutGrid(probe));
@@ -104,13 +109,13 @@ export function Question({ round, index, goTo, answer }: OpenRound & { round: No
   }, []);
 
   return (
-    <section className="question" aria-label="Question" onClick={releaseFocus}>
+    <section className="question" aria-label={m.check_question()} onClick={releaseFocus}>
       <div className="question-place">
-        <button className="icon" aria-label="Question before" title="Question before (left key)" disabled={!index} onClick={() => goTo(index - 1)}>
+        <button className="icon" aria-label={m.check_previous_question()} title={m.check_previous_question_key()} disabled={!index} onClick={() => goTo(index - 1)}>
           <IconArrowLeft size={18} stroke={1.75} />
         </button>
-        <span>Question {index + 1} of {round.probes.length}</span>
-        <button className="icon" aria-label="Next question" title="Next question (right key)" onClick={() => goTo(index + 1)}>
+        <span>{m.check_question_place({ number: index + 1, total: round.probes.length })}</span>
+        <button className="icon" aria-label={m.check_next_question()} title={m.check_next_question_key()} onClick={() => goTo(index + 1)}>
           <IconArrowRight size={18} stroke={1.75} />
         </button>
         <ol className="question-steps" aria-hidden>
@@ -118,7 +123,7 @@ export function Question({ round, index, goTo, answer }: OpenRound & { round: No
         </ol>
       </div>
       <div className="question-ask">
-        <h2 ref={heading} tabIndex={-1} aria-live="polite">{naming ? 'What is it then?' : probe.prompt}</h2>
+        <h2 ref={heading} tabIndex={-1} aria-live="polite">{naming ? m.check_which_section() : textOf(probe.prompt)}</h2>
         <small className="cut" title={probe.title}>{probe.title}</small>
       </div>
       {track ? (
@@ -129,52 +134,52 @@ export function Question({ round, index, goTo, answer }: OpenRound & { round: No
       <div className="row question-sound">
         {probe.plays.map((p, n) => {
           const on = isPlaying && wanted === n;
-          const name = second ? `Play ${p.id.toUpperCase()}` : 'Play';
+          const name = second ? m.check_play_one({ name: p.id.toUpperCase() }) : m.deck_play();
           return (
             <button key={p.id} className={p === first ? 'go question-play' : 'question-play'} disabled={!track} onClick={() => (on ? player.stop() : play(n))}>
               {on ? <IconPlayerStopFilled size={18} /> : <IconPlayerPlayFilled size={18} />}
-              {on ? 'Stop' : name}
-              {n === 0 && <kbd>Space</kbd>}
+              {on ? m.deck_stop() : name}
+              {n === 0 && <kbd>{SPACE}</kbd>}
             </button>
           );
         })}
         <label className="check">
           <input type="checkbox" checked={clicks || isAboutGrid(probe)} disabled={isAboutGrid(probe)} onChange={(e) => setClicks(e.target.checked)} />
-          Click on each beat
+          {m.check_clicks()}
         </label>
       </div>
       {naming ? (
-        <div className="question-answers names" role="group" aria-label="The name of this part">
+        <div className="question-answers names" role="group" aria-label={m.deck_section_name()}>
           {names.map((label, i) => (
             <button key={label} aria-pressed={named === label} onClick={() => give(`is:${label}`)}>
-              <i style={{ background: `var(--${label})` }} />{label}<kbd>{i + 1}</kbd>
+              <i style={{ background: `var(--${label})` }} />{LABEL_NAMES[label]()}<kbd>{i + 1}</kbd>
             </button>
           ))}
-          <button aria-pressed={probe.answer === 'no'} onClick={() => give('no')}>None of these<kbd>N</kbd></button>
+          <button aria-pressed={probe.answer === 'no'} onClick={() => give('no')}>{m.check_none()}<kbd>N</kbd></button>
         </div>
       ) : (
-        <div className="question-answers" role="group" aria-label="Your answer">
+        <div className="question-answers" role="group" aria-label={m.check_your_answer()}>
           {probe.options.map((option) => (
             <button key={option.value} aria-pressed={probe.answer === option.value || (option.value === 'no' && named != null)} onClick={() => give(option.value)}>
-              {option.value === 'no' && named ? `No, ${named}` : textOf(option)}
+              {option.value === 'no' && named ? m.check_no_but({ section: LABEL_NAMES[named]() }) : textOf(option.label)}
               {keyOf(option.value) && <kbd>{keyOf(option.value)}</kbd>}
             </button>
           ))}
         </div>
       )}
       <small className="question-hint">
-        {naming ? <button className="quiet" onClick={() => setNaming(false)}>Go back to the question<kbd>Esc</kbd></button> : hintOf(probe)}
+        {naming ? <button className="quiet" onClick={() => setNaming(false)}>{m.check_back_to_question()}<kbd>{ESCAPE}</kbd></button> : hintOf(probe)}
       </small>
     </section>
   );
 }
 
 function hintOf(probe: Probe): string {
-  if (isAboutGrid(probe)) return 'The strong click must be on the first beat of the bar.';
-  if (probe.question === 'locate') return 'Select the bar in the picture.';
-  return probe.tap ? 'Or select the bar in the picture where it starts.' : '';
+  if (isAboutGrid(probe)) return m.check_hint_grid();
+  if (probe.question === 'locate') return m.check_hint_locate();
+  return probe.tap ? m.check_hint_tap() : '';
 }
 
 function NoTrack() {
-  return <div className="excerpt well excerpt-empty"><p className="dim">This track is not in the library now. Answer with "I cannot tell", or go to the next question.</p></div>;
+  return <div className="excerpt well excerpt-empty"><p className="dim">{m.check_no_track()}</p></div>;
 }

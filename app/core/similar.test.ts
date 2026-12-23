@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { said, type Said } from './said';
 import { similarTo, suggestGroup, type Sounds } from './similar';
 import type { Track } from './types';
 
@@ -18,14 +19,15 @@ test('the nearest songs come first, and each one is near one of the start songs'
   expect(similarTo([silent], [a, b], sounds)).toEqual([]);
 });
 
-test.each<[string, number[], Partial<Track> & { bpm?: number }, string]>([
-  ['the same song', sound(), {}, 'same tone, kick as strong, same tempo, same key'],
-  ['a near song', sound(25, [0, 0, 60, -50, 0]), { bpm: 126, key: '9A' }, 'tone close, kick as strong, more hats, 2 BPM faster'],
-  ['a far song', sound(100, [20, 20, 20, 20, 20]), { bpm: 122, key: '9A' }, 'different tone, 2 BPM slower, 8A to 9A'],
-  ['half tempo and no key', sound(35, [20, 20, 20, -45, 20]), { bpm: 62, key: null }, 'less voice, same tempo'],
+const [sameKick, sameTempo] = [said('core_same_kick'), said('core_same_tempo')];
+test.each<[string, number[], Partial<Track> & { bpm?: number }, Said[]]>([
+  ['the same song', sound(), {}, [said('core_same_timbre'), sameKick, sameTempo, said('core_same_key')]],
+  ['a near song', sound(25, [0, 0, 60, -50, 0]), { bpm: 126, key: '9A' }, [said('core_similar_timbre'), sameKick, said('core_more_hats'), said('core_bpm_faster', { bpm: 2 })]],
+  ['a far song', sound(100, [20, 20, 20, 20, 20]), { bpm: 122, key: '9A' }, [said('core_different_timbre'), said('core_bpm_slower', { bpm: 2 }), said('core_key_to_key', { from: '8A', to: '9A' })]],
+  ['half tempo and no key', sound(35, [20, 20, 20, -45, 20]), { bpm: 62, key: null }, [said('core_less_vocals'), sameTempo]],
 ])('reasons for %s', (_, numbers, change, expected) => {
   const [found] = similarTo([track('a')], [track('b', change)], { a: sound(), b: numbers });
-  expect(found.reasons.join(', ')).toBe(expected);
+  expect(found.reasons).toEqual(expected);
 });
 
 const ids = (from: number, count: number) => Array.from({ length: count }, (_, i) => `s${from + i}`);

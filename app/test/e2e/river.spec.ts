@@ -21,8 +21,8 @@ async function openRiver(page: Page, request: APIRequestContext, name: string, u
   const { id } = await newSession(request, name);
   await act(request, id, { type: 'replaceSet', set });
   await openStep(page, id, 'build');
-  await page.getByRole('button', { name: 'River', exact: true }).click();
-  const river = page.getByRole('img', { name: /^River with 6 songs/ });
+  await page.getByRole('button', { name: 'Flow', exact: true }).click();
+  const river = page.getByRole('img', { name: /^Flow with 6 tracks/ });
   await expect(river).toBeVisible();
   await page.waitForTimeout(400);
   return { session: id, set, ...(await pictureOf(page, set, new Map(tracks.map((t) => [t.id, t])), upright)) };
@@ -30,7 +30,7 @@ async function openRiver(page: Page, request: APIRequestContext, name: string, u
 
 /** Where the songs are on the screen, from the same calculation as the picture. On a phone, the river is upright. */
 async function pictureOf(page: Page, set: SetItem[], tracks: Map<TrackId, Track>, upright: boolean) {
-  const boxOf = async () => (await page.getByRole('img', { name: /^River/ }).boundingBox())!;
+  const boxOf = async () => (await page.getByRole('img', { name: /^Flow/ }).boundingBox())!;
   let box = await boxOf();
   const layout: Layout = layoutRiver(contentOf({ phases: PHASES, set, tracks, graph: graphOf([], []) }).map, roomIn(box, upright));
   let camera: Camera = fullView(layout, box, upright);
@@ -86,11 +86,11 @@ for (const hand of ['mouse', 'finger'] as const) {
     const target = songAt(to);
     // The magnet of the song catches the hand beside the cover.
     await HANDS[hand](page, songAt(from), { x: target.x - 38, y: target.y }, async () => {
-      await expect(page.getByText('Let go to link them.')).toBeVisible();
+      await expect(page.getByText('Release to link.')).toBeVisible();
       await expect(page.locator('.river-tag')).toContainText(/key/);
     });
     await expect.poll(links).toContain(`${from}>${to}`);
-    await expect(page.getByRole('img', { name: 'River with 6 songs and 1 link.' })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Flow with 6 tracks and 1 link.' })).toBeVisible();
     await page.getByRole('button', { name: /^Undo/ }).click();
     await expect.poll(links).not.toContain(`${from}>${to}`);
   });
@@ -102,7 +102,7 @@ test('a song moves in time with a drag, and a pull of the route to a song puts i
   const order = async () => routeOf((await sessionOf(request, session)).state.set).map((s) => `${s.phase} ${s.id}`);
   const [first, second, third, fourth, aside, last] = set.map((s) => s.id);
 
-  await HANDS.mouse(page, stepAt(third, fourth), songAt(aside), () => expect(page.getByText(/^The route goes through/)).toBeVisible());
+  await HANDS.mouse(page, stepAt(third, fourth), songAt(aside), () => expect(page.getByText(/^Move .+ here\.$/)).toBeVisible());
   const pulled = [`starter ${first}`, `starter ${second}`, `peak ${third}`, `peak ${aside}`, `peak ${fourth}`, `release ${last}`];
   await expect.poll(order).toEqual(pulled);
   await page.keyboard.press('ControlOrMeta+z');
@@ -111,6 +111,19 @@ test('a song moves in time with a drag, and a pull of the route to a song puts i
 
   await HANDS.mouse(page, songAt(first), waterIn('feature'), () => expect(page.getByText('Feature, at the start')).toBeVisible());
   await expect.poll(order).toEqual([`starter ${second}`, `peak ${third}`, `peak ${fourth}`, `release ${last}`, `feature ${first}`]);
+});
+
+test('a different song in focus ends an older choice, so Delete removes only this song', async ({ page, request, isMobile }) => {
+  test.skip(isMobile, 'Keys.');
+  const { session, set, songAt } = await openRiver(page, request, 'Choice');
+  const [first, second, third] = set.map((s) => songAt(s.id));
+  await page.keyboard.down('Shift');
+  await page.mouse.click(first.x, first.y);
+  await page.mouse.click(second.x, second.y);
+  await page.keyboard.up('Shift');
+  await page.mouse.click(third.x, third.y);
+  await page.keyboard.press('Delete');
+  await expect.poll(async () => (await sessionOf(request, session)).state.set.map((s) => s.id)).toEqual(set.filter((_, i) => i !== 2).map((s) => s.id));
 });
 
 test('the keys go along the links, link the song under the pointer, and find the dead ends', async ({ page, request, isMobile }) => {
@@ -132,6 +145,6 @@ test('the keys go along the links, link the song under the pointer, and find the
   const { x, y } = songAt(set[1].id);
   await page.mouse.move(x, y);
   await page.keyboard.press('l');
-  await expect(page.getByRole('img', { name: 'River with 6 songs and 1 link.' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Flow with 6 tracks and 1 link.' })).toBeVisible();
   await page.keyboard.press('ControlOrMeta+z');
 });

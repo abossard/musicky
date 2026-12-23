@@ -1,10 +1,10 @@
 import { IconX } from '@tabler/icons-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
-import { count } from '../../../core/session';
 import { keepWord, knownWords, offeredWords, placeWord, removeWord, renameWord, spellingOf, wordsOf } from '../../../core/tags';
 import type { PadRow, Track, TrackId } from '../../../core/types';
 import { isForView } from '../../focus';
 import { player } from '../../player';
+import { Rich } from '../../Rich';
 import { act, getState, load, useStore } from '../../store';
 import { toggleTag, usePad } from '../../toggleTag';
 import { useMenu } from '../build/Menu';
@@ -12,6 +12,7 @@ import { lineStore, useLine } from './line';
 import { watchLongPress } from './longPress';
 import { takeSoundStart } from './padStart';
 import './Pad.css';
+import { m, textOf } from '../../words';
 
 /** The keys of the places, row after row, by their position on the keyboard. */
 const CODES = ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB'];
@@ -107,12 +108,12 @@ export function Pad({ listed, chosen, only, onOnly, onAdd, onClear, onClose, mai
   const openPlaceMenu = (button: HTMLElement, row: number, place: number) => {
     const word = pad[row].words[place];
     if (!word) return;
-    const songs = count(counts.get(word) ?? 0, 'song');
+    const songs = counts.get(word) ?? 0;
     const items = [
-      { label: 'Different word', run: () => setQuestion({ is: 'word', row, place }) },
-      { label: 'Clear the place', run: () => act(placeWord(pad, row, place, null)) },
-      { label: `Rename on ${songs}`, run: () => setQuestion({ is: 'rename', word, row, place }) },
-      { label: `Remove from ${songs}`, run: () => act(removeWord(getState().tracks, pad, word)) },
+      { label: m.explore_slot_replace(), run: () => setQuestion({ is: 'word', row, place }) },
+      { label: m.explore_slot_clear(), run: () => act(placeWord(pad, row, place, null)) },
+      { label: m.explore_slot_rename({ count: songs }), run: () => setQuestion({ is: 'rename', word, row, place }) },
+      { label: m.explore_slot_remove({ count: songs }), run: () => act(removeWord(getState().tracks, pad, word)) },
     ];
     openMenu(button, items);
   };
@@ -137,49 +138,51 @@ export function Pad({ listed, chosen, only, onOnly, onAdd, onClear, onClose, mai
     // The name of a row is not a word on a song, so the person writes it as they like.
     const word = question.is === 'row' ? text.trim() : spellingOf(text, knownWords(tracks, pad));
     if (!word) return;
+    // A row with a standard name keeps it in each language when the person does not edit it.
+    if (question.is === 'row' && word === textOf(pad[question.row].name)) return;
     if (question.is === 'row') act({ type: 'padRow', row: question.row, to: { ...pad[question.row], name: word } });
     else if (question.is === 'word') act(placeWord(pad, question.row, question.place, word));
     else act(renameWord(getState().tracks, pad, question.word, text));
   };
 
   return (
-    <div ref={strip} className="pad" role="group" aria-label="Tag pad">
+    <div ref={strip} className="pad" role="group" aria-label={m.explore_pad()}>
       <div className="pad-head">
         {chosen.length ? (
           <>
-            <button aria-pressed={only} title={only ? 'Show all tracks in the list' : 'Show only these tracks in the list'} onClick={() => onOnly(!only)}>{chosen.length} chosen</button>
-            <button className={main ? 'go' : undefined} disabled={!fresh.length} onClick={() => onAdd(fresh)}>{fresh.length ? `Add ${fresh.length} to the set` : 'All are in the set'}</button>
-            <button className="quiet" title="Clear the choice (Escape)" onClick={onClear}>Clear</button>
+            <button aria-pressed={only} title={only ? m.explore_show_all_title() : m.explore_show_selected_title()} onClick={() => onOnly(!only)}>{m.explore_selected_count({ count: chosen.length })}</button>
+            <button className={main ? 'go' : undefined} disabled={!fresh.length} onClick={() => onAdd(fresh)}>{fresh.length ? m.explore_add_count({ count: fresh.length }) : m.explore_all_in_set()}</button>
+            <button className="quiet" title={m.explore_clear_title()} onClick={onClear}>{m.explore_clear()}</button>
           </>
         ) : (
           <p className="pad-target cut">
-            {current ? <>This song <strong title={current.title}>{current.title}</strong></> : 'Choose a track in the list.'}
+            {current ? <Rich text={m.explore_pad_target({ title: current.title })} parts={{ b: (inside) => <strong title={current.title}>{inside}</strong> }} /> : m.explore_pad_select()}
           </p>
         )}
         {offers.length > 0 && (
-          <div className="pad-offers scroll" role="group" aria-label="From VirtualDJ">
+          <div className="pad-offers scroll" role="group" aria-label={m.explore_from_virtualdj()}>
             {offers.map(({ word, songs }) => (
-              <button key={word} className="offered" title={`Keep the word ${word} from VirtualDJ for this song`} onClick={() => act(keepWord(songs, word, word, knownWords(tracks, pad)))}>{word}</button>
+              <button key={word} className="offered" title={m.explore_offer_add_title({ tag: word })} onClick={() => act(keepWord(songs, word, word, knownWords(tracks, pad)))}>{word}</button>
             ))}
           </div>
         )}
         <AddTag target={target} words={() => knownWords(tracks, pad)} />
-        <button className="quiet icon" aria-label="Close" title="Close the tag pad (Escape)" onClick={onClose}><IconX size={18} stroke={1.75} /></button>
+        <button className="quiet icon" aria-label={m.app_close()} title={m.explore_pad_close_title()} onClick={onClose}><IconX size={18} stroke={1.75} /></button>
       </div>
       <div className="pad-rows">
         {pad.map((row, r) => (
-          <div key={r} className="pad-row" role="group" aria-label={row.name}>
+          <div key={r} className="pad-row" role="group" aria-label={textOf(row.name)}>
             {question?.is === 'row' && question.row === r ? (
-              <RowName name={row.name} onName={answer} onLeave={() => setQuestion(null)} />
+              <RowName name={textOf(row.name)} onName={answer} onLeave={() => setQuestion(null)} />
             ) : (
               <button
                 className="quiet pad-name cut"
                 data-row={r}
-                title="Double click to rename the row"
+                title={m.explore_row_rename_title()}
                 onDoubleClick={() => setQuestion({ is: 'row', row: r })}
                 onClick={(event) => event.detail === 0 && setQuestion({ is: 'row', row: r })}
               >
-                {row.name}
+                {textOf(row.name)}
               </button>
             )}
             <div className="pad-places">
@@ -206,7 +209,7 @@ export function Pad({ listed, chosen, only, onOnly, onAdd, onClear, onClose, mai
         <Ask
           key={`${question.is}.${question.row}.${question.place}`}
           at={`${question.row}.${question.place}`}
-          label={question.is === 'rename' ? `New name for ${question.word}` : 'New word'}
+          label={question.is === 'rename' ? m.explore_new_name({ tag: question.word }) : m.explore_new_tag()}
           start={question.is === 'rename' ? question.word : ''}
           offers={question.is === 'word' ? [...counts].filter(([word]) => !pad.some((row) => row.words.includes(word))).sort((a, b) => b[1] - a[1]) : []}
           onAnswer={answer}
@@ -244,7 +247,7 @@ function Place({ row, at, word, letter, songs, has, of, onPress, onMenu }: Place
   };
   if (!word)
     return (
-      <button className="place empty" data-place={at} aria-label={`Add a word to ${row.name}, key ${letter}`} title="Put a word on this place" onClick={onPress}>
+      <button className="place empty" data-place={at} aria-label={m.explore_slot_empty({ row: textOf(row.name), key: letter })} title={m.explore_slot_empty_title()} onClick={onPress}>
         <kbd>{letter}</kbd>
         <span>+</span>
       </button>
@@ -256,7 +259,7 @@ function Place({ row, at, word, letter, songs, has, of, onPress, onMenu }: Place
       aria-label={word}
       aria-keyshortcuts={letter}
       aria-pressed={!has ? false : has === of ? true : 'mixed'}
-      title={`${word}, on ${count(songs, 'song')}`}
+      title={m.explore_slot_tag_title({ tag: word, count: songs })}
       onClick={onPress}
       onContextMenu={onContextMenu}
     >
@@ -279,7 +282,7 @@ function AddTag({ target, words }: { target: Track[]; words: () => string[] }) {
   };
   return (
     <form className="pad-add" onSubmit={add}>
-      <input type="text" aria-label="Add a tag" placeholder="Add a tag" value={text} maxLength={40} list="pad-words" onChange={(event) => setText(event.target.value)} />
+      <input type="text" aria-label={m.explore_add_tag()} placeholder={m.explore_add_tag()} value={text} maxLength={40} list="pad-words" onChange={(event) => setText(event.target.value)} />
       <datalist id="pad-words">{text && words().map((word) => <option key={word} value={word} />)}</datalist>
     </form>
   );
@@ -295,7 +298,7 @@ function RowName({ name, onName, onLeave }: { name: string; onName(name: string)
         onName(text);
       }}
     >
-      <input type="text" aria-label="Name of the row" value={text} maxLength={30} autoFocus onFocus={(event) => event.target.select()} onChange={(event) => setText(event.target.value)} onBlur={onLeave} onKeyDown={(event) => event.key === 'Escape' && onLeave()} />
+      <input type="text" aria-label={m.explore_row_name()} value={text} maxLength={30} autoFocus onFocus={(event) => event.target.select()} onChange={(event) => setText(event.target.value)} onBlur={onLeave} onKeyDown={(event) => event.key === 'Escape' && onLeave()} />
     </form>
   );
 }
@@ -333,7 +336,7 @@ function Ask({ at, label, start, offers, onAnswer, onClose }: AskProps) {
         <input type="text" aria-label={label} placeholder={label} value={text} maxLength={40} autoFocus onChange={(event) => setText(event.target.value)} />
       </form>
       {offers.length > 0 && (
-        <div className="row scroll" role="group" aria-label="Words without a place">
+        <div className="row scroll" role="group" aria-label={m.explore_tags_without_slot()}>
           {offers.map(([word, songs]) => (
             <button key={word} onClick={() => onAnswer(word)}>{word} <small>{songs}</small></button>
           ))}

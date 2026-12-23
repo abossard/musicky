@@ -1,12 +1,12 @@
 import { IconArrowUp, IconChevronRight, IconFolder, IconX } from '@tabler/icons-react';
 import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { choose, markOf, takenOut, type Mark } from '../../../core/folderChoice';
-import { count } from '../../../core/session';
 import type { FolderChoice, FolderCount, FolderListing } from '../../../core/types';
 import { api } from '../../api';
 import { Dialog } from '../../Dialog';
 import { attempt } from '../../notice';
 import { useStore } from '../../store';
+import { listOf, m } from '../../words';
 import './AddMusic.css';
 import { analysisTime } from './time';
 
@@ -18,13 +18,13 @@ const partsOf = (path: string) => path.split('/').filter(Boolean);
 const nameOf = (path: string) => partsOf(path).at(-1) ?? path;
 const parentOf = (path: string) => path.slice(0, path.lastIndexOf('/')) || '/';
 
-const CLOSED = { permission: 'no permission', programs: 'files of programs' };
+const CLOSED = { permission: m.collect_no_permission, programs: m.collect_program_files };
 function countText({ mp3s, fresh, all, closed }: FolderCount): string {
-  if (closed) return CLOSED[closed];
-  if (!all) return mp3s ? `${fresh} or more new` : 'not counted';
-  if (!mp3s) return 'no music';
-  if (!fresh) return `${mp3s} known`;
-  return fresh === mp3s ? `${fresh} new` : `${fresh} new of ${mp3s}`;
+  if (closed) return CLOSED[closed]();
+  if (!all) return mp3s ? m.collect_count_new_or_more({ count: fresh }) : m.collect_not_counted();
+  if (!mp3s) return m.collect_no_music();
+  if (!fresh) return m.collect_count_analyzed({ count: mp3s });
+  return fresh === mp3s ? m.collect_count_new({ count: fresh }) : m.collect_count_new_of({ count: fresh, total: mp3s });
 }
 
 /** The person walks through the disk and chooses folders, also in different places. No analysis starts before the last button. `start` is chosen already. */
@@ -68,10 +68,10 @@ export function AddMusic({ start, onClose }: { start: FolderChoice; onClose: () 
 
   const fresh = counts && Object.values(counts).reduce((sum, n) => sum + n, 0);
   return (
-    <Dialog title="Add music" onClose={onClose}>
+    <Dialog title={m.collect_add_music()} onClose={onClose}>
       <div className="add-music">
         <div className="add-place">
-          <button className="icon" aria-label="Go to the folder above" title="Go to the folder above" disabled={!here?.parent} onClick={() => void open(here!.parent!)}>
+          <button className="icon" aria-label={m.collect_parent_folder()} title={m.collect_parent_folder()} disabled={!here?.parent} onClick={() => void open(here!.parent!)}>
             <IconArrowUp size={18} stroke={1.75} />
           </button>
           {here && (
@@ -87,9 +87,9 @@ export function AddMusic({ start, onClose }: { start: FolderChoice; onClose: () 
         <p className="dim" role="status"><Forecast choice={choice} fresh={fresh} /></p>
         <div className="row">
           <button className="go" disabled={!fresh || starting} onClick={() => void analyze()}>
-            {fresh ? `Analyze ${count(fresh, 'new track')}` : 'Analyze new tracks'}
+            {fresh ? m.collect_analyze_count({ count: fresh }) : m.collect_analyze_new()}
           </button>
-          <button onClick={onClose}>Cancel</button>
+          <button onClick={onClose}>{m.app_cancel()}</button>
         </div>
       </div>
     </Dialog>
@@ -116,10 +116,10 @@ function useNewIn(choice: FolderChoice) {
 
 function Forecast({ choice, fresh }: { choice: FolderChoice; fresh: number | null }) {
   const seconds = useStore((s) => s.library.secondsForTrack);
-  if (!choice.folders.length) return 'Choose the folders with your music. Musicky finds the beats and the sections of each new track. Your files do not change.';
-  if (fresh === null) return 'Musicky counts the new files.';
-  if (!fresh) return 'There are no new MP3 files in these folders.';
-  return `This takes ${analysisTime(fresh, seconds)}. You can stop it at any time, and the tracks that are ready stay. Your files do not change.`;
+  if (!choice.folders.length) return m.collect_forecast_select();
+  if (fresh === null) return m.collect_forecast_counting();
+  if (!fresh) return m.server_no_new_files();
+  return <>{analysisTime(fresh, seconds)} {m.collect_forecast_stop()}</>;
 }
 
 interface ListProps {
@@ -136,7 +136,7 @@ interface ListProps {
 function FolderList({ here, from, isOpening, choice, onChoose, onOpen }: ListProps) {
   /** The files that are in no folder of the list. */
   const loose = here ? here.folders.reduce((rest, { mp3s }) => rest - mp3s, here.mp3s) : 0;
-  const rows = here ? [...(here.closed ? [] : [{ ...here, name: 'All of this folder' }]), ...here.folders] : [];
+  const rows = here ? [...(here.closed ? [] : [{ ...here, name: m.collect_whole_folder() }]), ...here.folders] : [];
   /** The way back goes to the folder where the person was. The dialog starts at the first folder that is chosen already. */
   const [active, setActive] = useState(() => Math.max(0, rows.findIndex(({ path }) => (from ? path === from : path !== here?.path && markOf(choice, path) !== 'out'))));
   const list = useRef<HTMLUListElement>(null);
@@ -176,7 +176,7 @@ function FolderList({ here, from, isOpening, choice, onChoose, onOpen }: ListPro
   };
 
   return (
-    <ul ref={list} className="add-list scroll well" aria-label="Folders" onKeyDown={press}>
+    <ul ref={list} className="add-list scroll well" aria-label={m.collect_folders()} onKeyDown={press}>
       {rows.map((folder, i) => (
         <Folder
           key={folder.path}
@@ -190,9 +190,9 @@ function FolderList({ here, from, isOpening, choice, onChoose, onOpen }: ListPro
         />
       ))}
       {here && (loose > 0 || !here.folders.length) && (
-        <li className="add-empty dim">{loose > 0 ? `${count(loose, 'MP3 file is', 'MP3 files are')} directly in this folder.` : 'There are no folders in this folder.'}</li>
+        <li className="add-empty dim">{loose > 0 ? m.collect_loose_files({ count: loose }) : m.collect_no_subfolders()}</li>
       )}
-      {!here && <li className="add-empty dim">Musicky reads the folder.</li>}
+      {!here && <li className="add-empty dim">{m.collect_reading_folder()}</li>}
     </ul>
   );
 }
@@ -216,7 +216,7 @@ const Folder = memo(function Folder({ folder, mark, isOut, isActive, onFocus, on
   const text = (
     <>
       <span className="cut">{name}</span>
-      {isOut && <small>taken out</small>}
+      {isOut && <small>{m.collect_excluded()}</small>}
       <small className="add-count" data-new={fresh > 0 || undefined}>{countText(folder)}</small>
     </>
   );
@@ -226,7 +226,7 @@ const Folder = memo(function Folder({ folder, mark, isOut, isActive, onFocus, on
         <input
           type="checkbox"
           data-row
-          aria-label={`${name}, ${countText(folder)}`}
+          aria-label={m.collect_folder_status({ name, status: countText(folder) })}
           tabIndex={isActive ? 0 : -1}
           checked={mark === 'chosen'}
           aria-disabled={closed ? true : undefined}
@@ -238,7 +238,7 @@ const Folder = memo(function Folder({ folder, mark, isOut, isActive, onFocus, on
         />
       </label>
       {onOpen ? (
-        <button className="add-open" tabIndex={-1} aria-label={`Open ${name}`} onClick={onOpen}>
+        <button className="add-open" tabIndex={-1} aria-label={m.collect_open_folder({ name })} onClick={onOpen}>
           <IconFolder size={18} stroke={1.75} />
           {text}
           <IconChevronRight size={18} stroke={1.75} />
@@ -260,16 +260,16 @@ interface ChosenProps {
 function Chosen({ choice, counts, onRemove }: ChosenProps) {
   const names = choice.folders.map(nameOf);
   return (
-    <ul className="add-chosen scroll" aria-label="Chosen folders">
+    <ul className="add-chosen scroll" aria-label={m.collect_selected_folders()}>
       {choice.folders.map((path, i) => {
         const name = names.indexOf(names[i]) === names.lastIndexOf(names[i]) ? names[i] : partsOf(path).slice(-2).join('/');
         const out = takenOut(choice, path).map(nameOf);
         return (
           <li key={path}>
-            <button title={path} aria-label={`Remove ${name}`} onClick={() => onRemove(path)}>
+            <button title={path} aria-label={m.collect_remove_folder({ name })} onClick={() => onRemove(path)}>
               <span className="cut">{name}</span>
-              {out.length > 0 && <small className="cut">without {out.length > 2 ? count(out.length, 'folder') : out.join(' and ')}</small>}
-              {counts?.[path] !== undefined && <small>{counts[path]} new</small>}
+              {out.length > 0 && <small className="cut">{out.length > 2 ? m.collect_without_count({ count: out.length }) : m.collect_without({ folders: listOf(out) })}</small>}
+              {counts?.[path] !== undefined && <small>{m.collect_count_new({ count: counts[path] })}</small>}
               <IconX size={18} stroke={1.75} />
             </button>
           </li>

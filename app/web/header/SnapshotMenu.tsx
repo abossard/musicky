@@ -1,12 +1,12 @@
 import { IconCamera, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
-import { count } from '../../core/session';
 import type { Snapshot } from '../../core/types';
 import { sessions, useStore } from '../store';
 import { CompareDialog } from './CompareDialog';
 import { NameForm } from './NameForm';
 import { Popover } from './Popover';
 import { when } from './when';
+import { m } from '../words';
 
 const ICON = { size: 18, stroke: 1.75 };
 
@@ -16,8 +16,8 @@ export function SnapshotMenu() {
   return (
     <>
       <Popover
-        label="Snapshots"
-        aria-label={`Snapshots, ${snapshots.length}`}
+        label={m.app_snapshots()}
+        aria-label={m.app_snapshots_count({ count: snapshots.length })}
         trigger={
           <>
             <IconCamera {...ICON} />
@@ -27,7 +27,7 @@ export function SnapshotMenu() {
       >
         {(close) => (
           <div className="stack">
-            <NameForm key={snapshots.length} label="Save the present state as a snapshot" start={nextName(snapshots)} save="Save" onSave={sessions.saveSnapshot} />
+            <NameForm key={snapshots.length} label={m.app_snapshot_new()} start={nextName(snapshots)} save={m.app_save()} onSave={sessions.saveSnapshot} />
             {snapshots.length ? (
               <ul className="list popover-part">
                 {snapshots.toReversed().map((snapshot) => (
@@ -42,7 +42,7 @@ export function SnapshotMenu() {
                 ))}
               </ul>
             ) : (
-              <p className="dim">You have no snapshots yet. Save one before you try a different idea. You can compare it and return to it.</p>
+              <p className="dim">{m.app_no_snapshots()}</p>
             )}
           </div>
         )}
@@ -57,9 +57,9 @@ function SnapshotLine({ snapshot, onCompare }: { snapshot: Snapshot; onCompare: 
   if (asks) {
     return (
       <li className="snapshot">
-        <span className="cut">Delete “{snapshot.name}”?</span>
-        <button autoFocus onClick={() => setAsks(false)}>Keep</button>
-        <button className="danger" onClick={() => void sessions.deleteSnapshot(snapshot.id)}>Delete</button>
+        <span className="cut">{m.app_delete_question({ name: snapshot.name })}</span>
+        <button autoFocus onClick={() => setAsks(false)}>{m.app_keep()}</button>
+        <button className="danger" onClick={() => void sessions.deleteSnapshot(snapshot.id)}>{m.app_delete()}</button>
       </li>
     );
   }
@@ -67,10 +67,10 @@ function SnapshotLine({ snapshot, onCompare }: { snapshot: Snapshot; onCompare: 
     <li className="snapshot">
       <span>
         <span className="cut">{snapshot.name}</span>
-        <small className="cut">{count(snapshot.state.set.length, 'track')} · {when(snapshot.created)}</small>
+        <small className="cut">{m.app_tracks({ count: snapshot.state.set.length })} · {when(snapshot.created)}</small>
       </span>
-      <button aria-label={`Compare ${snapshot.name} with now`} onClick={onCompare}>Compare</button>
-      <button className="quiet icon" aria-label={`Delete snapshot ${snapshot.name}`} title="Delete" onClick={() => setAsks(true)}>
+      <button aria-label={m.app_compare_label({ name: snapshot.name })} onClick={onCompare}>{m.app_compare()}</button>
+      <button className="quiet icon" aria-label={m.app_snapshot_delete({ name: snapshot.name })} title={m.app_delete()} onClick={() => setAsks(true)}>
         <IconTrash {...ICON} />
       </button>
     </li>
@@ -78,6 +78,9 @@ function SnapshotLine({ snapshot, onCompare }: { snapshot: Snapshot; onCompare: 
 }
 
 function nextName(snapshots: Snapshot[]) {
-  const numbers = snapshots.map((s) => Number(/^Snapshot (\d+)$/.exec(s.name)?.[1] ?? 0));
-  return `Snapshot ${Math.max(0, ...numbers) + 1}`;
+  const numbers = snapshots.map(({ name }) => {
+    const number = Number(/\d+$/.exec(name)?.[0] ?? 0);
+    return name === m.app_snapshot_number({ number }) ? number : 0;
+  });
+  return m.app_snapshot_number({ number: Math.max(0, ...numbers) + 1 });
 }

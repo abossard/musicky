@@ -1,6 +1,21 @@
 import { voicesTogether } from './change';
 import type { Link } from './graph';
+import { said, type Said } from './said';
 import type { Track } from './types';
+
+export const KEY_WORDS: Record<Fit['key'], Said> = {
+  'same key': said('core_same_key'),
+  'neighbour key': said('core_compatible_key'),
+  'relative key': said('core_relative_key'),
+  'key unknown': said('core_unknown_key'),
+  'key clash': said('core_key_clash'),
+};
+export const SOUND_WORDS: Record<Fit['sound'], Said> = {
+  'similar sound': said('core_similar_timbre'),
+  'related sound': said('core_related_timbre'),
+  'different sound': said('core_different_timbre'),
+  'sound unknown': said('core_unknown_timbre'),
+};
 
 /** How well one track follows another. Lower cost is better. */
 export interface Fit {
@@ -83,8 +98,13 @@ export function byFit(from: Track, pool: Track[], wantedEnergy?: number): { trac
   return [...looked.sort(byCost), ...quick.slice(LOOKS)];
 }
 
-export function describeFit(f: Fit): string {
-  const size = Math.abs(f.tempo);
-  const tempo = size < 0.05 ? 'same tempo' : `tempo ${f.tempo > 0 ? '+' : '−'}${size.toFixed(1)}%`;
-  return [f.key, tempo, f.sound, f.voices && `two voices in ${f.voices} ${f.voices === 1 ? 'bar' : 'bars'}`].filter(Boolean).join(', ');
+/** The change of tempo, in percent. */
+export function tempoWords(tempo: number): Said {
+  const size = Math.abs(tempo);
+  return size < 0.05 ? said('core_same_tempo') : said('core_tempo_change', { sign: tempo > 0 ? '+' : '−', percent: Number(size.toFixed(1)) });
+}
+
+export function describeFit({ key, tempo, sound, voices }: Fit): Said {
+  const items = [KEY_WORDS[key], tempoWords(tempo), SOUND_WORDS[sound], ...(voices ? [said('core_vocal_clash', { count: voices })] : [])];
+  return said('core_list', { items });
 }

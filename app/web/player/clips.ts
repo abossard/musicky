@@ -1,5 +1,6 @@
 import { ApiError } from '../api';
 import { connection } from './output';
+import { textOf } from '../words';
 
 const KEEP = 6;
 /** Decoded excerpts. The last used one is at the end. */
@@ -17,7 +18,7 @@ export function loadClip(url: string): Promise<AudioBuffer> {
 
 async function fetchClip(url: string): Promise<AudioBuffer> {
   const response = await fetch(url);
-  if (!response.ok) throw new ApiError(response.status, (await response.json()).message);
+  if (!response.ok) throw new ApiError(response.status, textOf((await response.json()).message));
   return connection().context.decodeAudioData(await response.arrayBuffer());
 }
 

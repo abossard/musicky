@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { request, type IncomingMessage } from 'node:http';
 import { createInterface } from 'node:readline';
 import { text } from 'node:stream/consumers';
+import { said, type Said } from '../core/said';
 import { UserError } from './userError';
 
 /** The Python service. It starts with the first request. When it dies, the next request starts it again. */
@@ -14,12 +15,12 @@ export interface PythonService {
 const START_LIMIT = 120_000;
 const STOP_LIMIT = 4_000;
 
-const NOT_READY = 'The analysis part of Musicky is not ready. Run npm run setup:analysis, then try again.';
-const NO_PROGRAM = 'Musicky needs the program uv for the analysis. Install uv. Run npm run setup:analysis, then try again.';
-const SLOW = 'The analysis part of Musicky did not start in two minutes. Try again.';
-const DEAD = 'The analysis part of Musicky stopped. Try again.';
+const NOT_READY = said('server_analysis_not_set_up');
+const NO_PROGRAM = said('server_uv_missing');
+const SLOW = said('server_analysis_slow');
+const DEAD = said('server_analysis_stopped');
 
-const failure = (message: string) => new UserError(message, 503);
+const failure = (message: Said) => new UserError(message, 503);
 
 interface Process {
   child: ChildProcess;
@@ -35,7 +36,7 @@ function launch([program, ...args]: string[]): Process {
       reject(failure(SLOW));
       child.kill();
     }, START_LIMIT);
-    const refuse = (message: string) => {
+    const refuse = (message: Said) => {
       clearTimeout(timer);
       reject(failure(message));
     };

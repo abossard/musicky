@@ -4,11 +4,13 @@ import { renameSync, statSync, type Stats } from 'node:fs';
 import { mkdir, open, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
+import { said } from '../core/said';
+import { UserError } from './userError';
 
 /** The file is not as Musicky expects it, so Musicky did not touch it. */
-export class ChangedError extends Error {
+export class ChangedError extends UserError {
   constructor() {
-    super('A different program changed this file at the same time. Try again.');
+    super(said('server_file_edited_meanwhile'), 500);
   }
 }
 
@@ -19,7 +21,7 @@ const run = promisify(execFile);
 /** The copy of macOS, because the one of Node loses the extended attributes, such as the tags of the Finder. */
 const cloneFile = (from: string, to: string) =>
   run('/bin/cp', ['-c', '-p', from, to]).catch(() => {
-    throw new Error('Musicky cannot make a copy next to this file. Look at the free space and the rights of its folder.');
+    throw new UserError(said('server_no_copy'), 500);
   });
 
 /** Always the same name for the same file. So a later start of Musicky can find and remove what a crash left. */

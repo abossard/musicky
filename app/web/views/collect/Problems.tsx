@@ -1,31 +1,31 @@
 import { useMemo, type ReactNode } from 'react';
 import { clock } from '../../../core/bars';
-import { count } from '../../../core/session';
 import type { Track } from '../../../core/types';
 import { playOrStop } from '../../playOrStop';
 import { useStore } from '../../store';
-import { sameSongs } from './summary';
+import { m } from '../../words';
+import { sameSongs, songLine } from './summary';
 
 /** Things that only the person can put in order. */
 export function Problems() {
   const tracks = useStore((s) => s.library.tracks);
   const missing = useMemo(() => tracks.filter((t) => t.missing), [tracks]);
   const same = useMemo(() => sameSongs(tracks), [tracks]);
-  if (!missing.length && !same.length) return <p className="dim">There is nothing to do. All files are at their place, and each song is there one time.</p>;
+  if (!missing.length && !same.length) return <p className="dim">{m.collect_no_problems()}</p>;
   return (
     <div>
       {missing.length > 0 && (
-        <Problem title={`${count(missing.length, 'file')} not at the known place`} text="Put the files back, or add the folder where they are now.">
+        <Problem title={m.collect_missing_title({ count: missing.length })} text={m.collect_missing_text()}>
           {missing.map((track) => (
             <li key={track.id} className="problem-song">
-              <span className="cut" title={track.file}>{track.artist ? `${track.artist} - ${track.title}` : track.title}</span>
+              <span className="cut" title={track.file}>{songLine(track.artist, track.title)}</span>
               <small className="cut">{track.folder}</small>
             </li>
           ))}
         </Problem>
       )}
       {same.length > 0 && (
-        <Problem title={same.length === 1 ? '1 song exists more than one time' : `${same.length} songs exist more than one time`} text="Click a copy to hear it. Keep the best file and remove the others.">
+        <Problem title={m.collect_duplicates_title({ count: same.length })} text={m.collect_duplicates_text()}>
           {same.map((copies) => <Song key={copies[0].id} copies={copies} />)}
         </Problem>
       )}
@@ -48,7 +48,7 @@ function Song({ copies }: { copies: Track[] }) {
   const [{ artist, title }] = copies;
   return (
     <li className="problem-song">
-      <strong>{artist ? `${artist} - ${title}` : title}</strong>
+      <strong>{songLine(artist, title)}</strong>
       <span className="list">
         {copies.map((track) => (
           <button key={track.id} aria-pressed={track.id === current} onClick={() => playOrStop(track)}>

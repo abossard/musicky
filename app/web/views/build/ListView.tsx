@@ -6,6 +6,7 @@ import { Evening } from './route/Evening';
 import type { Planning } from './route/planning';
 import { SetList, type Naming } from './SetList';
 import { useSetEditor } from './useSetEditor';
+import { m } from '../../words';
 
 interface ListViewProps {
   stops: Stop[];
@@ -22,7 +23,7 @@ export function ListView({ stops, planning, naming, setNaming }: ListViewProps) 
   const graph = useStore((s) => s.graph);
   const shown = useMemo(() => parts(state, byId, stops), [state, byId, stops]);
   return (
-    <section className="build-list" aria-label="Set">
+    <section className="build-list" aria-label={m.build_set()}>
       <Evening
         state={state}
         byId={byId}

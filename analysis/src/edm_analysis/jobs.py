@@ -14,6 +14,7 @@ from collections import deque
 from pathlib import Path
 
 from .job import JOBS
+from .said import said
 
 LOCK_FILE = ".job.lock"
 LOG_LINES = 200
@@ -24,7 +25,7 @@ IDLE = {"job": None, "running": False, "progress": None, "message": "", "failed"
 
 
 class JobRefused(Exception):
-    """The job did not start. The message is for the person."""
+    """The job did not start. The argument is the text for the person."""
 
 
 def job_command(name, out_dir, arguments):
@@ -33,15 +34,15 @@ def job_command(name, out_dir, arguments):
 
 
 def run_now(name, out_dir, arguments, command=job_command):
-    """Runs a short job beside all others and waits for its end. Returns (did it fail, its last message)."""
-    message = "The analysis part of Musicky had an error."
+    """Runs a short job beside all others and waits for its end. Returns (its exit code, its last message)."""
+    message = said("analysis_error")
     with subprocess.Popen(command(name, out_dir, arguments), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, errors="replace") as process:
         for line in process.stdout:
             try:
                 message = json.loads(line).get("message", message)
             except ValueError:
                 pass
-    return process.returncode != 0, message
+    return process.returncode, message
 
 
 def _is_ours(pid):
@@ -74,10 +75,10 @@ class Jobs:
     def start(self, name, arguments=()):
         """Starts a job and returns the status, or raises JobRefused."""
         if name not in JOBS:
-            raise JobRefused(f"There is no job with the name {name}.")
+            raise JobRefused(said("analysis_unknown_job", name=name))
         with self.guard:
             if self.proc or lock_holder(self.out_dir):
-                raise JobRefused("Musicky already works on the music. Wait until it is ready, or stop it.")
+                raise JobRefused(said("analysis_job_running"))
             self.out_dir.mkdir(parents=True, exist_ok=True)
             self.proc = subprocess.Popen(["nice", "-n", "19", *self.command(name, self.out_dir, arguments)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                          stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True, env={**os.environ, "PYTHONUNBUFFERED": "1"})
@@ -85,7 +86,7 @@ class Jobs:
             self.stopping = False
             self.log.clear()
             self.trace.clear()
-            self.state = {**IDLE, "job": name, "running": True, "message": "The job starts"}
+            self.state = {**IDLE, "job": name, "running": True, "message": said("analysis_job_starting")}
             threading.Thread(target=self._follow, args=(self.proc,), daemon=True).start()
         return self.status()
 
@@ -96,7 +97,7 @@ class Jobs:
         proc.stdin.close()
         with self.guard:
             (self.out_dir / LOCK_FILE).unlink(missing_ok=True)
-            ended = {"message": "You stopped the job. Musicky keeps the results that were ready."} if self.stopping else {"failed": code != 0}
+            ended = {"message": said("analysis_job_stopped")} if self.stopping else {"failed": code != 0}
             self.state = {**self.state, "running": False, **ended}
             self.log.extend(self.trace if self.state["failed"] else ())
             self.proc = None
@@ -104,15 +105,15 @@ class Jobs:
     def _hear(self, line):
         """A line of JSON changes the status. Any other line comes from a program or a library: the person needs it only after a failure."""
         try:
-            said = dict(json.loads(line))
+            news = dict(json.loads(line))
         except (ValueError, TypeError):
             print(line, file=sys.stderr, flush=True)
             self.trace.append(line)
             return
         with self.guard:
-            self.state |= {key: said[key] for key in ("message", "progress") if key in said}
-            if said.get("log"):
-                self.log.append(said["log"])
+            self.state |= {key: news[key] for key in ("message", "progress") if key in news}
+            if news.get("log"):
+                self.log.append(news["log"])
 
     def stop(self):
         """Asks the job to end, more firmly after each `grace` seconds. Without a job this does nothing."""

@@ -1,6 +1,7 @@
 import { tidy } from './edits';
 import { linkId } from './graph';
-import { count, sameData } from './session';
+import { said, type Said } from './said';
+import { sameData } from './session';
 import type { Action, OneAction, Person, PersonPatch } from './types';
 
 /* The layer of the person: what they know about the songs, for all sessions. `layers.ts` puts it on top of the library. */
@@ -91,9 +92,9 @@ export function difference(before: Person, after: Person): PersonChange | null {
 
 /**
  * Undo is a replay from `after` to `before`, redo is the other direction. An entry that has a different value than `from` changed later.
- * It stays, and `stays` names it in words that fit into "... stays".
+ * It stays, and `stays` says which entries.
  */
-export function replay(person: Person, from: PersonPatch, to: PersonPatch): { patch: PersonPatch; stays: string | null } {
+export function replay(person: Person, from: PersonPatch, to: PersonPatch): { patch: PersonPatch; stays: Said | null } {
   const patch: PersonPatch = {};
   const later: Record<keyof Person, number> = { edits: 0, links: 0, tags: 0, covers: 0, orders: 0, offers: 0, pad: 0, answered: 0 };
   for (const part of RECORDS) {
@@ -103,14 +104,14 @@ export function replay(person: Person, from: PersonPatch, to: PersonPatch): { pa
     if (free.length) Object.assign(patch, { [part]: Object.fromEntries(free) });
   }
   const names = [
-    later.edits && `the edit of ${count(later.edits, 'track')}`,
-    later.links && count(later.links, 'link'),
-    later.tags && `the tags of ${count(later.tags, 'track')}`,
-    later.covers && `the picture of ${count(later.covers, 'track')}`,
-    later.orders && 'the order of the sources',
-    later.offers && count(later.offers, 'link from a file', 'links from files'),
-    later.pad && 'the places of the tags',
-    later.answered && `the answers for ${count(later.answered, 'track')}`,
-  ].filter((name) => name !== 0);
-  return { patch, stays: names.length ? names.join(', ') : null };
+    later.edits && said('core_later_edits', { count: later.edits }),
+    later.links && said('core_later_links', { count: later.links }),
+    later.tags && said('core_later_tags', { count: later.tags }),
+    later.covers && said('core_later_artwork', { count: later.covers }),
+    later.orders && said('core_later_priority'),
+    later.offers && said('core_later_file_links', { count: later.offers }),
+    later.pad && said('core_later_pad'),
+    later.answered && said('core_later_answers', { count: later.answered }),
+  ].filter((name) => typeof name === 'object');
+  return { patch, stays: names.length ? said('core_later_stays', { names }) : null };
 }

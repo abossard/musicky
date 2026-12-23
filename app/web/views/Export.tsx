@@ -1,5 +1,6 @@
 import { taggedOutside } from '../../core/layers';
 import { goTo, useStore } from '../store';
+import { m } from '../words';
 import './Export.css';
 import { describePlan, summarize } from './export/changes';
 import { check, useExporter } from './export/exporter';
@@ -23,19 +24,19 @@ export function Export() {
     <div className="view two export">
       <section aria-labelledby="changes-title" aria-busy={state.is === 'checking'}>
         <div className="export-head">
-          <h2 id="changes-title">{empty ? 'Your set is empty' : 'Changes to write'}</h2>
+          <h2 id="changes-title">{empty ? m.export_empty_title() : m.export_title()}</h2>
           {!empty && summary && <span className="dim" role="status">{describePlan(summary)}</span>}
-          <small className="export-stale" data-on={state.is === 'checking' || undefined}>Musicky checks the changes</small>
+          <small className="export-stale" data-on={state.is === 'checking' || undefined}>{m.export_checking()}</small>
         </div>
         {empty ? (
           <div className="stack export-empty">
-            <p>Put tracks into your set first. Then you see here exactly what Musicky writes.</p>
-            <button className="go" onClick={() => goTo('build')}>Go to Build</button>
+            <p>{m.export_empty_text()}</p>
+            <button className="go" onClick={() => goTo('build')}>{m.export_go_to_build()}</button>
           </div>
         ) : state.is === 'failed' ? (
           <div className="stack export-empty" role="alert">
-            <p>Musicky cannot prepare the changes. {state.problem}</p>
-            <button onClick={() => void check()}>Try again</button>
+            <p>{m.export_failed({ reason: state.problem })}</p>
+            <button onClick={() => void check()}>{m.app_try_again()}</button>
           </div>
         ) : (
           plan && <PlanTable plan={plan} />

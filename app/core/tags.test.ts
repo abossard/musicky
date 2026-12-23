@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { applyToPerson, EMPTY_PERSON } from './person';
-import { inPadOrder, keepWord, matchesWords, offeredWords, refuseWord, padOf, placeWord, removeWord, renameWord, spellingOf, wordsOf } from './tags';
+import { said } from './said';
+import { inPadOrder, keepWord, matchesWords, offeredWords, refuseWord, padOf, placeWord, removeWord, renameWord, spellingOf, wordsOf, withOneSpelling } from './tags';
 import type { Action, Person, Track } from './types';
 
 const track = (id: string, ...tags: string[]) => ({ id, tags }) as Track;
@@ -9,7 +10,7 @@ const person: Person = { ...EMPTY_PERSON, pad: { 0: { name: 'In the set', words:
 const pad = padOf(person);
 
 test('the pad has three rows with five places, also before the person changes it', () => {
-  expect(padOf(EMPTY_PERSON).map((r) => [r.name, r.words])).toEqual(['In the set', 'Sound', 'Voice'].map((name) => [name, [null, null, null, null, null]]));
+  expect(padOf(EMPTY_PERSON).map((r) => [r.name, r.words])).toEqual([said('core_row_set'), said('core_row_sound'), said('core_row_vocals')].map((name) => [name, [null, null, null, null, null]]));
 });
 
 test.each([
@@ -20,6 +21,13 @@ test.each([
 ])('the spelling of "%s" is "%s"', (word, spelled) => expect(spellingOf(word, ['peak'])).toBe(spelled));
 
 test('each word has its number of songs', () => expect([...wordsOf(tracks)]).toEqual([['peak', 1], ['vocal', 2], ['Peak time', 1], ['voice', 1]]));
+
+test('two spellings of a word become the one that most songs have, and a song has each word one time', () => {
+  const written = [['Dark', 'warm'], ['dark'], ['dark', 'Dark'], ['warm']].map((tags) => ({ tags }));
+  const songs = withOneSpelling(written);
+  expect(songs.map((s) => s.tags)).toEqual([['dark', 'warm'], ['dark'], ['dark'], ['warm']]);
+  expect(songs[3]).toBe(written[3]);
+});
 
 test('words are in the order of the pad, the others come last', () => expect(inPadOrder(['x', 'voice', 'a', 'peak'], pad)).toEqual(['peak', 'voice', 'x', 'a']));
 

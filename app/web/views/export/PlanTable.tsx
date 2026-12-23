@@ -1,12 +1,13 @@
 import { IconAlertTriangle, IconCheck } from '@tabler/icons-react';
 import type { KeyboardEvent } from 'react';
-import type { ExportPlan, TrackChange, TrackId } from '../../../core/types';
+import { VIRTUALDJ, type ExportPlan, type TrackChange, type TrackId } from '../../../core/types';
 import { Cover } from '../../Cover';
 import { playOrStop } from '../../playOrStop';
 import { useStore } from '../../store';
+import { m, textOf } from '../../words';
 import { inReadingOrder } from './changes';
 
-/** All changes that a write makes, one line for each track. A click on a track plays it. */
+/** All changes that an export makes, one line for each track. A click on a track plays it. */
 export function PlanTable({ plan: { changes, outside, more, virtualDj } }: { plan: ExportPlan }) {
   const byId = useStore((s) => s.byId);
   const current = useStore((s) => s.current);
@@ -14,8 +15,8 @@ export function PlanTable({ plan: { changes, outside, more, virtualDj } }: { pla
   const route = inReadingOrder(changes.filter((c) => !c.aside));
   const aside = inReadingOrder(changes.filter((c) => c.aside));
   const parts = [
-    { name: 'Aside', note: more && `second list, “${more}”`, rows: aside },
-    { name: 'Not in the set', note: null, rows: inReadingOrder(outside) },
+    { id: 'crate', name: m.export_crate(), note: more && m.export_crate_list({ list: more }), rows: aside },
+    { id: 'outside', name: m.export_outside(), note: null, rows: inReadingOrder(outside) },
   ].filter((part) => part.rows.length);
   const rows = [...route, ...parts.flatMap((part) => part.rows)];
   const active = rows.find((row) => row.change.id === current) ?? rows[0];
@@ -53,7 +54,7 @@ export function PlanTable({ plan: { changes, outside, more, virtualDj } }: { pla
           </>
         ) : (
           <td colSpan={hasVirtualDj ? 2 : 1}>
-            {state === 'blocked' ? <IconAlertTriangle size={16} stroke={2} aria-hidden /> : <IconCheck size={16} stroke={2} aria-hidden />} {change.blocked ?? 'Up to date'}
+            {state === 'blocked' ? <IconAlertTriangle size={16} stroke={2} aria-hidden /> : <IconCheck size={16} stroke={2} aria-hidden />} {change.blocked != null ? textOf(change.blocked) : m.export_up_to_date()}
           </td>
         )}
       </tr>
@@ -64,14 +65,14 @@ export function PlanTable({ plan: { changes, outside, more, virtualDj } }: { pla
     <table className="plan" onKeyDown={onKeyDown}>
       <thead>
         <tr>
-          <th scope="col">Track</th>
-          <th scope="col">MP3 file</th>
-          {hasVirtualDj && <th scope="col">VirtualDJ</th>}
+          <th scope="col">{m.export_track()}</th>
+          <th scope="col">{m.export_mp3_file()}</th>
+          {hasVirtualDj && <th scope="col">{VIRTUALDJ}</th>}
         </tr>
       </thead>
       <tbody>{route.map(line)}</tbody>
       {parts.map((part) => (
-        <tbody key={part.name}>
+        <tbody key={part.id}>
           <tr className="plan-part">
             <th scope="rowgroup" colSpan={hasVirtualDj ? 3 : 2}>{part.name}{part.note && <small>{part.note}</small>}</th>
           </tr>
@@ -83,13 +84,13 @@ export function PlanTable({ plan: { changes, outside, more, virtualDj } }: { pla
 }
 
 /** One line. The full text is in the tip when the line is too short for it. */
-function Words({ words, stays }: { words: TrackChange['mp3']; stays?: string }) {
-  const text = words.join(', ');
+function Words({ words, stays }: { words: TrackChange['mp3']; stays?: TrackChange['gridStays'] }) {
+  const text = words.map(textOf).join(', ');
   return (
     <td>
-      <span className="plan-words" title={[text, stays].filter(Boolean).join('. ')}>
+      <span className="plan-words" title={[text, stays && textOf(stays)].filter(Boolean).join('. ')}>
         {text}
-        {stays && <small>{text && '. '}Your beat grid stays in Musicky.</small>}
+        {stays && <small>{text && <>. </>}{m.export_grid_stays()}</small>}
       </span>
     </td>
   );

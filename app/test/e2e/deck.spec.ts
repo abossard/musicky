@@ -9,9 +9,9 @@ import { clearSongs, libraryOf, newSession, openStep, personOf, test } from './w
 /* The person corrects a track in the deck: its sections and its beat grid. */
 
 const deck = (page: Page) => page.getByRole('region', { name: 'Deck' });
-const picture = (page: Page) => page.getByRole('slider', { name: 'Place in the track' });
+const picture = (page: Page) => page.getByRole('slider', { name: 'Playhead position' });
 const editsOf = async (page: Page) => (await personOf(page.request)).edits;
-const changed = (page: Page) => deck(page).getByRole('button', { name: /changed by you/ });
+const changed = (page: Page) => deck(page).getByRole('button', { name: /edited by you/ });
 
 /** Drops a track into the deck by its name in the list, without sound. */
 async function load(page: Page, title: string) {
@@ -20,6 +20,13 @@ async function load(page: Page, title: string) {
   await expect(deck(page).getByRole('heading')).toContainText(title);
   await deck(page).getByRole('button', { name: 'Stop' }).click();
 }
+
+/** The sound starts some bars before the first drop, so this start of a section must be the only one near the playhead. */
+const trackWithClearDrop = async (request: APIRequestContext) =>
+  clearSongs((await libraryOf(request)).tracks).find(({ sections }) => {
+    const drop = sections.findIndex((s) => s.label === 'drop');
+    return drop > 0 && drop < sections.length - 1 && [sections[drop - 1], sections[drop]].every((s) => s.end - s.start >= 8);
+  })!;
 
 /** The person moves the mouse to the right from the playhead, until the arrow says that something can move. 16 bars are in view. */
 async function startOfDrop(page: Page) {
@@ -39,11 +46,7 @@ test('drag the start of a section, name it with a key, move the beats with keys,
   test.slow();
   const { id } = await newSession(request, `Sections ${Date.now()}`);
   await openStep(page, id, 'explore');
-  // The sound starts some bars before the first drop, so this start of a section must be the only one near the playhead.
-  const track = clearSongs((await libraryOf(request)).tracks).find(({ sections }) => {
-    const drop = sections.findIndex((s) => s.label === 'drop');
-    return drop > 0 && drop < sections.length - 1 && [sections[drop - 1], sections[drop]].every((s) => s.end - s.start >= 8);
-  })!;
+  const track = await trackWithClearDrop(request);
   await load(page, track.title);
 
   const start = await startOfDrop(page);
@@ -51,7 +54,7 @@ test('drag the start of a section, name it with a key, move the beats with keys,
   await page.mouse.down();
   await page.mouse.move(start.x + 2 * start.bar, start.y, { steps: 6 });
   await page.mouse.up();
-  await expect(changed(page)).toHaveText(/Sections changed by you/);
+  await expect(changed(page)).toHaveText(/Sections edited by you/);
   const drop = track.sections.findIndex((s) => s.label === 'drop');
   const at = track.grid.firstDownbeat + (track.sections[drop].start + 2) * track.grid.period * 4;
   await expect.poll(async () => (await editsOf(page))[track.id]?.sections).toEqual([
@@ -86,6 +89,28 @@ test('drag the start of a section, name it with a key, move the beats with keys,
   // Without an open part of the deck, a number goes to a step again.
   await page.keyboard.press('4');
   await expect(page).toHaveURL(/#build/);
+});
+
+test('a drag ends without a change when a different track comes into the deck', async ({ page, request, isMobile }) => {
+  test.skip(isMobile, 'A mouse and keys.');
+  const { id } = await newSession(request, `Drag ${Date.now()}`);
+  await openStep(page, id, 'explore');
+  const { title } = await trackWithClearDrop(request);
+  await load(page, title);
+  await page.getByRole('searchbox', { name: 'Search' }).fill('');
+  await page.getByRole('listbox', { name: 'Tracks' }).focus();
+  const start = await startOfDrop(page);
+  await page.mouse.down();
+  await page.mouse.move(start.x + start.bar, start.y, { steps: 4 });
+  // The key S plays a different track while the person holds the border.
+  await page.keyboard.press('s');
+  await expect(deck(page).getByRole('heading')).not.toContainText(title);
+  await page.mouse.move(start.x + 2 * start.bar, start.y, { steps: 4 });
+  await page.mouse.up();
+  // The keys of the deck work again, and no track has an edit.
+  await page.keyboard.press('g');
+  await expect(deck(page).getByRole('group', { name: 'Beat grid', exact: true })).toBeVisible();
+  expect(await editsOf(page)).toEqual({});
 });
 
 /** Brings the file of VirtualDJ back. */
@@ -123,8 +148,8 @@ test('go through the beat grids that are different in VirtualDJ: take one, keep 
 
   const { id } = await newSession(request, `Beat grids ${Date.now()}`);
   await openStep(page, id, 'collect');
-  await page.getByRole('button', { name: `Beat grids: ${all} tracks are different in VirtualDJ` }).click();
-  const list = page.getByRole('list', { name: /different beat grid/ });
+  await page.getByRole('button', { name: `Beat grids: ${all} tracks differ in VirtualDJ` }).click();
+  const list = page.getByRole('list', { name: /different VirtualDJ beat grid/ });
   const rows = list.getByRole('listitem');
   await expect(rows).toHaveCount(all);
   const row = (track: Track) => list.locator(`[data-id="${track.id}"]`);
@@ -137,7 +162,7 @@ test('go through the beat grids that are different in VirtualDJ: take one, keep 
   await expect(page.getByRole('textbox', { name: /snapshot/ })).toHaveValue('vk');
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: `Take VirtualDJ for all ${otherBar1} where bar 1 is different` }).click();
+  await page.getByRole('button', { name: `Use VirtualDJ for all ${otherBar1} with a different bar 1` }).click();
   await expect(rows.filter({ hasText: 'Keep Musicky' })).toHaveCount(all - otherBar1);
   await expect.poll(async () => Object.values(await editsOf(page)).filter((edit) => edit.grid?.source === 'virtualdj').length).toBe(otherBar1);
   await page.keyboard.press('ControlOrMeta+z');
@@ -145,7 +170,7 @@ test('go through the beat grids that are different in VirtualDJ: take one, keep 
 
   // After each decision, the next track in the list comes. The strongest difference is first.
   const next = now[now.findIndex(({ track }) => track.id === first.id) + 1].track;
-  await row(first).getByRole('button', { name: /^Hear/ }).click();
+  await row(first).getByRole('button', { name: /^Preview/ }).click();
   await expect(row(first)).toHaveAttribute('aria-current', 'true');
   await page.keyboard.press('v');
   await expect(row(first).getByRole('button', { name: 'Keep Musicky' })).toHaveCount(0);
@@ -156,7 +181,7 @@ test('go through the beat grids that are different in VirtualDJ: take one, keep 
   await expect(page.getByRole('status').filter({ hasText: 'to decide' })).toHaveText(`${all - 2} of ${all} tracks to decide`);
 
   await page.getByRole('button', { name: 'Back to Collect' }).click();
-  await page.getByRole('button', { name: /^Beat grids: \d+ tracks? (is|are) different in VirtualDJ$/ }).click();
+  await page.getByRole('button', { name: /^Beat grids: \d+ tracks? differs? in VirtualDJ$/ }).click();
   await expect(rows).toHaveCount(all - 2);
   await page.keyboard.press('ControlOrMeta+z');
   await page.keyboard.press('ControlOrMeta+z');
@@ -182,12 +207,12 @@ test('the corrections of a different program show at once, the person decides wh
   const sources = deck(page).getByRole('group', { name: 'Sources' });
   const other = sources.getByRole('listitem', { name: 'Bossylights' });
   await expect(other).toContainText('1 section');
-  await expect(sources.getByRole('status')).toHaveText(`1 of ${track.sections.length} sections checked`);
-  await other.getByRole('button', { name: 'Bossylights counts less' }).click();
-  await expect(other).toContainText('does not count');
-  await expect(sources.getByRole('status')).toHaveText(`0 of ${track.sections.length} sections checked`);
+  await expect(sources.getByRole('status')).toHaveText(`1 of ${track.sections.length} sections confirmed`);
+  await other.getByRole('button', { name: 'Lower the priority of Bossylights' }).click();
+  await expect(other).toContainText('ignored');
+  await expect(sources.getByRole('status')).toHaveText(`0 of ${track.sections.length} sections confirmed`);
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(sources.getByRole('status')).toHaveText(`1 of ${track.sections.length} sections checked`);
+  await expect(sources.getByRole('status')).toHaveText(`1 of ${track.sections.length} sections confirmed`);
   await other.getByRole('button', { name: 'Copy to Musicky' }).click();
   await expect.poll(own).toEqual(['outro']);
 
@@ -197,8 +222,8 @@ test('the corrections of a different program show at once, the person decides wh
   const row = deck(page).getByRole('group', { name: 'Section', exact: true });
   for (let i = 0; i < track.sections.length; i++) await page.keyboard.press('ArrowUp');
   for (let i = 0; i < track.sections.length; i++) await page.keyboard.press('y');
-  await expect(row.getByRole('button', { name: 'Right' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(deck(page).getByRole('button', { name: 'Checked', exact: true })).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Confirm' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(deck(page).getByRole('button', { name: 'Confirmed', exact: true })).toBeVisible();
   await expect.poll(own).toEqual(track.sections.map((s, i) => (i === 1 ? 'outro' : s.label)));
 
   rmSync(join(folder, 'bossylights.json'));

@@ -123,8 +123,8 @@ def reuse(path, out_dir):
 
 
 def _moved_to(doc, path):
-    """Puts the place of the file into doc; was it a different one?"""
-    if doc["track"]["path"] == str(path):
+    """Puts the place of the file into doc; was it a different one? A second copy does not take the place of a file that is still there."""
+    if doc["track"]["path"] == str(path) or Path(doc["track"]["path"]).exists():
         return False
     bpm, key = filename_tags(path)
     doc["track"].update(path=str(path), title=path.stem, filename_bpm=bpm, filename_key=key)

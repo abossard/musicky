@@ -63,7 +63,10 @@ export interface Result {
   /** The start songs of the near list. */
   starts: Track[];
   /** The order "Sounds like": the sounds come, or Musicky did not measure a start song. */
-  sound: 'ready' | 'loading' | 'unmeasured';
+  sound: 'ready' | 'loading' | 'failed' | 'unmeasured';
+  loadAgain(): void;
+  /** What the person asked for. The same words here give the same list. */
+  asked: string;
   /** The words of VirtualDJ that wait for an answer. */
   offers: WordOffer[];
   /** Some songs have stars, or a number of plays. */
@@ -136,9 +139,9 @@ export function useSearch() {
   const artist = (wanted.artist && artists.find(wanted.artist)) || null;
 
   const setTracks = useMemo(() => set.flatMap((item) => byId.get(item.id) ?? []), [set, byId]);
-  const sounds = useSounds(sort === 'like');
+  const { sounds, failed, loadAgain } = useSounds(sort === 'like');
   const likeStarts = useMemo(() => wanted.like.flatMap((id) => byId.get(id) ?? []), [wanted.like, byId]);
-  const sound: Result['sound'] = sort !== 'like' || !likeStarts.length ? 'ready' : !sounds ? 'loading' : likeStarts.some((t) => sounds[t.id]) ? 'ready' : 'unmeasured';
+  const sound: Result['sound'] = sort !== 'like' || !likeStarts.length ? 'ready' : failed ? 'failed' : !sounds ? 'loading' : likeStarts.some((t) => sounds[t.id]) ? 'ready' : 'unmeasured';
   const sorted = useMemo(() => {
     if (sort !== 'like') return sortTracks(inFolders, sort, after, setTracks);
     if (!likeStarts.length) return { tracks: inFolders, why: null };
@@ -167,7 +170,7 @@ export function useSearch() {
 
   const search: Search = { ...wanted, sort, artist: artist?.name ?? null, unplaced, tags, without, offer: offer?.word ?? null };
   const starts = sort === 'like' ? likeStarts : sort === 'next' && after ? [after] : [];
-  const result: Result = { inFolders, folders: scope, hidden, tags: allTags, genres, unplaced: unplacedCount, untagged, found, shown, why: sorted.why, starts, sound, offers, stars, plays };
+  const result: Result = { inFolders, folders: scope, hidden, tags: allTags, genres, unplaced: unplacedCount, untagged, found, shown, why: sorted.why, starts, sound, loadAgain, asked, offers, stars, plays };
   const showAll = () => {
     change({ ...ALL, text: hidden ? wanted.text : '' });
     if (scope.length) act({ type: 'scope', folders: [] });

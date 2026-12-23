@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Sqlite from 'better-sqlite3';
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import { said } from '../core/said';
 import { EMPTY_SESSION } from '../core/session';
 import { openDatabase } from './database';
 import { createSessions } from './sessions';
@@ -57,7 +58,7 @@ test('tags and groups of old sessions go to the layer of the person, undo still 
 
   expect(sessions.undo(1, 2)).toMatchObject({ person: null, stays: null });
   // Track a got a tag from the other session too, so this step cannot go back for it.
-  expect(sessions.undo(1, 1)).toMatchObject({ person: null, stays: 'the tags of 1 track' });
+  expect(sessions.undo(1, 1)).toMatchObject({ person: null, stays: said('core_later_stays', { names: [said('core_later_tags', { count: 1 })] }) });
   db.close();
 
   // A database from the time of the sound groups has them in the layer and in the steps.

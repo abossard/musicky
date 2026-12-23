@@ -11,6 +11,7 @@ import { playLive, type LiveEvents } from './player/live';
 import { dropParts, playClip, playMix, transition } from './player/mix';
 import type { Sound, SoundEvents } from './player/output';
 import { dropPart, startOf, transitionParts } from './player/plan';
+import { m } from './words';
 
 /** What the person hears now. */
 export interface Playing {
@@ -101,7 +102,7 @@ interface Wishes {
 
 function begin(id: TrackId, mode: Mode, at: number, make: (events: SoundEvents) => Sound, { onHeard, onTrack, onEnd, onFail, startsAgainAt }: Wishes = {}) {
   if (navigator.userActivation && !navigator.userActivation.hasBeenActive) {
-    notify('The browser allows sound after your first click.');
+    notify(m.app_sound_needs_click());
     return;
   }
   clearTimeout(prepareTimer);
@@ -144,7 +145,7 @@ function begin(id: TrackId, mode: Mode, at: number, make: (events: SoundEvents) 
       end();
       onFail?.();
       console.error(error);
-      notify(error instanceof ApiError ? error.message : 'Musicky cannot play this sound. Make sure that the file is at its place.', true);
+      notify(error instanceof ApiError ? error.message : m.app_cannot_play(), true);
     },
   });
 }
@@ -156,7 +157,7 @@ function finish() {
 }
 
 const isPlayable = (track: Track) => {
-  if (track.missing) notify(`Musicky cannot find the file of "${track.title}".`, true);
+  if (track.missing) notify(m.server_file_missing({ name: track.title }), true);
   return !track.missing;
 };
 
@@ -212,7 +213,7 @@ export const player: Player = {
   playDrops(tracks, onTrack) {
     drops = { tracks: tracks.filter((track) => !track.missing), onTrack };
     if (drops.tracks.length) dropsFrom(0);
-    else notify('There is no track to play.');
+    else notify(m.app_nothing_to_play());
   },
   skipTo(goal) {
     const now = drops.tracks.findIndex((track) => track.id === state.id);

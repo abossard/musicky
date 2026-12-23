@@ -1,4 +1,3 @@
-import { bpmText } from '../../../../core/bars';
 import { reasonsFor } from '../../../../core/reasons';
 import type { TrackId } from '../../../../core/types';
 import { watchGestures, type Point } from '../../../gestures';
@@ -11,6 +10,7 @@ import { paint } from './painter';
 import { createPictures } from './pictures';
 import { createTag, type TagText } from './tag';
 import { createWater } from './water';
+import { bpmText, m } from '../../../words';
 
 export interface RiverData extends SetData {
   focus: Focus;
@@ -356,30 +356,31 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
   function pair(from: TrackId, to: TrackId, more?: string[]): TagText | null {
     const [a, b] = [data!.tracks.get(from), data!.tracks.get(to)];
     const name = (id: TrackId) => nameOf(content.byId.get(id) ?? ways.find((w) => w.song.id === id)?.song);
-    return a && b ? { title: `${name(from)} into ${name(to)}`, reasons: reasonsFor(a, b, data!.graph.link(from, to)), more } : null;
+    return a && b ? { title: m.build_pair({ from: name(from), to: name(to) }), reasons: reasonsFor(a, b, data!.graph.link(from, to)), more } : null;
   }
 
   function tagText(): TagText | null {
     if (hand.is === 'song') {
       if (!hand.far) return null;
-      if (hand.on) return pair(hand.song, hand.on, [data!.graph.link(hand.song, hand.on) ? 'These songs have a link already.' : 'Let go to link them.']);
+      if (hand.on) return pair(hand.song, hand.on, [data!.graph.link(hand.song, hand.on) ? m.build_already_linked() : m.build_release_to_link()]);
       const { landing } = hand;
       if (!landing) return null;
       const songs = moving(hand.song);
       const last = content.songs.filter((s) => s.onRoute && !songs.has(s.id))[landing.to - 1];
-      const where = last?.phase === landing.phase ? `after ${last.title}` : 'at the start';
-      return { title: `${landing.phase.charAt(0).toUpperCase()}${landing.phase.slice(1)}, ${where}`, more: ['Go to a song to link them.'] };
+      const phase = `${landing.phase.charAt(0).toUpperCase()}${landing.phase.slice(1)}`;
+      const title = last?.phase === landing.phase ? m.build_land_after({ phase, title: last.title }) : m.build_land_start({ phase });
+      return { title, more: [m.build_drag_to_link()] };
     }
-    if (hand.is === 'route') return { title: hand.on ? `The route goes through ${nameOf(content.byId.get(hand.on))}.` : 'Pull the route to a song.' };
+    if (hand.is === 'route') return { title: hand.on ? m.build_move_here({ title: nameOf(content.byId.get(hand.on)) }) : m.build_drag_onto_track() };
     if (hand.is !== 'free') return null;
     const present = songIn(data?.focus ?? ALL);
     if (over) {
-      if (present && present !== over) return pair(present, over, content.byId.has(over) && !data!.graph.link(present, over) ? ['The key L links them.'] : undefined);
+      if (present && present !== over) return pair(present, over, content.byId.has(over) && !data!.graph.link(present, over) ? [m.build_press_l()] : undefined);
       const track = data!.tracks.get(over);
-      return track ? { title: track.title, more: [track.artist || 'Artist unknown', track.missing ? 'The file is not at its place.' : `${track.key ?? 'key unknown'}, ${bpmText(track)} BPM, ${track.energy == null ? 'energy unknown' : `energy ${track.energy}`}`] } : null;
+      return track ? { title: track.title, more: [track.artist || m.artist_unknown(), track.missing ? m.build_file_missing() : m.build_track_facts({ key: track.key ?? m.core_unknown_key(), bpm: bpmText(track), energy: track.energy == null ? m.core_unknown_energy() : m.deck_energy({ energy: track.energy }) })] } : null;
     }
     const line = lineAt(pointer!.at, 'all');
-    return line && pair(line.from, line.to, line.rating ? undefined : ['There is no link yet.']);
+    return line && pair(line.from, line.to, line.rating ? undefined : [m.build_not_linked()]);
   }
 
   /* Listeners */

@@ -1,11 +1,10 @@
 import { IconArrowBackUp, IconCheck, IconHeadphones, IconLink, IconPlayerStopFilled, IconRoute, IconStar, IconStarFilled, IconUnlink, IconX } from '@tabler/icons-react';
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { bpmText } from '../../../../core/bars';
 import { changeBetween, type Change as Place } from '../../../../core/change';
 import type { Link } from '../../../../core/graph';
 import { keyColour } from '../../../../core/key';
 import { reasonsFor } from '../../../../core/reasons';
-import { count, routeOf } from '../../../../core/session';
+import { routeOf } from '../../../../core/session';
 import type { Track } from '../../../../core/types';
 import { Cover } from '../../../Cover';
 import { usePlaying } from '../../../player';
@@ -19,6 +18,7 @@ import { goOn, nextInTour } from '../walk';
 import './Change.css';
 import { placesOf } from './move';
 import { createSurface, type Surface } from './surface';
+import { bpmText, m, textOf } from '../../../words';
 
 /** How one song goes into the next one: the picture, the bars that the person can move, and what they think about it. */
 export function Change({ from, to }: { from: Track; to: Track }) {
@@ -49,10 +49,10 @@ export function Change({ from, to }: { from: Track; to: Track }) {
   return (
     <div className="change-panel">
       <div className="change-songs">
-        <Song track={from} text={`goes out at bar ${now.out + 1}`} />
-        <Song track={to} text={`starts at bar ${now.in + 1}, ${count(now.bars, 'bar')} together`} />
+        <Song track={from} text={m.build_mix_out_at({ bar: now.out + 1 })} />
+        <Song track={to} text={m.build_mix_in_at({ bar: now.in + 1, bars: now.bars })} />
       </div>
-      <canvas ref={canvas} className="change-picture" role="img" aria-label={`${from.title} goes out at bar ${now.out + 1}. ${to.title} starts at its bar ${now.in + 1}. Both play for ${count(now.bars, 'bar')}.`} />
+      <canvas ref={canvas} className="change-picture" role="img" aria-label={m.build_transition_picture({ from: from.title, out: now.out + 1, to: to.title, in: now.in + 1, bars: now.bars })} />
       <Verdict from={from} to={to} link={link} />
     </div>
   );
@@ -64,14 +64,14 @@ function Song({ track, text }: { track: Track; text: string }) {
       <Cover id={track.id} size={64} />
       <div>
         <strong className="cut" title={track.title}>{track.title}</strong>
-        <small className="cut">{track.artist || 'Artist unknown'}</small>
-        <small className="cut"><b style={{ color: keyColour(track.key) }}>{track.key ?? 'no key'}</b> {bpmText(track)}, {text}</small>
+        <small className="cut">{track.artist || m.artist_unknown()}</small>
+        <small className="cut"><b style={{ color: keyColour(track.key) }}>{track.key ?? m.build_no_key()}</b> {bpmText(track)}, {text}</small>
       </div>
     </div>
   );
 }
 
-const RATINGS = [[1, 'It works'], [2, 'Good'], [3, 'Magic']] as const;
+const RATINGS = [[1, m.build_rating_works], [2, m.build_rating_good], [3, m.build_rating_magic]] as const;
 
 /** The reasons, the opinion of the person, and what comes next. */
 function Verdict({ from, to, link }: { from: Track; to: Track; link: Link | undefined }) {
@@ -90,43 +90,43 @@ function Verdict({ from, to, link }: { from: Track; to: Track; link: Link | unde
   return (
     <div className="change-side">
       <ul className="change-reasons">
-        {reasonsFor(from, to, link).map((r) => <li key={r.of} data-grade={r.grade}>{r.text}</li>)}
+        {reasonsFor(from, to, link).map((r) => <li key={r.of} data-grade={r.grade}>{textOf(r.text)}</li>)}
       </ul>
       <div className="change-opinion">
-        <span className="change-stars" role="radiogroup" aria-label="How good is this change?">
+        <span className="change-stars" role="radiogroup" aria-label={m.build_rate_transition()}>
           {RATINGS.map(([rating, name]) => (
-            <button key={rating} className="quiet icon" role="radio" aria-checked={link?.rating === rating} aria-label={name} title={name} onClick={() => changeLink(pair, { rating })}>
+            <button key={rating} className="quiet icon" role="radio" aria-checked={link?.rating === rating} aria-label={name()} title={name()} onClick={() => changeLink(pair, { rating })}>
               {link && link.rating >= rating ? <IconStarFilled size={18} /> : <IconStar size={18} stroke={1.75} />}
             </button>
           ))}
         </span>
         <Note key={`${from.id}>${to.id}`} text={link?.note ?? ''} onSave={(note) => changeLink(pair, { note })} />
         {isPlaced && (
-          <button className="quiet icon" onClick={() => changeLink(pair, { out: null, in: null, bars: undefined })} aria-label="Musicky chooses the bars again" title="You moved the bars. Musicky chooses them again.">
+          <button className="quiet icon" onClick={() => changeLink(pair, { out: null, in: null, bars: undefined })} aria-label={m.build_auto_mix_points()} title={m.build_auto_mix_points()}>
             <IconArrowBackUp size={18} stroke={1.75} />
           </button>
         )}
       </div>
       <div className="change-actions">
-        <button onClick={() => hearOrStop(pair)} aria-keyshortcuts="Space" title="Space">
-          {plays ? <IconPlayerStopFilled size={18} /> : <IconHeadphones size={18} stroke={1.75} />}{plays ? 'Stop' : 'Hear'}
+        <button onClick={() => hearOrStop(pair)} aria-keyshortcuts="Space" title={m.build_space_key()}>
+          {plays ? <IconPlayerStopFilled size={18} /> : <IconHeadphones size={18} stroke={1.75} />}{plays ? m.deck_stop() : m.build_preview()}
         </button>
         {link ? (
-          <button className="icon" onClick={() => toggleLink(pair)} aria-label="Remove the link" title="Remove the link"><IconUnlink size={18} stroke={1.75} /></button>
+          <button className="icon" onClick={() => toggleLink(pair)} aria-label={m.build_remove_link()} title={m.build_remove_link()}><IconUnlink size={18} stroke={1.75} /></button>
         ) : tour ? (
-          <button onClick={() => nextInTour(pair)} aria-keyshortcuts="N" title="N">Next</button>
+          <button onClick={() => nextInTour(pair)} aria-keyshortcuts="N" title="N">{m.build_next_step()}</button>
         ) : null}
         {!link ? (
-          <button className="go" onClick={() => goOn(pair)} aria-keyshortcuts="Enter" title="Enter"><IconLink size={18} stroke={1.75} />{tour ? `Link, ${left > 1 ? `${left - 1} to go` : 'the last one'}` : isInSet && !isLast ? 'Link' : 'Link and go on'}</button>
+          <button className="go" onClick={() => goOn(pair)} aria-keyshortcuts="Enter" title={m.build_enter_key()}><IconLink size={18} stroke={1.75} />{tour ? (left > 1 ? m.build_link_left({ count: left - 1 }) : m.build_link_last()) : isInSet && !isLast ? m.build_link() : m.build_link_continue()}</button>
         ) : tour ? (
-          <button className="go" onClick={() => goOn(pair)} aria-keyshortcuts="Enter" title="Enter">{left ? `Next, ${left} to go` : 'Done'}</button>
+          <button className="go" onClick={() => goOn(pair)} aria-keyshortcuts="Enter" title={m.build_enter_key()}>{left ? m.build_next_left({ count: left }) : m.build_done()}</button>
         ) : isOnRoute ? (
-          <span className="change-on"><IconCheck size={18} stroke={1.75} />On the route</span>
+          <span className="change-on"><IconCheck size={18} stroke={1.75} />{m.build_in_set_order()}</span>
         ) : (
-          <button className="go" onClick={() => route(pair)} title="R"><IconRoute size={18} stroke={1.75} />The route goes here</button>
+          <button className="go" onClick={() => route(pair)} title="R"><IconRoute size={18} stroke={1.75} />{m.build_use_in_set()}</button>
         )}
       </div>
-      <button className="quiet icon change-close" onClick={closeChange} aria-label="Close the change" title="Close (Esc)"><IconX size={18} stroke={1.75} /></button>
+      <button className="quiet icon change-close" onClick={closeChange} aria-label={m.build_close_transition()} title={m.deck_close_key()}><IconX size={18} stroke={1.75} /></button>
     </div>
   );
 }
@@ -140,5 +140,5 @@ function Note({ text, onSave }: { text: string; onSave: (text: string) => void }
     event.currentTarget.value = text;
     event.currentTarget.blur();
   };
-  return <input key={text} type="text" className="change-note" defaultValue={text} maxLength={1000} placeholder="Note" aria-label="Note for this change" onBlur={(event) => save(event.currentTarget)} onKeyDown={onKeyDown} />;
+  return <input key={text} type="text" className="change-note" defaultValue={text} maxLength={1000} placeholder={m.build_note()} aria-label={m.build_transition_note()} onBlur={(event) => save(event.currentTarget)} onKeyDown={onKeyDown} />;
 }

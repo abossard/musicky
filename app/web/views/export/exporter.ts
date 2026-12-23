@@ -3,6 +3,7 @@ import type { ExportRun } from '../../../core/types';
 import { api } from '../../api';
 import { attempt, notify } from '../../notice';
 import { getState, useStore } from '../../store';
+import { m } from '../../words';
 import { next, planIn, START, type Event, type Export } from './machine';
 
 interface Exporting {
@@ -56,8 +57,8 @@ export const write = () => work({ type: 'write' }, () => api.runExport(getState(
 export async function undoWrite(id: number) {
   const run = await work({ type: 'undo' }, () => api.undoExport(id));
   if (run?.state.is !== 'undone') return;
-  if (run.state.failed.length) notify('Some files did not go back. The history shows why.', true);
-  else notify('Musicky put the old files back.');
+  if (run.state.failed.length) notify(m.export_undo_partial(), true);
+  else notify(m.export_restored());
 }
 
 const PAUSE = 300;
@@ -69,6 +70,7 @@ export function useExporter(): Exporting {
   const person = useStore((s) => s.person);
   const version = useStore((s) => s.library.version);
   useEffect(() => {
+    request++;
     send({ type: session === present.id ? 'change' : 'open' });
     session = present.id;
     const timer = setTimeout(check, planIn(exporting.state) ? PAUSE : 0);

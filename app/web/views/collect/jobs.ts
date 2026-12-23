@@ -1,13 +1,14 @@
 import type { JobName } from '../../../core/types';
+import { m } from '../../words';
 
 /** The name of each job, as the person reads it. */
-export const JOB_TITLES: Record<JobName, string> = {
-  analyze: 'New music',
-  repair: 'Repair of old analyses',
-  waves: 'Waveforms',
-  map: 'Sound map',
-  dropdetector: 'Second opinion on drops',
-  allin1: 'Second opinion on sections',
-  tune: 'Musicky learns from your answers',
-  round: 'Next round of questions',
+export const JOB_TITLES: Record<JobName, () => string> = {
+  analyze: m.collect_job_analyze,
+  repair: m.collect_job_repair,
+  waves: m.collect_job_waves,
+  map: m.explore_sound_map,
+  dropdetector: m.collect_job_dropdetector,
+  allin1: m.collect_job_allin1,
+  tune: m.collect_job_tune,
+  round: m.collect_job_round,
 };

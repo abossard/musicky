@@ -3,12 +3,12 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as KeyPress, t
 import { summaryOf, type Artist, type Artists, type ArtistSummary, type Counted } from '../../core/artists';
 import { keyColour } from '../../core/key';
 import { splitArtists } from '../../core/names';
-import { count } from '../../core/session';
 import { withoutCopies } from '../../core/songs';
 import type { ArtistInfo, Track } from '../../core/types';
 import { artistUrl } from '../api';
 import { Cover } from '../Cover';
 import { player, usePlaying } from '../player';
+import { Rich } from '../Rich';
 import { useStore } from '../store';
 import { addTracks, playDrops } from '../views/explore/actions';
 import { showArtist } from '../views/explore/useSearch';
@@ -18,6 +18,7 @@ import { Online } from './Online';
 import { onArtist, openArtist } from './open';
 import { useArtistInfo } from './useArtistInfo';
 import { useArtists } from './useArtists';
+import { m } from '../words';
 
 const ICON = { size: 18, stroke: 1.75 };
 
@@ -33,7 +34,7 @@ export function ArtistPage() {
   const artist = artists.find(name) ?? artists.find(splitArtists(name)[0]?.text ?? '');
   return (
     <Panel label={artist?.name ?? name} shows={name} onBack={trail.length > 1 ? () => setTrail(trail.slice(0, -1)) : null} onClose={() => setTrail([])}>
-      {artist ? <Page key={artist.key} artist={artist} artists={artists} onClose={() => setTrail([])} /> : <p>Your library has no track of {name}.</p>}
+      {artist ? <Page key={artist.key} artist={artist} artists={artists} onClose={() => setTrail([])} /> : <p>{m.artist_not_in_library({ name })}</p>}
     </Panel>
   );
 }
@@ -84,9 +85,9 @@ function Panel({ label, shows, onBack, onClose, children }: PanelProps) {
   return (
     <section ref={ref} className="artist-page scroll" role="dialog" aria-label={label} tabIndex={-1} onKeyDown={onKeyDown}>
       <div className="artist-top">
-        {onBack && <button className="quiet icon" aria-label="Back" title="Back" onClick={onBack}><IconArrowLeft {...ICON} /></button>}
+        {onBack && <button className="quiet icon" aria-label={m.artist_back()} title={m.artist_back()} onClick={onBack}><IconArrowLeft {...ICON} /></button>}
         <span className="artist-top-name cut" aria-hidden="true">{label}</span>
-        <button className="quiet icon push" aria-label="Close" title="Close" onClick={onClose}><IconX {...ICON} /></button>
+        <button className="quiet icon push" aria-label={m.app_close()} title={m.app_close()} onClick={onClose}><IconX {...ICON} /></button>
       </div>
       {children}
     </section>
@@ -125,18 +126,18 @@ function Page({ artist, artists, onClose }: { artist: Artist; artists: Artists; 
       </header>
       <div className="row artist-actions">
         <button className="go" disabled={!playable.length} onClick={() => (drops ? player.stop() : playDrops(playable))}>
-          {drops ? <IconPlayerStopFilled size={18} /> : <IconPlayerPlayFilled size={18} />} {drops ? 'Stop the drops' : 'Play the drops'}
+          {drops ? <IconPlayerStopFilled size={18} /> : <IconPlayerPlayFilled size={18} />} {drops ? m.explore_stop_drops() : m.explore_play_drops()}
         </button>
-        <button disabled={!fresh.length} onClick={() => addTracks(fresh)}>{fresh.length ? <><IconPlus {...ICON} /> Add {fresh.length} to the set</> : 'All are in the set'}</button>
+        <button disabled={!fresh.length} onClick={() => addTracks(fresh)}>{fresh.length ? <><IconPlus {...ICON} /> {m.explore_add_count({ count: fresh.length })}</> : m.explore_all_in_set()}</button>
         <button
           className="artist-map"
-          title="Show these tracks on the map"
+          title={m.artist_map_title()}
           onClick={() => {
             showArtist(artist.name);
             onClose();
           }}
         >
-          <IconMap2 {...ICON} /> <span>Show on the map</span>
+          <IconMap2 {...ICON} /> <span>{m.artist_map()}</span>
         </button>
       </div>
       {info?.text && <Text key={artist.key} {...info.text} />}
@@ -154,7 +155,7 @@ function Portrait({ name, info, tracks, waits }: { name: string; info: ArtistInf
   const picture = info?.picture;
   if (picture && !failed)
     return (
-      <a className="artist-portrait" href={picture.link} target="_blank" rel="noreferrer" title={`Picture from ${picture.source}. Click to open the page there.`}>
+      <a className="artist-portrait" href={picture.link} target="_blank" rel="noreferrer" title={m.artist_photo_title({ source: picture.source })}>
         <img src={artistUrl(name, 384, picture.version)} alt={name} onError={() => setFailed(true)} />
         <small>{picture.source}</small>
       </a>
@@ -176,12 +177,14 @@ function CoverWall({ tracks, waits }: { tracks: Track[]; waits: boolean }) {
 function About({ info }: { info: ArtistInfo | null }) {
   if (!info?.text?.about) return null;
   const { about, since } = info.text;
-  return <p>{about}{since ? `, ${since.born ? 'born in' : 'since'} ${since.year}` : ''}</p>;
+  if (!since) return <p>{about}</p>;
+  const sentence = since.born ? m.artist_about_born : m.artist_about_since;
+  return <p>{sentence({ about, year: since.year })}</p>;
 }
 
 function numbers(tracks: Track[], { bpm, years }: ArtistSummary): string {
-  const range = (low: number, high: number) => (low === high ? `${low}` : `${low} to ${high}`);
-  return [count(tracks.length, 'track'), bpm && `${range(bpm.low, bpm.high)} BPM`, years && range(years.first, years.last)].filter(Boolean).join(' · ');
+  const range = (low: number, high: number) => (low === high ? `${low}` : m.artist_range({ low, high }));
+  return [m.app_tracks({ count: tracks.length }), bpm && m.deck_bpm({ bpm: range(bpm.low, bpm.high) }), years && range(years.first, years.last)].filter(Boolean).join(' · ');
 }
 
 const LONG_TEXT = 230;
@@ -193,8 +196,8 @@ function Text({ text, source, link }: NonNullable<ArtistInfo['text']>) {
     <section className="artist-text">
       <p className={open ? undefined : 'short'}>{text}</p>
       <small>
-        From <a href={link} target="_blank" rel="noreferrer">{source}</a>
-        {isLong && <button className="track-info-act" onClick={() => setOpen(!open)}>{open ? 'Show less' : 'Show all'}</button>}
+        <Rich text={m.artist_from({ source })} parts={{ a: (inside) => <a href={link} target="_blank" rel="noreferrer">{inside}</a> }} />
+        {isLong && <button className="track-info-act" onClick={() => setOpen(!open)}>{open ? m.artist_show_less() : m.artist_show_all()}</button>}
       </small>
     </section>
   );
@@ -206,10 +209,10 @@ function Together({ artists }: { artists: Counted[] }) {
   if (!artists.length) return null;
   return (
     <section>
-      <h3>Together with</h3>
+      <h3>{m.artist_together()}</h3>
       <div className="row artist-chips">
         {artists.slice(0, MOST_TOGETHER).map(({ name, count: songs }) => (
-          <button key={name} title={`${count(songs, 'song')} together`} onClick={() => openArtist(name)}><span className="cut">{name}</span> {songs > 1 && <small>{songs}</small>}</button>
+          <button key={name} title={m.artist_together_count({ count: songs })} onClick={() => openArtist(name)}><span className="cut">{name}</span> {songs > 1 && <small>{songs}</small>}</button>
         ))}
       </div>
     </section>
@@ -222,17 +225,18 @@ const MOST_WORDS = 5;
 function Facts({ summary: { keys, genres, labels, albums } }: { summary: ArtistSummary }) {
   const words = (list: Counted[]) => {
     const more = list.length - MOST_WORDS;
-    return `${list.slice(0, MOST_WORDS).map((entry) => entry.name).join(' · ')}${more > 0 ? ` and ${more} more` : ''}`;
+    const names = list.slice(0, MOST_WORDS).map((entry) => entry.name).join(' · ');
+    return more > 0 ? m.artist_and_more({ names, count: more }) : names;
   };
-  const lists: [string, Counted[]][] = [['Genres', genres], ['Labels', labels], ['Albums', albums]];
+  const lists: [string, Counted[]][] = [[m.artist_genres(), genres], [m.artist_labels(), labels], [m.artist_albums(), albums]];
   return (
     <dl className="artist-facts">
       {keys.length > 0 && (
         <div>
-          <dt>Usual keys</dt>
+          <dt>{m.artist_keys()}</dt>
           <dd className="row artist-keys">
             {keys.slice(0, MOST_KEYS).map(({ name, count: songs }) => (
-              <span key={name} title={count(songs, 'track')}><b style={{ background: keyColour(name) }}>{name}</b> {songs}</span>
+              <span key={name} title={m.app_tracks({ count: songs })}><b style={{ background: keyColour(name) }}>{name}</b> {songs}</span>
             ))}
           </dd>
         </div>

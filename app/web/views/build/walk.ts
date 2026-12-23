@@ -1,3 +1,4 @@
+import { said } from '../../../core/said';
 import { routeOf } from '../../../core/session';
 import type { TrackId } from '../../../core/types';
 import { notify } from '../../notice';
@@ -7,16 +8,17 @@ import * as live from './live/live';
 import { closeChange, focusOn, goToChange, goToSong, workNow } from './look';
 import { hear } from './pairs';
 import { linkAndGoOn, openSteps, type Pair } from './steps';
+import { m } from '../../words';
 
 /* The person walks along the route: from change to change, or with the live mode, which goes by itself. */
 
-const titleOf = (id: TrackId) => getState().byId.get(id)?.title ?? 'a song';
+const titleOf = (id: TrackId) => getState().byId.get(id)?.title ?? said('build_a_track');
 const routeIds = () => routeOf(getState().session.state.set).map((s) => s.id);
 
 /** Link the pair and go on: into the second song, or to the next change that nobody heard. */
 export function goOn(pair: Pair) {
   const { session, graph } = getState();
-  const action = linkAndGoOn(session.state, graph, pair, `link ${titleOf(pair.from)} into ${titleOf(pair.to)}`);
+  const action = linkAndGoOn(session.state, graph, pair, said('build_step_link_into', { from: titleOf(pair.from), to: titleOf(pair.to) }));
   if (action) act(action);
   if (workNow().tour) return nextInTour(pair);
   if (live.playsNow(pair.from)) return live.take(pair.to);
@@ -41,7 +43,7 @@ export function nextInTour(pair: Pair) {
   const next = openSteps(session.state, graph).find((step) => route.indexOf(step.from) > route.indexOf(pair.from));
   if (next) return hear(next, next.from);
   closeChange();
-  notify('You heard all changes of the route.');
+  notify(m.build_all_previewed());
 }
 
 /** Play the route by itself, from the song in focus or from its start. The focus goes with the music, until the person looks at a different song. */

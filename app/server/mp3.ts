@@ -1,9 +1,11 @@
 import { open, stat, type FileHandle } from 'node:fs/promises';
 import { toCamelot } from '../core/key';
+import { said } from '../core/said';
 import type { HiddenTag, Release } from '../core/types';
 import { ChangedError, changeFile, hashOf } from './files';
 import { packHiddenTag, sameKnowledge, unpackHiddenTag } from './hiddenTag';
 import { parseTag, tagLength, type Attachment, type Picture, type Tag } from './id3';
+import { UserError } from './userError';
 
 /** What Musicky reads from the tag of an MP3 file. */
 export interface Mp3Info {
@@ -71,7 +73,7 @@ export async function previewMp3(path: string, { hidden: wanted, tags }: Mp3Chan
   if (attachment) changed.push('hidden');
   if (comment !== false) changed.push('tags');
   if (!changed.length) return { before, after: before, changed, hidden };
-  if (!before.length && !(await startsWithMpeg(path))) throw new Error('This is not an MP3 file.');
+  if (!before.length && !(await startsWithMpeg(path))) throw new UserError(said('server_not_mp3'), 500);
   return { before, after: tag.change({ ...(attachment && { attachment }), ...(comment !== false && { comment }) }), changed, hidden };
 }
 
@@ -99,7 +101,7 @@ async function putTag(source: FileHandle, target: FileHandle, oldLength: number,
   }
   await target.sync();
   const same = (await readAt(target, 0, tag.length)).equals(tag) && (await sameAudio(source, oldLength, target, tag.length));
-  if (!same) throw new Error('The copy was not correct. The file did not change.');
+  if (!same) throw new UserError(said('server_copy_wrong'), 500);
 }
 
 /** Shops write one genre or a list. Old programs add the number of the genre. */
@@ -118,12 +120,17 @@ function releaseIn(text: (frame: string) => string | null): Release {
   };
 }
 
+/** A hashtag of a tag has a letter, an emoji or a "_". So "#42" is a plain word, and the tag "90" is "#_90". */
+const HAS_SIGN = /[\p{L}\p{Extended_Pictographic}_]/u;
 /** Hashtags as they are in the comment. A tag can have spaces, a hashtag cannot: "deep house" is "#deep_house". */
-export const toHashtag = (tag: string) => `#${tag.trim().replace(/_/g, '__').replace(/\s+/g, '_')}`;
-export const fromHashtag = (word: string) => word.slice(1).replace(/__|_/g, (m) => (m === '__' ? '_' : ' '));
-/** Tags are at the start or at the end of the comment, and the first one has a letter. "Shop #42" and "see #7 for the edit" are plain words. */
-const TAGS_AT_START = /^(?:#\S*\p{L}\S*(?:\s+|$))+/u;
-const TAGS_AT_END = /(?:^|\s+)#\S*\p{L}\S*(?:\s+#\S+)*\s*$/u;
+export const toHashtag = (tag: string) => {
+  const word = tag.trim().replace(/_/g, '__').replace(/\s+/g, '_');
+  return HAS_SIGN.test(word) ? `#${word}` : `#_${word}`;
+};
+export const fromHashtag = (word: string) => word.slice(1).replace(/__|_/g, (m) => (m === '__' ? '_' : ' ')).trim();
+/** Tags are at the start or at the end of the comment, and the first one has a letter or an emoji. "Shop #42" and "see #7 for the edit" are plain words. */
+const TAGS_AT_START = /^(?:#\S*[\p{L}\p{Extended_Pictographic}_]\S*(?:\s+|$))+/u;
+const TAGS_AT_END = /(?:^|\s+)#\S*[\p{L}\p{Extended_Pictographic}_]\S*(?:\s+#\S+)*\s*$/u;
 function splitComment(comment: string): { words: string; hashtags: string[] } {
   const start = TAGS_AT_START.exec(comment)?.[0] ?? '';
   const end = TAGS_AT_END.exec(comment.slice(start.length))?.[0] ?? '';

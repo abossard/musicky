@@ -4,6 +4,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { createAnalysis, registerAnalysis } from './analysis';
 import { registerArtists } from './artists';
 import { createArtwork } from './artwork';
+import { said } from '../core/said';
 import type { TrackId } from '../core/types';
 import type { Config } from './config';
 import { createCorrections } from './corrections';
@@ -16,22 +17,23 @@ import { registerMedia } from './media';
 import { createOnline } from './online';
 import { createSessions, registerSessions } from './sessions';
 import { registerSounds } from './sounds';
-import { UserError } from './userError';
+import { sendUserErrors, UserError } from './userError';
 import { registerWaves } from './waves';
 
 /** Only pages from this machine can use the API. This stops other web sites from writing to the music files. */
 function guardLocal(server: FastifyInstance) {
   server.addHook('onRequest', async (request) => {
     const host = (request.headers.host ?? '').replace(/:\d+$/, '');
-    if (!['localhost', '127.0.0.1', '[::1]'].includes(host)) throw new UserError('Musicky answers only on this computer.', 403);
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(host)) throw new UserError(said('server_local_only'), 403);
     const { origin } = request.headers;
-    if (origin && origin !== `http://${request.headers.host}`) throw new UserError('This request came from a different web site.', 403);
+    if (origin && origin !== `http://${request.headers.host}`) throw new UserError(said('server_foreign_origin'), 403);
   });
 }
 
 export async function buildServer(config: Config): Promise<FastifyInstance> {
   mkdirSync(config.home, { recursive: true });
   const server = Fastify({ bodyLimit: 8 * 1024 * 1024 });
+  sendUserErrors(server);
   guardLocal(server);
   const db = openDatabase(join(config.home, 'musicky.db'));
   const windows = registerEvents(server, () => [
@@ -72,7 +74,7 @@ export async function buildServer(config: Config): Promise<FastifyInstance> {
   registerExport(server, exporter);
   server.addHook('onClose', async () => {
     online.close();
-    corrections.close();
+    await corrections.close();
     await analysis.close();
     db.close();
   });

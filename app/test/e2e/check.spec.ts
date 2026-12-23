@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { changeGrid } from '../../core/edits';
+import { said } from '../../core/said';
 import type { Probe, Round, Track } from '../../core/types';
 import { act, libraryOf, newSession, step, test } from './work';
 
@@ -13,7 +14,7 @@ async function fakeRound(page: Page, tracks: Track[]): Promise<string[]> {
     const isLabel = i === 1;
     return {
       id: `p${i}`, track: id, title, bar, confidence: 50, answer: null, tap: !isLabel,
-      question: isLabel ? 'label' : 'yesno', kind: isLabel ? 'label' : 'drop', prompt: isLabel ? 'Is this part a drop?' : 'Does the drop start at the marker?',
+      question: isLabel ? 'label' : 'yesno', kind: isLabel ? 'label' : 'drop', prompt: isLabel ? said('server_question_is_drop') : said('server_question_drop_start'),
       options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }, { value: 'skip', label: "Can't tell" }],
       plays: [{ id: 'main', start: at(bar - 2), end: at(bar + 2), mark: at(bar) }],
     };
@@ -48,7 +49,7 @@ test('answer the questions with the keys, hear each one, and go back to change a
   await expect(place).toHaveText('Question 2 of 3');
   await expectSound();
   await answer('n');
-  await expect(page.getByRole('heading', { name: 'What is it then?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Which section is it?' })).toBeVisible();
   await page.keyboard.press('3');
   await expect(place).toHaveText('Question 3 of 3');
   await expectSound();
@@ -69,7 +70,7 @@ test('a question is about the analysis, also when the person changed the beat gr
   await act(request, (await newSession(request, 'Check')).id, { type: 'edit', edits });
 
   await page.goto('/#check');
-  const bars = page.getByRole('slider', { name: /^Bar where it starts/ });
+  const bars = page.getByRole('slider', { name: /^Start bar/ });
   const { start: drop } = track.sections.find((s) => s.label === 'drop')!;
   await expect(bars).toHaveAttribute('aria-valuenow', String(drop + 1));
   await bars.focus();

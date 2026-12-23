@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, normalize } from 'node:path';
 import type { FolderCount, FolderListing } from '../core/types';
 import { isLarge, knownFiles, lookThrough, PROGRAMS } from './newFiles';
+import { said } from '../core/said';
 import { UserError } from './userError';
 
 const inOrder = new Intl.Collator('en', { numeric: true });
@@ -11,10 +12,10 @@ const TIME_TO_COUNT = 400;
 
 function explain(error: NodeJS.ErrnoException, path: string): Error {
   const name = basename(path) || path;
-  if (error.code === 'ENOENT') return new UserError(`The folder "${name}" does not exist.`, 404);
-  if (error.code === 'ENOTDIR') return new UserError(`"${name}" is not a folder.`);
+  if (error.code === 'ENOENT') return new UserError(said('server_folder_not_found', { name }), 404);
+  if (error.code === 'ENOTDIR') return new UserError(said('server_not_a_folder', { name }));
   if (error.code === 'EACCES' || error.code === 'EPERM') {
-    return new UserError(`Musicky has no permission to read "${name}". You can allow it in System Settings, Privacy & Security, Files and Folders.`, 403);
+    return new UserError(said('server_folder_no_permission', { name }), 403);
   }
   return error;
 }
@@ -30,7 +31,7 @@ const closedFor = (path: string) => (path === PROGRAMS ? ('programs' as const) :
 
 /** The folders inside a folder, with the number of MP3 files in each. In a large folder, Musicky counts only the files directly in each. This only lists. It does not open a file. */
 export async function listFolder(analysisDir: string, wanted = join(homedir(), 'Music')): Promise<FolderListing> {
-  if (!isAbsolute(wanted)) throw new UserError('Give the full path of the folder.');
+  if (!isAbsolute(wanted)) throw new UserError(said('server_full_path'));
   const path = normalize(join(wanted, '.'));
   const entries = await readdir(path, { withFileTypes: true }).catch((error) => {
     throw explain(error, path);

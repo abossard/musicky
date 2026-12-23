@@ -1,11 +1,11 @@
 import { IconTag, IconX } from '@tabler/icons-react';
 import { useState } from 'react';
-import { count } from '../../../core/session';
 import { spellingOf } from '../../../core/tags';
 import type { Track } from '../../../core/types';
 import { useStore } from '../../store';
 import { toggleTag } from '../../toggleTag';
 import { Menu } from './Menu';
+import { m } from '../../words';
 
 interface Props {
   chosen: Track[];
@@ -26,13 +26,13 @@ export function SelectionBar({ chosen, tags, only, onOnly, onAdd, onClear, main 
   const inSet = new Set(set.map((item) => item.id));
   const fresh = chosen.filter((t) => !inSet.has(t.id));
   return (
-    <div className="chosen-bar" role="group" aria-label="Chosen tracks">
-      <button className="chosen-count" aria-pressed={only} title={only ? 'Show all tracks in the list' : 'Show only these tracks in the list'} onClick={() => onOnly(!only)}>{chosen.length} chosen</button>
-      <button className={main ? 'go' : undefined} disabled={!fresh.length} onClick={() => onAdd(fresh)}>{fresh.length ? `Add ${fresh.length} to the set` : 'All are in the set'}</button>
-      <Menu label="Tag the chosen tracks" className="icon" face={<IconTag size={18} stroke={1.75} />}>
+    <div className="chosen-bar" role="group" aria-label={m.explore_selected_tracks()}>
+      <button className="chosen-count" aria-pressed={only} title={only ? m.explore_show_all_title() : m.explore_show_selected_title()} onClick={() => onOnly(!only)}>{m.explore_selected_count({ count: chosen.length })}</button>
+      <button className={main ? 'go' : undefined} disabled={!fresh.length} onClick={() => onAdd(fresh)}>{fresh.length ? m.explore_add_count({ count: fresh.length }) : m.explore_all_in_set()}</button>
+      <Menu label={m.explore_tag_selected()} className="icon" face={<IconTag size={18} stroke={1.75} />}>
         <Tags chosen={chosen} tags={tags} />
       </Menu>
-      <button className="quiet icon" aria-label="Clear the choice" title="Clear the choice (Escape)" onClick={onClear}><IconX size={18} stroke={1.75} /></button>
+      <button className="quiet icon" aria-label={m.explore_clear_selection()} title={m.explore_clear_title()} onClick={onClear}><IconX size={18} stroke={1.75} /></button>
     </div>
   );
 }
@@ -50,13 +50,13 @@ function Tags({ chosen, tags }: { chosen: Track[]; tags: string[] }) {
         setText('');
       }}
     >
-      <label htmlFor="new-tag">New tag for {count(chosen.length, 'track')}</label>
+      <label htmlFor="new-tag">{m.explore_new_tag_for({ count: chosen.length })}</label>
       <div className="row">
         <input id="new-tag" type="text" value={text} maxLength={40} onChange={(event) => setText(event.target.value)} />
-        <button disabled={!name}>Add</button>
+        <button disabled={!name}>{m.deck_add()}</button>
       </div>
       {tags.length > 0 && (
-        <div className="row scroll tag-choice" role="group" aria-label="Tags in use">
+        <div className="row scroll tag-choice" role="group" aria-label={m.explore_tags_in_use()}>
           {tags.map((tag) => (
             <button key={tag} type="button" aria-pressed={chosen.every((t) => t.tags.includes(tag))} onClick={() => toggleTag(ids, tag)}>{tag}</button>
           ))}

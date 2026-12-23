@@ -1,6 +1,5 @@
 import { IconArrowBarRight, IconArrowDown, IconArrowUp, IconX } from '@tabler/icons-react';
 import { useEffect, useEffectEvent, useRef, type MouseEvent } from 'react';
-import { count } from '../../../core/session';
 import type { TrackId } from '../../../core/types';
 import { notify } from '../../notice';
 import { act, getState, useStore } from '../../store';
@@ -14,6 +13,7 @@ import { SetRow } from './SetRow';
 import { useRowDrag } from './useRowDrag';
 import type { SetEditor } from './useSetEditor';
 import { goToSong, useWork } from './look';
+import { m } from '../../words';
 
 /** The phase that gets a name now: a new one at a place, or an old one. */
 export type Naming = { at: number; from?: string } | null;
@@ -40,7 +40,7 @@ export function SetList({ editor, parts, naming, setNaming }: SetListProps) {
 
   const saveName = (text: string) => {
     if (state.phases.includes(text)) {
-      notify(`There is a phase with the name “${text}”. Use a different name.`, true);
+      notify(m.build_phase_exists({ name: text }), true);
       return false;
     }
     act(naming?.from ? { type: 'renamePhase', from: naming.from, to: text } : { type: 'addPhase', name: text, at: naming?.at });
@@ -71,18 +71,18 @@ export function SetList({ editor, parts, naming, setNaming }: SetListProps) {
 
   const openRowMenu = (at: HTMLElement, id: TrackId) => {
     const ids = editor.together(id);
-    const what = ids.length > 1 ? count(ids.length, 'song') : '';
+    const count = ids.length;
     const toPhase = (phase: string): MenuItem => ({
-      label: ['Move', what, 'to', phase].filter(Boolean).join(' '),
+      label: count > 1 ? m.build_move_count_to_phase({ count, phase }) : m.build_move_to_phase({ phase }),
       disabled: ids.every((id) => state.set[editor.ids.indexOf(id)].phase === phase),
       run: () => editor.run((s, moved) => moveToEnd(s, moved, phase), ids),
     });
     openMenu(at, [
-      { label: 'Move up', icon: IconArrowUp, disabled: !moveOne(state, ids, -1), run: () => editor.run((s, moved) => moveOne(s, moved, -1), ids) },
-      { label: 'Move down', icon: IconArrowDown, disabled: !moveOne(state, ids, 1), run: () => editor.run((s, moved) => moveOne(s, moved, 1), ids) },
+      { label: m.build_move_up(), icon: IconArrowUp, disabled: !moveOne(state, ids, -1), run: () => editor.run((s, moved) => moveOne(s, moved, -1), ids) },
+      { label: m.build_move_down(), icon: IconArrowDown, disabled: !moveOne(state, ids, 1), run: () => editor.run((s, moved) => moveOne(s, moved, 1), ids) },
       ...state.phases.map(toPhase),
-      { label: what ? `Take ${what} off the route` : 'Take off the route', icon: IconArrowBarRight, run: () => editor.takeOff(new Set(ids)) },
-      { label: what ? `Remove ${what}` : 'Remove from the set', icon: IconX, run: () => editor.remove(new Set(ids)) },
+      { label: count > 1 ? m.build_count_to_crate({ count }) : m.build_move_to_crate(), icon: IconArrowBarRight, run: () => editor.takeOff(new Set(ids)) },
+      { label: count > 1 ? m.build_remove_count({ count }) : m.build_remove_from_set(), icon: IconX, run: () => editor.remove(new Set(ids)) },
     ]);
   };
 
@@ -120,7 +120,7 @@ export function SetList({ editor, parts, naming, setNaming }: SetListProps) {
   const newPhase = naming && !naming.from && <PhaseField key="new phase field" name="" onSave={saveName} onCancel={closeField} />;
   return (
     <div className="set-list" data-dragging={dragged.length > 0 || undefined}>
-      <div ref={list} role="grid" aria-label="Set" aria-multiselectable onClick={onClick} onDoubleClick={onDoubleClick} onMouseDown={onMouseDown} onPointerDown={onPointerDown}>
+      <div ref={list} role="grid" aria-label={m.build_set()} aria-multiselectable onClick={onClick} onDoubleClick={onDoubleClick} onMouseDown={onMouseDown} onPointerDown={onPointerDown}>
         {/* One flat list: a row keeps its element, and its focus, when it goes to a different phase. */}
         {parts.flatMap(({ phase, rows, seconds, aside }, i) => [
           naming?.at === i && newPhase,
@@ -152,7 +152,7 @@ export function SetList({ editor, parts, naming, setNaming }: SetListProps) {
       </div>
       <div ref={line} className="drop-line" hidden={!dragged.length} />
       <div ref={label} className="drag-label" hidden={!dragged.length}>
-        {dragged.length > 1 ? count(dragged.length, 'song') : byId.get(dragged[0])?.title}
+        {dragged.length > 1 ? m.app_tracks({ count: dragged.length }) : byId.get(dragged[0])?.title}
       </div>
       {menu}
     </div>

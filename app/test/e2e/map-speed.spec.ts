@@ -50,7 +50,7 @@ test('the sound map stays fast with 10,000 tracks', async ({ page, request }, te
     return route.fulfill({ contentType: 'image/jpeg', body: pictures.get(id) });
   });
   await page.goto('/#explore');
-  await expect(page.getByText('10000 tracks').last()).toBeVisible();
+  await expect(page.getByText('10,000 tracks').last()).toBeVisible();
   const renderer = await page.evaluate(() => {
     const gl = document.createElement('canvas').getContext('webgl2');
     const info = gl?.getExtension('WEBGL_debug_renderer_info');
@@ -59,7 +59,7 @@ test('the sound map stays fast with 10,000 tracks', async ({ page, request }, te
   test.skip(/none|SwiftShader|llvmpipe/i.test(renderer), `There is no graphics card: ${renderer}`);
 
   // The first press starts the sound output of the computer. That is not a part of this measurement.
-  await page.getByRole('button', { name: 'Show the full map' }).click();
+  await page.getByRole('button', { name: 'Show full map' }).click();
   const box = (await page.getByRole('img', { name: /Sound map/ }).boundingBox())!;
   const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   await page.mouse.move(middle.x, middle.y);

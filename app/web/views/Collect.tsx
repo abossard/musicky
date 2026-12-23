@@ -1,12 +1,12 @@
 import { IconFolderPlus, IconX } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { choose, NO_FOLDERS } from '../../core/folderChoice';
-import { count } from '../../core/session';
 import type { FolderChoice, JobStatus, NewFiles } from '../../core/types';
 import { api } from '../api';
 import { Online } from '../artist';
 import { GridLine, GridList } from '../deck/GridList';
 import { useStore } from '../store';
+import { listOf, m } from '../words';
 import './Collect.css';
 import { AddMusic } from './collect/AddMusic';
 import { OfferLine } from './explore/Offers';
@@ -38,7 +38,7 @@ export function Collect() {
   /** Until the person answers the question, it stands first: a part of the songs has only the logo of a shop as a picture. */
   const internet = (
     <div className="stack">
-      <h3>From the internet</h3>
+      <h3>{m.collect_from_internet()}</h3>
       <Online />
     </div>
   );
@@ -50,14 +50,14 @@ export function Collect() {
         <div className="view collect-first">
           {busy ? (
             <>
-              <h2>Musicky listens to your music</h2>
-              <p>The first tracks show here when they are ready. You can do other work now.</p>
+              <h2>{m.app_no_music_analyzing()}</h2>
+              <p>{m.collect_first_wait()}</p>
             </>
           ) : (
             <>
-              <h2>Choose your music</h2>
-              <p>Musicky listens to each MP3 file. It finds the beats, the drops, and the tracks that sound similar. Your files do not change.</p>
-              {add('Choose folders', true)}
+              <h2>{m.collect_first_title()}</h2>
+              <p>{m.collect_first_text()}</p>
+              {add(m.collect_select_folders(), true)}
             </>
           )}
           <LastJob />
@@ -71,12 +71,12 @@ export function Collect() {
       <LastJob />
       <section className="stack" aria-labelledby="folders-title">
         <div className="row collect-head">
-          <h2 id="folders-title">Your music</h2>
+          <h2 id="folders-title">{m.collect_library()}</h2>
           <span className="push" />
-          {add('Add music', false)}
+          {add(m.collect_add_music(), false)}
           {fresh && fresh.files > 0 && (
             <button className="go" disabled={busy} title={fresh.folders.map((folder) => `${folder.name}: ${folder.files}`).join('\n')} onClick={() => setAdding(chooseAll(fresh))}>
-              Add {count(fresh.files, 'new file')}
+              {m.collect_add_new_files({ count: fresh.files })}
             </button>
           )}
         </div>
@@ -86,11 +86,11 @@ export function Collect() {
       <div className="stack collect-side">
         {asks && internet}
         <section className="stack" aria-labelledby="knows-title">
-          <h3 id="knows-title">What Musicky knows about {count(total, 'track')}</h3>
+          <h3 id="knows-title">{m.collect_analysis_of({ count: total })}</h3>
           <Coverage />
         </section>
         <section className="stack" aria-labelledby="problems-title">
-          <h3 id="problems-title">For you to do</h3>
+          <h3 id="problems-title">{m.collect_to_do()}</h3>
           <OldAnalyses />
           <Problems />
           <GridLine onOpen={() => setGrids(true)} />
@@ -122,10 +122,10 @@ const chooseAll = ({ folders }: NewFiles) => folders.reduce((choice, { path }) =
 const NAMED = 3;
 
 function describeNew({ files, folders }: NewFiles): string {
-  if (!files) return 'There are no new files in your folders.';
+  if (!files) return m.collect_no_new_files();
   const names = folders.slice(0, NAMED).map((folder) => folder.name);
   const others = folders.length - names.length;
-  return `New files are in ${new Intl.ListFormat('en').format(others ? [...names, count(others, 'other folder')] : names)}.`;
+  return m.collect_new_files_in({ folders: listOf(others ? [...names, m.collect_other_folders({ count: others })] : names) });
 }
 
 const CLOSED = 'musicky.collect.closed';
@@ -133,7 +133,7 @@ const CLOSED = 'musicky.collect.closed';
 const hasReport = ({ job, failed }: JobStatus) => failed || job === 'analyze' || job === 'repair';
 
 /** The analysis says so in its message. */
-const hasNewTracks = ({ job, running, failed, message }: JobStatus) => job === 'analyze' && !running && !failed && /\bnew tracks? (is|are) ready\./.test(message);
+const hasNewTracks = ({ job, running, failed, message }: JobStatus) => job === 'analyze' && !running && !failed && JSON.stringify(message).includes('"analysis_new_tracks_ready"');
 
 /** The job that runs now, or its report until the person closes it. */
 function LastJob() {
@@ -147,9 +147,9 @@ function LastJob() {
   };
   return (
     <div className="collect-job">
-      <JobProgress job={job} title={JOB_TITLES[job.job]} action={hasNewTracks(job) && <button className="go" onClick={showUntagged}>Tag them</button>} />
+      <JobProgress job={job} title={JOB_TITLES[job.job]()} action={hasNewTracks(job) && <button className="go" onClick={showUntagged}>{m.collect_tag_tracks()}</button>} />
       {!job.running && (
-        <button className="quiet icon" aria-label="Close" onClick={close}>
+        <button className="quiet icon" aria-label={m.app_close()} onClick={close}>
           <IconX size={18} stroke={1.75} />
         </button>
       )}

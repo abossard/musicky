@@ -3,10 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import { said, type Key, type Said } from '../core/said';
 import { newLink } from '../core/graph';
 import { EMPTY_SESSION } from '../core/session';
 import type { Action, Changed, Person, PersonLayer, ServerEvent, Session, SessionInfo } from '../core/types';
 import { openDatabase, type Database } from './database';
+import { sendUserErrors } from './userError';
 import { createSessions, registerSessions } from './sessions';
 
 let folder: string;
@@ -18,6 +20,7 @@ async function open() {
   db = openDatabase(join(folder, 'musicky.db'));
   server = Fastify();
   sent = [];
+  sendUserErrors(server);
   registerSessions(server, createSessions(db), { send: (event) => sent.push(event) });
   await server.ready();
 }
@@ -52,19 +55,22 @@ const redo = async (session: Session) => (await change(session, 'redo')).session
 const layer = () => call<PersonLayer>('GET', '/person');
 const tracks = (session: Session) => session.state.set.map((s) => s.id).join('');
 
+const added = (count: number) => said('core_step_add_tracks', { count });
+const removed = (count: number) => said('core_step_remove_tracks', { count });
+
 test('undo and redo go through the steps and name them', async () => {
   let s = await create();
   expect(s).toMatchObject({ name: 'Friday club', tracks: 0, undo: null, redo: null, state: EMPTY_SESSION });
   s = await add(s, 'a', 'b');
   s = await act(s, { type: 'remove', ids: ['a'] });
-  expect(s).toMatchObject({ tracks: 1, undo: 'remove 1 track', redo: null });
+  expect(s).toMatchObject({ tracks: 1, undo: removed(1), redo: null });
   s = await undo(s);
-  expect([tracks(s), s.undo, s.redo]).toEqual(['ab', 'add 2 tracks', 'remove 1 track']);
+  expect([tracks(s), s.undo, s.redo]).toEqual(['ab', added(2), removed(1)]);
   s = await undo(s);
-  expect([tracks(s), s.undo, s.redo]).toEqual(['', null, 'add 2 tracks']);
+  expect([tracks(s), s.undo, s.redo]).toEqual(['', null, added(2)]);
   expect(tracks(await undo(s))).toBe('');
   s = await redo(await redo(s));
-  expect([tracks(s), s.undo, s.redo]).toEqual(['b', 'remove 1 track', null]);
+  expect([tracks(s), s.undo, s.redo]).toEqual(['b', removed(1), null]);
   expect(tracks(await redo(s))).toBe('b');
 });
 
@@ -81,8 +87,8 @@ test('a window with an old step gets 409, also when the other window made undo a
   const other = await add(await undo(old), 'x');
   expect(sent.at(-1)).toEqual({ type: 'session', id: old.id, step: other.step });
   for (const route of ['actions', 'undo', 'redo']) {
-    const { message } = await call<{ message: string }>('POST', `/${old.id}/${route}`, { action: { type: 'add', ids: ['b'] }, step: old.step }, 409);
-    expect(message).toMatch(/different window/);
+    const { message } = await call<{ message: Said }>('POST', `/${old.id}/${route}`, { action: { type: 'add', ids: ['b'] }, step: old.step }, 409);
+    expect(message).toEqual(said('server_session_changed'));
   }
   expect(tracks(await call('GET', `/${old.id}`))).toBe('x');
   expect(tracks(await add(other, 'y'))).toBe('xy');
@@ -114,7 +120,7 @@ test('undo in one session keeps what a different session changed later, and says
   const first = await act(await create('First'), tag('dark', 'a', 'b'));
   const second = await act(await create('Second'), tag('late', 'b'));
   const undone = await change(first, 'undo');
-  expect(undone.stays).toBe('the tags of 1 track');
+  expect(undone.stays).toEqual(said('core_later_stays', { names: [said('core_later_tags', { count: 1 })] }));
   expect(undone.person?.patch).toEqual({ tags: { a: null } });
   expect((await layer()).person.tags).toEqual({ b: ['dark', 'late'] });
   await undo(second);
@@ -131,7 +137,7 @@ test('a change of the session does not touch the layer', async () => {
 test('a change without an effect makes no step', async () => {
   const s = await add(await create(), 'a');
   const same = await add(s, 'a');
-  expect([same.step, same.undo]).toEqual([s.step, 'add 1 track']);
+  expect([same.step, same.undo]).toEqual([s.step, added(1)]);
 });
 
 test('keeps 500 steps, and undo works back to the oldest', async () => {
@@ -167,7 +173,7 @@ test('a snapshot keeps its state, and the return to it can be undone', async () 
   const [snapshot] = s.snapshots;
   expect(snapshot).toMatchObject({ name: 'First idea', state: { set: [{ id: 'a' }] } });
   s = await act(s, { type: 'restore', state: snapshot.state, name: snapshot.name });
-  expect([tracks(s), s.undo]).toEqual(['a', 'return to First idea']);
+  expect([tracks(s), s.undo]).toEqual(['a', said('core_step_restore_snapshot', { name: 'First idea' })]);
   expect(tracks(await undo(s))).toBe('ab');
   expect((await call('DELETE', `/${s.id}/snapshots/${snapshot.id}`)).snapshots).toEqual([]);
 });
@@ -226,14 +232,14 @@ test.each<[string, unknown]>([
   expect(await layer()).toEqual(before);
 });
 
-test.each<[string, Method, string, object | undefined, number]>([
-  ['a session without a name', 'POST', '', { name: ' ' }, 400],
-  ['a name that is too long', 'POST', '', { name: 'x'.repeat(201) }, 400],
-  ['a copy of nothing', 'POST', '', { name: 'Copy', copyOf: 99 }, 404],
-  ['an unknown session', 'GET', '/99', undefined, 404],
-  ['a session that is not a number', 'GET', '/one', undefined, 400],
-])('%s: a message for the person', async (_, method, path, body, status) => {
-  const { message } = await call<{ message: string }>(method, path, body, status);
-  expect(message).toMatch(/^[A-Z].*\.$/);
+test.each<[string, Method, string, object | undefined, number, Key]>([
+  ['a session without a name', 'POST', '', { name: ' ' }, 400, 'server_name_missing'],
+  ['a name that is too long', 'POST', '', { name: 'x'.repeat(201) }, 400, 'server_name_too_long'],
+  ['a copy of nothing', 'POST', '', { name: 'Copy', copyOf: 99 }, 404, 'server_session_not_found'],
+  ['an unknown session', 'GET', '/99', undefined, 404, 'server_session_not_found'],
+  ['a session that is not a number', 'GET', '/one', undefined, 400, 'server_bad_request'],
+])('%s: a message for the person', async (_, method, path, body, status, key) => {
+  const { message } = await call<{ message: Said }>(method, path, body, status);
+  expect(message).toEqual({ say: key });
   expect(await call('GET', '')).toEqual([]);
 });

@@ -8,6 +8,7 @@ import type { Events } from './events';
 import type { LibraryStore } from './library';
 import { sendFile } from './sendFile';
 import { loudnessOfBars } from './wholeTrack';
+import { said, type Said } from '../core/said';
 import { UserError } from './userError';
 
 /** The fine curves of the stems. The analysis makes them, and waves.py describes the file. */
@@ -51,9 +52,9 @@ export async function stemsOfBars(file: string, grid: Grid, bars: number): Promi
 export interface Making {
   now: TrackId | null;
   waiting: TrackId[];
-  failed: Record<TrackId, string>;
+  failed: Record<TrackId, Said | string>;
 }
-export type MakingEvent = { type: 'want'; id: TrackId } | { type: 'end'; id: TrackId; reason?: string };
+export type MakingEvent = { type: 'want'; id: TrackId } | { type: 'end'; id: TrackId; reason?: Said | string };
 
 /** The person looks at the last track that he asked for, so it is the next one. The oldest wishes are from tracks that he left. */
 const LONGEST_LINE = 5;
@@ -79,8 +80,10 @@ export function registerWaves(server: FastifyInstance, library: LibraryStore, an
   let making: Making = { now: null, waiting: [], failed: {} };
 
   function dispatch(event: MakingEvent) {
-    const { now } = making;
+    const { now, waiting } = making;
     making = next(making, event);
+    // A wish that left the line starts nothing. The browser hears it, so the person can ask again.
+    if (event.type === 'want') waiting.filter((id) => !making.waiting.includes(id)).forEach((id) => events.send({ type: 'wave', id }));
     if (making.now && (making.now !== now || event.type === 'end')) void make(making.now);
   }
 
@@ -94,8 +97,8 @@ export function registerWaves(server: FastifyInstance, library: LibraryStore, an
     } catch (error) {
       // Only a damaged file stays damaged. For all other errors, the next look at the track tries again.
       const isLasting = error instanceof UserError && error.statusCode === DAMAGED;
-      dispatch({ type: 'end', id, reason: isLasting ? error.message : undefined });
-      events.send({ type: 'wave', id, problem: error instanceof UserError ? error.message : 'Musicky cannot make this waveform now. Try again.' });
+      dispatch({ type: 'end', id, reason: isLasting ? error.said : undefined });
+      events.send({ type: 'wave', id, problem: error instanceof UserError ? error.said : said('server_waveform_failed') });
     }
   }
 
@@ -106,7 +109,7 @@ export function registerWaves(server: FastifyInstance, library: LibraryStore, an
     const file = waveFile(config.analysisDir, id);
     if (!(await readHead(file))) {
       reply.header('cache-control', 'no-store');
-      throw new UserError('This track has no full waveform yet.', 404);
+      throw new UserError(said('server_no_waveform'), 404);
     }
     return sendFile(request, reply, file, 'application/octet-stream', request.query.v != null && request.query.v === track?.wave);
   });
@@ -114,7 +117,7 @@ export function registerWaves(server: FastifyInstance, library: LibraryStore, an
   server.post<{ Params: { id: TrackId } }>('/api/tracks/:id/wave', async (request, reply) => {
     const { id } = request.params;
     const path = library.pathOf(id);
-    if (library.read().tracks.find((t) => t.id === id)?.missing) throw new UserError(`The file "${basename(path)}" is not at its known place.`, 404);
+    if (library.read().tracks.find((t) => t.id === id)?.missing) throw new UserError(said('server_file_missing', { name: basename(path) }), 404);
     if (making.failed[id]) throw new UserError(making.failed[id], DAMAGED);
     if (!(await readHead(waveFile(config.analysisDir, id)))) dispatch({ type: 'want', id });
     return reply.code(202).send();

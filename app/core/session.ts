@@ -1,4 +1,5 @@
 import { phaseAt } from './draft';
+import { said, type Said } from './said';
 import type { Action, SessionState, SetItem, Track, TrackId } from './types';
 
 export const EMPTY_SESSION: SessionState = {
@@ -138,40 +139,37 @@ function routePhases(ids: TrackId[], known: Map<TrackId, number>, phases: string
   });
 }
 
-/** "1 track", "3 tracks". Give `words` when the plural is not only an s. */
-export const count = (n: number, word: string, words = `${word}s`) => `${n} ${n === 1 ? word : words}`;
-
 /** Short words for undo, redo and the history. */
-export function describe(action: Action): string {
+export function describe(action: Action): Said {
   switch (action.type) {
-    case 'scope': return action.folders.length ? `limit to ${count(action.folders.length, 'folder')}` : 'use all folders';
-    case 'add': return `add ${count(action.ids.length, 'track')}`;
-    case 'remove': return `remove ${count(action.ids.length, 'track')}`;
-    case 'move': return `move ${count(action.ids.length, 'track')}`;
-    case 'phase': return `set phase ${action.phase}`;
-    case 'replaceSet': return action.set.length ? `arrange ${count(action.set.length, 'track')}` : 'clear the set';
-    case 'route': return `make a route of ${count(action.ids.length, 'track')}`;
-    case 'aside': return action.aside ? `take ${count(action.ids.length, 'track')} off the route` : `put ${count(action.ids.length, 'track')} on the route`;
-    case 'wish': return 'change the wish for the route';
-    case 'addPhase': return `add phase ${action.name}`;
-    case 'renamePhase': return `rename phase to ${action.to}`;
-    case 'removePhase': return `remove phase ${action.name}`;
-    case 'movePhase': return `move phase ${action.name}`;
+    case 'scope': return action.folders.length ? said('core_step_limit_folders', { count: action.folders.length }) : said('core_step_all_folders');
+    case 'add': return said('core_step_add_tracks', { count: action.ids.length });
+    case 'remove': return said('core_step_remove_tracks', { count: action.ids.length });
+    case 'move': return said('core_step_move_tracks', { count: action.ids.length });
+    case 'phase': return said('core_step_set_phase', { phase: action.phase });
+    case 'replaceSet': return action.set.length ? said('core_step_arrange_tracks', { count: action.set.length }) : said('core_step_clear_set');
+    case 'route': return said('core_step_order_tracks', { count: action.ids.length });
+    case 'aside': return action.aside ? said('core_step_to_crate', { count: action.ids.length }) : said('core_step_from_crate', { count: action.ids.length });
+    case 'wish': return said('core_step_wish');
+    case 'addPhase': return said('core_step_add_phase', { name: action.name });
+    case 'renamePhase': return said('core_step_rename_phase', { name: action.to });
+    case 'removePhase': return said('core_step_remove_phase', { name: action.name });
+    case 'movePhase': return said('core_step_move_phase', { name: action.name });
     case 'edit': {
       const edits = Object.values(action.edits);
-      return edits.some(Boolean) ? `edit ${count(edits.length, 'track')}` : `bring back the original of ${count(edits.length, 'track')}`;
+      return edits.some(Boolean) ? said('core_step_edit_tracks', { count: edits.length }) : said('core_step_restore_tracks', { count: edits.length });
     }
-    case 'link': return 'link two tracks';
-    case 'unlink': return 'remove a link';
-    case 'cover': return `show the ${action.from === 'file' ? 'picture of the file' : 'real artwork'}`;
-    case 'order': return 'change which source counts first';
-    case 'resetTags': return `bring back the tags of ${count(action.ids.length, 'track')}`;
-    case 'tag': return `${action.on ? 'add' : 'remove'} tag ${action.tag}`;
-    case 'padRow': return `change the row ${action.to.name}`;
-    case 'answerWord': return `answer ${action.word} from VirtualDJ`;
-    case 'answerOffers': return action.link ? `make ${count(action.ids.length, 'link')} from files` : `refuse ${count(action.ids.length, 'link')} from files`;
-    case 'targets': return 'change where to write';
-    case 'restore': return `return to ${action.name}`;
+    case 'link': return said('core_step_link');
+    case 'unlink': return said('core_step_unlink');
+    case 'cover': return action.from === 'file' ? said('core_step_file_artwork') : said('core_step_online_artwork');
+    case 'order': return said('core_step_priority');
+    case 'resetTags': return said('core_step_reset_tags', { count: action.ids.length });
+    case 'tag': return action.on ? said('core_step_add_tag', { tag: action.tag }) : said('core_step_remove_tag', { tag: action.tag });
+    case 'padRow': return said('core_step_tag_row', { name: action.to.name });
+    case 'answerWord': return said('core_step_answer_word', { word: action.word });
+    case 'answerOffers': return action.link ? said('core_step_add_file_links', { count: action.ids.length }) : said('core_step_reject_file_links', { count: action.ids.length });
+    case 'targets': return said('core_step_targets');
+    case 'restore': return said('core_step_restore_snapshot', { name: action.name });
     case 'together': return action.name;
   }
 }
@@ -218,13 +216,13 @@ function longestRise<T>(items: T[], valueOf: (item: T) => number): Set<T> {
   return out;
 }
 
-/** The parts of two states that are different, without the set. Words that fit into "... changed". */
-export function otherChanges(before: SessionState, after: SessionState): string[] {
+/** The parts of two states that are different, without the set. */
+export function otherChanges(before: SessionState, after: SessionState): Said[] {
   return [
-    !sameData(before.scope, after.scope) && 'the folders',
-    !sameData(before.phases, after.phases) && 'the list of phases',
-    !sameData(before.targets, after.targets) && 'the places to write',
-    !sameData(before.wish, after.wish) && 'the wish for the route',
+    !sameData(before.scope, after.scope) && said('core_changed_folders'),
+    !sameData(before.phases, after.phases) && said('core_changed_phases'),
+    !sameData(before.targets, after.targets) && said('core_changed_targets'),
+    !sameData(before.wish, after.wish) && said('core_changed_wish'),
   ].filter((part) => part !== false);
 }
 

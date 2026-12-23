@@ -9,6 +9,7 @@ import { shape } from '../look';
 import { LengthSlider } from './LengthSlider';
 import { usePlan, type Planning } from './planning';
 import './RoutePanel.css';
+import { m } from '../../../words';
 
 interface RoutePanelProps {
   planning: Planning;
@@ -28,20 +29,20 @@ export function RoutePanel({ planning, byId, graph, route, children }: RoutePane
   return (
     <aside className="route-panel" aria-labelledby="route-title">
       <div className="ways-head">
-        <h3 id="route-title">Length and energy</h3>
-        <button className="quiet icon" onClick={() => shape(false)} aria-label="Close the route" title="Close (Esc)"><IconX size={18} stroke={1.75} /></button>
+        <h3 id="route-title">{m.build_length_energy()}</h3>
+        <button className="quiet icon" onClick={() => shape(false)} aria-label={m.build_close_planning()} title={m.deck_close_key()}><IconX size={18} stroke={1.75} /></button>
       </div>
       <LengthSlider planning={planning} />
       {children}
-      <p className="dim">Drag the points of the yellow line. The route follows. It uses your links first, and the phases stay in their order.</p>
+      <p className="dim">{m.build_planning_help()}</p>
       <dl className="route-facts">
-        <div><dt>Songs</dt><dd>{planned.length}</dd></div>
-        <div><dt>Length</dt><dd>{clock(length)}</dd></div>
-        <div><dt>Without a link</dt><dd>{open}</dd></div>
+        <div><dt>{m.explore_tracks()}</dt><dd>{planned.length}</dd></div>
+        <div><dt>{m.build_length()}</dt><dd>{clock(length)}</dd></div>
+        <div><dt>{m.build_without_link()}</dt><dd>{open}</dd></div>
       </dl>
       <div className="row">
-        <button className="go" onClick={() => planning.shape({}, true)}><IconRoute size={18} stroke={1.75} />Find a route</button>
-        <button onClick={() => planning.another(planned)}><IconArrowsShuffle size={18} stroke={1.75} />Another one</button>
+        <button className="go" onClick={() => planning.shape({}, true)}><IconRoute size={18} stroke={1.75} />{m.build_plan_set()}</button>
+        <button onClick={() => planning.another(planned)}><IconArrowsShuffle size={18} stroke={1.75} />{m.build_another_version()}</button>
       </div>
     </aside>
   );

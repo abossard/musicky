@@ -2,14 +2,13 @@ import { IconPlayerPlayFilled } from '@tabler/icons-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { graphOf } from '../../core/graph';
 import { lengthOf, timesOf } from '../../core/route';
-import { count, routeOf } from '../../core/session';
+import { routeOf } from '../../core/session';
 import type { TrackId } from '../../core/types';
 import { useMedia } from '../deck/useMedia';
 import { Dialog } from '../Dialog';
 import { registerKeys } from '../Help';
 import { attempt, notify } from '../notice';
-import { usePlaying } from '../player';
-import { act, getState, load, useStore } from '../store';
+import { act, getState, useStore } from '../store';
 import './Build.css';
 import { changesToCheck, inGoodOrder } from './build/arrange';
 import { BuildHead, type Mode } from './build/BuildHead';
@@ -35,6 +34,8 @@ import { LIST_KEYS } from './build/useSetEditor';
 import { playLive } from './build/walk';
 import { useWays } from './build/ways/useWays';
 import { WaysPanel } from './build/ways/WaysPanel';
+import { m } from '../words';
+import { Rich } from '../Rich';
 
 export function Build() {
   const empty = useStore((s) => !s.session.state.set.length);
@@ -97,13 +98,6 @@ function SetWork({ notice, offers, onOffers }: { notice: ReactNode; offers: numb
   useBuildKeys({ mode, after, ways: hasWays ? ways : null, nextEnd });
   useEffect(() => registerKeys('build', [...BUILD_KEYS, ...(mode === 'river' ? RIVER_KEYS : LIST_KEYS)]), [mode]);
 
-  // The deck follows the sound from one song into the next one.
-  const sound = usePlaying();
-  const follows = sound.playing && (sound.mode === 'transition' || sound.mode === 'live') ? sound.id : null;
-  useEffect(() => {
-    if (follows) load(follows);
-  }, [follows]);
-
   const places = useMemo(() => new Map(route.map((id, i) => [id, i + 1])), [route]);
   /** The songs are only collected: nobody put them into phases yet. */
   const [first] = state.set;
@@ -130,13 +124,13 @@ function SetWork({ notice, offers, onOffers }: { notice: ReactNode; offers: numb
         }}
         menu={{ order: putInGoodOrder, draft: () => setDrafting(true), copy: () => void attempt(copyList), phase: () => { show('list', 'set'); setNaming({ at: state.phases.length }); }, clear: () => act({ type: 'replaceSet', set: [] }), links: onOffers }}
       >
-        <button className={isFree && !toHear ? 'go build-live' : 'build-live'} aria-label="Play live" title="Play the route by itself" disabled={!stops.length || live === 'on'} onClick={playLive}><IconPlayerPlayFilled size={18} /><span className="word">Play live</span></button>
+        <button className={isFree && !toHear ? 'go build-live' : 'build-live'} aria-label={m.build_play_live()} title={m.build_play_live_title()} disabled={!stops.length || live === 'on'} onClick={playLive}><IconPlayerPlayFilled size={18} /><span className="word">{m.build_play_live()}</span></button>
       </BuildHead>
       {notice}
       {isPile && live === 'off' ? (
         <div className="build-pile">
-          <p>All songs are in <strong>{first.phase}</strong>. Musicky can put them into all phases, in an order that fits.</p>
-          <button className="go" onClick={putInGoodOrder}>Put in a good order</button>
+          <p><Rich text={m.build_all_in_phase({ phase: first.phase })} parts={{ b: (name) => <strong>{name}</strong> }} /></p>
+          <button className="go" onClick={putInGoodOrder}>{m.build_arrange_set()}</button>
         </div>
       ) : (
         <LiveBar byId={byId} graph={graph} route={route} />
@@ -152,9 +146,9 @@ function SetWork({ notice, offers, onOffers }: { notice: ReactNode; offers: numb
         )}
       </div>
       {drafting && (
-        <Dialog title="Draft a new set" onClose={() => setDrafting(false)}>
+        <Dialog title={m.build_draft_new_set()} onClose={() => setDrafting(false)}>
           <div className="stack">
-            <p>The new set replaces the {count(state.set.length, 'song')} that you have now. To go back, use Undo.</p>
+            <p>{m.build_draft_replaces({ count: state.set.length })}</p>
             <DraftForm
               onDone={() => {
                 focusOn(null);
@@ -179,7 +173,7 @@ function addSong(id: TrackId, after: TrackId | undefined) {
 async function copyList() {
   const { session, byId } = getState();
   await navigator.clipboard.writeText(trackList(session.name, onRoute(session.state), byId));
-  notify('The track list is in the clipboard.');
+  notify(m.build_tracklist_copied());
 }
 
 function putInGoodOrder() {
@@ -187,6 +181,6 @@ function putInGoodOrder() {
   const present = onRoute(state);
   const set = inGoodOrder(present, byId, graph);
   act({ type: 'replaceSet', set: [...set, ...state.set.filter((s) => s.aside)] });
-  notify(`${count(changesToCheck(set, byId), 'change')} to check in the new order. It was ${changesToCheck(present.set, byId)}.`);
+  notify(m.build_arranged({ count: changesToCheck(set, byId), before: changesToCheck(present.set, byId) }));
 }
 

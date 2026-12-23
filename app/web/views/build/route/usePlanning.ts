@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
 import type { Graph } from '../../../../core/graph';
-import { count, routeOf } from '../../../../core/session';
+import { said } from '../../../../core/said';
+import { routeOf } from '../../../../core/session';
 import type { SessionState, Track, TrackId } from '../../../../core/types';
 import { notify } from '../../../notice';
 import { act, getState } from '../../../store';
 import { tracksOf } from '../order';
 import { createPlanning, type Planning, type Songs } from './planning';
+import { m } from '../../../words';
 
 /** The wish and the route while the person shapes them. Null when they do not. */
 export function usePlanning(shaping: boolean, state: SessionState, byId: ReadonlyMap<TrackId, Track>, graph: Graph): Planning | null {
@@ -21,6 +23,6 @@ export function usePlanning(shaping: boolean, state: SessionState, byId: Readonl
 
 function keepRoute(wish: SessionState['wish'], ids: TrackId[]) {
   const { state } = getState().session;
-  if (routeOf(state.set).map((s) => s.id).join() === ids.join()) notify('This is the best route for this length and this energy.');
-  act({ type: 'together', name: `find a route of ${count(ids.length, 'song')}`, actions: [{ type: 'wish', wish }, { type: 'route', ids }] });
+  if (routeOf(state.set).map((s) => s.id).join() === ids.join()) notify(m.build_best_set());
+  act({ type: 'together', name: said('build_step_plan_set', { count: ids.length }), actions: [{ type: 'wish', wish }, { type: 'route', ids }] });
 }

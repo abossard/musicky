@@ -1,9 +1,10 @@
+import type { Said } from './said';
 import type { TrackId } from './types';
 
 /** A file that stays as it is, and why. The id can be VIRTUALDJ, for the files that belong to no track. */
 export interface Failure {
   id: TrackId;
-  reason: string;
+  reason: Said | string;
 }
 
 /**

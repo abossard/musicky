@@ -11,11 +11,11 @@ const DROP = { start: 16.5, end: 48.5, label: 'drop' } as const;
 const edit: TrackEdit = { grid: { source: 'person', bpm: 120, period: 0.5, firstDownbeat: 0.25 }, sections: [DROP] };
 const file = (change: object = {}) => JSON.stringify({ schema: 'song-corrections/1', program: 'bossylights', grid: { bpm: 120, period: 0.5, first_downbeat: 0.25 }, sections: [{ ...DROP, kind: 'changed' }], ...change });
 
-function start(home = mkdtempSync(join(tmpdir(), 'corrections-'))) {
+function start(home = mkdtempSync(join(tmpdir(), 'corrections-')), songOf: Parameters<typeof createCorrections>[1] = () => null) {
   const news = vi.fn();
-  const corrections = createCorrections(home, () => null, news);
-  onTestFinished(() => {
-    corrections.close();
+  const corrections = createCorrections(home, songOf, news);
+  onTestFinished(async () => {
+    await corrections.close();
     rmSync(home, { recursive: true, force: true });
   });
   const at = (...parts: string[]) => join(home, 'corrections', ...parts);
@@ -50,6 +50,15 @@ test('a new start writes only what is missing, and an empty database takes no wo
   expect(second.own().saved).toBe(saved);
   await start(first.home).corrections.save({});
   expect(second.own().saved).toBe(saved);
+});
+
+test.each([['at the next change', false], ['after a new start', true]])('a file from before the library was ready gets the place of the song %s', async (_, isNewStart) => {
+  let song: { path: string; seconds: number } | null = null;
+  const first = start(undefined, () => song);
+  await first.corrections.save({ a: edit });
+  song = { path: '/m/a.mp3', seconds: 200 };
+  await (isNewStart ? start(first.home, () => song) : first).corrections.save({ a: edit });
+  expect(first.own().song).toMatchObject({ id: 'a', ...song });
 });
 
 test('the corrections of a different program come to the tracks, now and after each change', async () => {

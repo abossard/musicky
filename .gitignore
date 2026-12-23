@@ -155,3 +155,7 @@ playwright-report/
 test-results/
 *.sqlite
 *.db
+
+# Made from app/words
+app/words/compiled/
+app/words/project.inlang/cache/

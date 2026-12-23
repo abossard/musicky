@@ -1,12 +1,13 @@
 import { existsSync, statSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
+import { said, type Said } from '../core/said';
 import type { Accuracy, JobName, JobStatus, JobWork, Probe, Round, TrackId } from '../core/types';
 import type { Config } from './config';
 import type { Events } from './events';
 import { newFilesIn } from './newFiles';
 import { createPythonService } from './python';
-import { UserError } from './userError';
+import { saidOf, UserError } from './userError';
 
 /** The Python side: jobs that analyse music, and the review rounds that measure and improve the accuracy. */
 export interface Analysis {
@@ -38,7 +39,9 @@ interface RawPlay {
   click_shift?: number;
 }
 
-interface RawProbe extends Pick<Probe, 'id' | 'track' | 'title' | 'question' | 'prompt' | 'options' | 'tap' | 'answer'> {
+interface RawProbe extends Pick<Probe, 'id' | 'track' | 'title' | 'question' | 'tap' | 'answer'> {
+  prompt: string;
+  options: { value: string; label: string }[];
   theory: string;
   plays: RawPlay[];
   kind?: string;
@@ -56,16 +59,43 @@ interface RawReport {
   rounds: { round: number; answered: number; total: number; fresh_exact: Record<string, number | null> }[];
 }
 
+/** The questions and buttons of rounds.py. Stored rounds have them in English, and QLC+ reads these rounds too. */
+const PROMPTS = new Map<string, Said>([
+  ['Does the drop start at the marker?', said('server_question_drop_start')],
+  ['Does the buildup start at the marker?', said('server_question_buildup_start')],
+  ['Does the breakdown start at the marker?', said('server_question_breakdown_start')],
+  ['Does a new part start at the marker?', said('server_question_section_start')],
+  ['Are the clicks on the beat, with the accent on bar 1?', said('server_question_clicks')],
+  ['Tap the bar where the drop starts', said('server_question_tap_drop')],
+  ['Tap the bar where the buildup starts', said('server_question_tap_buildup')],
+  ['Is there a buildup before this drop?', said('server_question_buildup_before')],
+  ['Which one has the accent on bar 1?', said('server_question_accent')],
+  ['Which marker is where the drop starts?', said('server_question_which_marker')],
+  ['Is this part an intro?', said('server_question_is_intro')],
+  ['Is this part a buildup?', said('server_question_is_buildup')],
+  ['Is this part a drop?', said('server_question_is_drop')],
+  ['Is this part a breakdown?', said('server_question_is_breakdown')],
+  ['Is this part an outro?', said('server_question_is_outro')],
+]);
+/** A and B stay as they are in each language. */
+const OPTIONS = new Map<string, Said>([
+  ['Yes', said('server_answer_yes')],
+  ['No', said('server_answer_no')],
+  ["Can't tell", said('server_answer_unsure')],
+  ['Neither', said('server_answer_neither')],
+  ['Not in this clip', said('server_answer_not_in_clip')],
+]);
+
 const toProbe = ({ id, track, title, prompt, question, theory, options, tap, answer, plays, kind, bar, confidence }: RawProbe): Probe => ({
   id,
   track,
   title,
-  prompt,
+  prompt: PROMPTS.get(prompt) ?? prompt,
   question,
   kind: kind ?? theory,
   bar: bar ?? null,
   confidence: confidence ?? null,
-  options,
+  options: options.map(({ value, label }) => ({ value, label: OPTIONS.get(label) ?? label })),
   tap,
   answer,
   plays: plays.map(({ click_shift, ...play }) => (click_shift == null ? play : { ...play, clickShift: click_shift })),
@@ -94,6 +124,8 @@ export function createAnalysis(config: Config, events: Events, onChange: () => P
   const python = createPythonService(command);
   let status: JobStatus = { job: null, running: false, progress: null, message: '', failed: false, log: [] };
   let closed = false;
+  /** The person stopped the job. It can come before the Python part has the job. */
+  let isStopped = false;
 
   function publish(next: JobStatus): JobStatus {
     const changed = JSON.stringify(next) !== JSON.stringify(status);
@@ -102,15 +134,15 @@ export function createAnalysis(config: Config, events: Events, onChange: () => P
     return status;
   }
 
-  const failed = (message: string): JobStatus => ({ ...status, running: false, failed: true, message });
+  const failed = (message: Said | string): JobStatus => ({ ...status, running: false, failed: true, message });
 
   async function look(job: JobName): Promise<JobStatus> {
     try {
       const now = await python.request<JobStatus>('GET', '/job');
       // A new service does not know the job: the old one died with it.
-      return now.job === job ? now : failed('The analysis stopped before it was ready. Start it again.');
+      return now.job === job ? now : failed(said('server_job_died'));
     } catch (error) {
-      return failed((error as Error).message);
+      return failed(saidOf(error));
     }
   }
 
@@ -120,7 +152,7 @@ export function createAnalysis(config: Config, events: Events, onChange: () => P
     if (job !== 'analyze') return {};
     const found = await newFilesIn(config.analysisDir, { folders, without });
     const places = found.flatMap(({ places }) => places.map(({ path }) => path));
-    if (!places.length) throw new UserError('There are no new MP3 files in these folders.');
+    if (!places.length) throw new UserError(said('server_no_new_files'));
     return { folders: places };
   }
 
@@ -138,8 +170,8 @@ export function createAnalysis(config: Config, events: Events, onChange: () => P
         read = Date.now();
         continue;
       }
-      publish({ ...now, running: true, message: 'Musicky reads the results' });
-      const end = await onChange().then(() => now, (error: Error) => failed(error.message));
+      publish({ ...now, running: true, message: said('server_reading_results') });
+      const end = await onChange().then(() => now, (error: Error) => failed(saidOf(error)));
       if (!closed) publish(end);
       return;
     }
@@ -155,22 +187,27 @@ export function createAnalysis(config: Config, events: Events, onChange: () => P
     makeWave: (id) => python.request('POST', '/wave', { id }),
     job: () => status,
     async start(job, work = {}) {
-      if (status.running) throw new UserError('Musicky already analyzes music. Wait until it is ready, or stop it.', 409);
-      if (job === 'analyze' && !work.folders?.length) throw new UserError('Choose a folder with music first.');
-      if (job === 'repair' && !work.tracks?.length) throw new UserError('Choose a track first.');
+      if (status.running) throw new UserError(said('analysis_job_running'), 409);
+      if (job === 'analyze' && !work.folders?.length) throw new UserError(said('server_select_folder'));
+      if (job === 'repair' && !work.tracks?.length) throw new UserError(said('server_select_track'));
       const lost = work.folders?.find((folder) => !isFolder(folder));
-      if (lost !== undefined) throw new UserError(`Musicky cannot find the folder ${lost}.`);
-      publish({ job, running: true, progress: null, message: 'Musicky starts the analysis', failed: false, log: [] });
+      if (lost !== undefined) throw new UserError(said('server_folder_not_found', { name: lost }));
+      isStopped = false;
+      publish({ job, running: true, progress: null, message: said('server_job_starting'), failed: false, log: [] });
       try {
-        await python.request('POST', '/job', { job, ...(await argumentsOf(job, work)) });
+        const wanted = { job, ...(await argumentsOf(job, work)) };
+        if (isStopped) return publish({ ...status, running: false, message: said('analysis_job_stopped') });
+        await python.request('POST', '/job', wanted);
+        if (isStopped) await python.request('POST', '/job/stop');
       } catch (error) {
-        publish(failed((error as Error).message));
+        publish(failed(saidOf(error)));
         throw error;
       }
       void follow(job);
       return status;
     },
     async stop() {
+      isStopped = true;
       if (status.running) await python.request('POST', '/job/stop');
       return status;
     },

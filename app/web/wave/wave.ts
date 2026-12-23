@@ -11,6 +11,7 @@ import { phrasesOfBars, phrasesOfCurve, type Phrase } from './phrases';
 import { moveSpan, scaleOf, secondsAt, xOf, type Box, type Scale } from './scale';
 import { createStage } from './stage';
 import { drawSteps } from './steps';
+import { m } from '../words';
 
 /** What the picture shows. Plain data. */
 export interface Picture {
@@ -90,7 +91,7 @@ const GAP = 8;
 const RIBBON = 18;
 /** The names of the stems are at the left side of a wide picture. */
 const GUTTER = { from: 700, width: 58 };
-const STEM_NAMES = [['voice', STEM.vocal], ['melody', STEM.instruments], ['hats', STEM.hihat], ['bass', STEM.bass], ['kick', STEM.kick]] as const;
+const STEM_NAMES = [[m.deck_stem_vocals, STEM.vocal], [m.deck_stem_melody, STEM.instruments], [m.deck_stem_hats, STEM.hihat], [m.deck_stem_bass, STEM.bass], [m.deck_stem_kick, STEM.kick]] as const;
 
 /** The curves that were read, so a picture that comes again costs nothing. */
 const read = new WeakMap<ArrayBuffer, Curve | null>();
@@ -198,8 +199,8 @@ export function createWave(canvas: HTMLCanvasElement, parts: 'both' | 'detail' |
     g.rect(box.x, 0, box.width, stage.height);
     g.clip();
     for (const { seconds, name } of question?.places ?? []) drawQuestion(g, xOf(scale, seconds), 0, box.y + box.height, name);
-    if (question?.answer != null) drawBar(g, scale, track.grid, question.answer, 'your bar', false);
-    if (touch?.on === 'bar') drawBar(g, scale, track.grid, touch.bar, `bar ${touch.bar + 1}`, true);
+    if (question?.answer != null) drawBar(g, scale, track.grid, question.answer, m.deck_your_bar(), false);
+    if (touch?.on === 'bar') drawBar(g, scale, track.grid, touch.bar, m.deck_bar_number({ bar: touch.bar + 1 }), true);
     if (playhead != null) drawPlayhead(g, xOf(scale, playhead), box.y, box.y + box.height + 4);
     if (touch?.on === 'place') {
       g.fillStyle = INK;
@@ -222,7 +223,7 @@ export function createWave(canvas: HTMLCanvasElement, parts: 'both' | 'detail' |
     g.textBaseline = 'middle';
     STEM_NAMES.forEach(([name, color], i) => {
       g.fillStyle = color;
-      g.fillText(name, 0, y + height / 2 + (i - (STEM_NAMES.length - 1) / 2) * row + 1);
+      g.fillText(name(), 0, y + height / 2 + (i - (STEM_NAMES.length - 1) / 2) * row + 1);
     });
   }
 

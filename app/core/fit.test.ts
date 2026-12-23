@@ -4,6 +4,7 @@ import { describeFit, fit, keyRelation, tempoChange } from './fit';
 import { newLink } from './graph';
 import { songName, withoutCopies } from './songs';
 import type { Track } from './types';
+import { said, type Said } from './said';
 
 const track = (id: string, change: Partial<Track> & { bpm?: number } = {}): Track => ({
   id, file: `${id}.mp3`, folder: 'new', artist: 'Artist', title: id, key: '8A', energy: 6, duration: 300,
@@ -35,8 +36,8 @@ test.each([
 ])('tempo %d to %d changes by %d percent', (from, to, expected) => expect(tempoChange(from, to)).toBeCloseTo(expected, 1));
 
 test('the fit in words', () => {
-  expect(describeFit(fit(track('a'), track('b', { key: '9A', bpm: 125, x: 0.7 })))).toBe('neighbour key, tempo +0.8%, related sound');
-  expect(describeFit(fit(track('a'), track('b', { key: null, x: null })))).toBe('key unknown, same tempo, sound unknown');
+  expect(describeFit(fit(track('a'), track('b', { key: '9A', bpm: 125, x: 0.7 })))).toEqual(said('core_list', { items: [said('core_compatible_key'), said('core_tempo_change', { sign: '+', percent: 0.8 }), said('core_related_timbre')] }));
+  expect(describeFit(fit(track('a'), track('b', { key: null, x: null })))).toEqual(said('core_list', { items: [said('core_unknown_key'), said('core_same_tempo'), said('core_unknown_timbre')] }));
 });
 
 describe('voices in the change', () => {
@@ -51,7 +52,8 @@ describe('voices in the change', () => {
   ])('%s', (_, a, b, start, bars) => {
     const found = fit(track('a', { vocal: a }), track('b', { vocal: b }), 6, { ...newLink('a', 'b'), out: at(84), in: at(start), bars: 16 });
     expect(found.voices).toBe(bars);
-    expect(/two voices in/.test(describeFit(found))).toBe(!!bars);
+    const items = describeFit(found).values!.items as Said[];
+    expect(items.some((item) => item.say === 'core_vocal_clash')).toBe(!!bars);
   });
 });
 
