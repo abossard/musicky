@@ -56,6 +56,7 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 - Each write makes a backup first. Undo restores the bytes. The last write goes back first. For a file that did not go back, the undo can run again.
 - Musicky keeps the last 30 backups and all backups of the last 30 days. The next start removes what a crash left beside the files.
 - MP3 files: Musicky changes only its own frame and the hashtags in the comment. It compares the audio bytes before it replaces the file.
+- A write also puts the changed tags of the songs that are not in the set into their files: only the comment and the hidden tag. The phase that an earlier write put into the hidden tag stays.
 - An export has explicit states: planned, writing, done, undone, failed. `app/core/exportRun.ts` has the steps between them.
 - VirtualDJ must be closed. Musicky adds cues and lists. It does not change the cues of the person. A list that the person changed in VirtualDJ stays, and the next write makes a list with a number after its name.
 - The route is the list with the name of the session. The songs that are aside are in a second list, "<session>, more".

@@ -13,8 +13,8 @@
 .plan th:nth-child(1) { width: 40%; }
 .plan th:nth-child(2) { width: 34%; }
 .plan-words { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plan .plan-aside th { position: static; padding-top: 22px; color: var(--ink); }
-.plan-aside small { margin-left: 10px; }
+.plan .plan-part th { position: static; padding-top: 22px; color: var(--ink); }
+.plan-part small { margin-left: 10px; }
 .plan td { height: 40px; padding: 0 14px 0 0; vertical-align: middle; line-height: 1.3; }
 .plan svg { vertical-align: -3px; }
 .plan [data-state='current'] td:last-child { color: var(--dim); }
@@ -85,6 +85,6 @@
   .plan td { height: auto; padding: 0; border: 0; }
   .plan td:first-child { flex: 0 0 100%; }
   .plan td:nth-child(2) { padding-left: 76px; }
-  .plan .plan-aside { border: 0; }
+  .plan .plan-part { border: 0; }
   .plan-words { white-space: normal; }
 }

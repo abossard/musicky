@@ -65,7 +65,7 @@ export function WritePanel({ summary, state }: WritePanelProps) {
 
 /** How the last write ended, and what to do now. */
 function Result({ run: { state, list, more }, hasVirtualDj }: { run: ExportRun; hasVirtualDj: boolean }) {
-  const writesList = useStore((s) => s.session.state.targets.list);
+  const writesList = useStore((s) => s.session.state.targets.list && s.session.state.set.length > 0);
   if (state.is !== 'done') return null;
   const { written, failed } = state;
   const isListed = hasVirtualDj && writesList && !failed.some(({ id }) => id === VIRTUALDJ);

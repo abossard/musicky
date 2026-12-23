@@ -1,3 +1,4 @@
+import { taggedOutside } from '../../core/layers';
 import { goTo, useStore } from '../store';
 import './Export.css';
 import { describePlan, summarize } from './export/changes';
@@ -11,7 +12,8 @@ import { WritePanel } from './export/WritePanel';
 
 export function Export() {
   const { state, runs } = useExporter();
-  const empty = useStore((s) => !s.session.state.set.length);
+  const outside = useStore((s) => taggedOutside(s.library.tracks, s.session.state.set, s.person).length);
+  const empty = useStore((s) => !s.session.state.set.length) && !outside;
   const targets = useStore((s) => s.session.state.targets);
   const plan = planIn(state);
   const summary = plan && summarize(plan, targets);
@@ -40,7 +42,7 @@ export function Export() {
         )}
       </section>
       <aside className="export-side">
-        {!empty && <Targets disabled={isBusy} hasVirtualDj={summary?.hasVirtualDj ?? true} />}
+        {!empty && <Targets disabled={isBusy} hasVirtualDj={summary?.hasVirtualDj ?? true} outside={outside} />}
         {!empty && summary && <WritePanel summary={summary} state={state} />}
         <History runs={runs} disabled={isBusy || state.is === 'checking'} />
         <HiddenTag runs={runs} />

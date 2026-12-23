@@ -9,6 +9,7 @@ import { noRealMusic, prepareLibrary } from '../test/fixtures/real-library';
 import { openDatabase } from './database';
 import { createExporter } from './export';
 import { hashOf } from './files';
+import { parseTag } from './id3';
 import { createLibrary } from './library';
 import { previewMp3, readMp3Info, replaceTag } from './mp3';
 import { createSessions } from './sessions';
@@ -292,6 +293,69 @@ describe.skipIf(noRealMusic())('with real music', () => {
     expect(await exporter.run(id)).toMatchObject({ state: { is: 'done', written: 3, failed: [] } });
     expect(look(virtualDjDir)).toEqual(Object.fromEntries(Object.entries(before).filter(([path]) => path.startsWith(virtualDjDir))));
     await expect(exporter.undo(1)).resolves.toMatchObject({ state: { is: 'undone', failed: [] } });
+    expect(look(music, virtualDjDir)).toEqual(before);
+  });
+
+  test('a song that left the set keeps its phase, and only its comment and its hidden tag change', async () => {
+    const { id, act, tracks, paths, library, exporter, music, database, virtualDjDir } = await start('outside');
+    const commentOf = async (path: string) => parseTag((await previewMp3(path, {})).before).comment();
+    const { before: tag } = await previewMp3(paths[0], {});
+    await replaceTag(paths[0], hashOf(tag), parseTag(tag).change({ comment: 'Shop words' }));
+    await library.refresh();
+    await exporter.run(id);
+    expect(await commentOf(paths[0])).toBe('Shop words #peak #deep_house');
+
+    // A tag this long does not fit into the space of the old one, so the file gets a new size.
+    const long = 'x'.repeat(20_000);
+    const shown = () => ({ [tracks[0].id]: [...tracks[0].tags, 'deep house'] });
+    act({ type: 'remove', ids: [tracks[0].id] });
+    act({ type: 'tag', ids: [tracks[0].id], tag: long, on: true, before: shown() });
+    act({ type: 'tag', ids: [tracks[0].id], tag: 'peak', on: true, before: {} });
+    const before = look(music, virtualDjDir);
+    const size = statSync(paths[0]).size;
+    const collection = readFileSync(database, 'utf8');
+    const route = readFileSync(join(virtualDjDir, 'MyLists/Night one two.vdjfolder'), 'utf8');
+    const plan = await exporter.plan(id);
+    expect(plan.outside).toMatchObject([{ id: tracks[0].id, virtualDj: [], blocked: null, upToDate: false }]);
+    expect(plan.changes.map((c) => c.id)).toEqual([tracks[1].id, tracks[2].id]);
+
+    act({ type: 'targets', targets: { ...ALL, outside: false } });
+    expect((await exporter.plan(id)).outside).toEqual([]);
+    act({ type: 'targets', targets: ALL });
+    expect(look(music, virtualDjDir)).toEqual(before);
+
+    await expect(exporter.run(id)).resolves.toMatchObject({ state: { is: 'done', failed: [] } });
+    const info = await readMp3Info(paths[0]);
+    expect(await commentOf(paths[0])).toMatch(new RegExp(`^Shop words #peak #deep_house.* #${long}$`)); // The tag "peak" has the same hashtag as the phase.
+    expect(info.hidden).toMatchObject({ phase: 'peak', tags: expect.arrayContaining(['deep house', long]) });
+    expect(info.tags).toEqual(expect.arrayContaining(['peak', 'deep house', long]));
+    expect(statSync(paths[0]).size).not.toBe(size);
+    const songIn = (text: string) => text.slice(text.indexOf(` <Song FilePath="${inXml(paths[0])}"`)).split('</Song>')[0];
+    expect(songIn(readFileSync(database, 'utf8'))).toBe(songIn(collection).replace(/FileSize="\d+"/, `FileSize="${statSync(paths[0]).size}"`));
+    const listNow = readFileSync(join(virtualDjDir, 'MyLists/Night one two.vdjfolder'), 'utf8');
+    expect([route.includes(inXml(paths[0])), listNow.includes(inXml(paths[0]))]).toEqual([true, false]);
+    expect((await exporter.plan(id)).outside).toEqual([]);
+
+    await expect(exporter.undo(2)).resolves.toMatchObject({ state: { is: 'undone', failed: [] } });
+    expect(look(music, virtualDjDir)).toEqual(before);
+  });
+
+  test('with an empty set, only the files of the songs with changed tags change, and no list', async () => {
+    const { id, act, tracks, paths, exporter, music, database, virtualDjDir } = await start('empty');
+    await exporter.run(id);
+    act({ type: 'remove', ids: tracks.map((t) => t.id) });
+    act({ type: 'tag', ids: tracks.map((t) => t.id), tag: 'warm', on: true, before: Object.fromEntries(tracks.map((t, i) => [t.id, i ? t.tags : [...t.tags, 'deep house']])) });
+    const before = look(music, virtualDjDir);
+    const sizeless = () => readFileSync(database, 'utf8').replace(/FileSize="\d+"/g, '');
+    const collection = sizeless();
+    expect(await exporter.plan(id)).toMatchObject({ changes: [], outside: [{}, {}, {}] });
+    await expect(exporter.run(id)).resolves.toMatchObject({ state: { is: 'done', written: 3, failed: [] } });
+    expect(sizeless()).toBe(collection);
+    const changed = Object.entries(look(music, virtualDjDir)).flatMap(([path, hash]) => (before[path] === hash ? [] : [path]));
+    expect(changed.filter((path) => path !== database).sort()).toEqual([...paths].sort());
+    expect((await Promise.all(paths.map(readMp3Info))).map((info) => info.hidden!.phase)).toEqual(['peak', 'peak', 'peak']);
+
+    await expect(exporter.undo(2)).resolves.toMatchObject({ state: { is: 'undone', failed: [] } });
     expect(look(music, virtualDjDir)).toEqual(before);
   });
 });

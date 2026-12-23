@@ -28,7 +28,7 @@ test.each<[string, TrackEdit | undefined, object]>([
   const tag = make(edit);
   const read = unpackHiddenTag(packHiddenTag(tag));
   expect(read).toEqual(tag);
-  expect(read).toMatchObject({ from, phase: 'peak', tags: ['dark'], links: [{ to: 'b' }, { to: 'c', out: 24.25, in: 0.5, rating: 3, note: 'on the voice' }] });
+  expect(read).toMatchObject({ from, phase: 'peak', tags: ['peak', 'dark'], links: [{ to: 'b' }, { to: 'c', out: 24.25, in: 0.5, rating: 3, note: 'on the voice' }] });
   const { edit: again, links } = decisionsIn(read!, 'a');
   expect(withEdit(TRACK, again ?? undefined)).toEqual(withEdit(TRACK, edit));
   expect(links).toEqual(LINKS.toReversed());

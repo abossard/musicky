@@ -5,7 +5,7 @@ import { describePlan, describeWrite, inReadingOrder, summarize } from './change
 const ALL: ExportTargets = { hidden: true, visible: true, cues: true, list: true };
 const change = (id: string, part: Partial<TrackChange>): TrackChange => ({ id, file: `${id}.mp3`, mp3: ['#peak'], virtualDj: ['place 1'], blocked: null, upToDate: false, ...part });
 const DONE = { mp3: [], virtualDj: [], upToDate: true };
-const plan = (changes: TrackChange[], virtualDj: ExportPlan['virtualDj'] = 'closed'): ExportPlan => ({ changes, list: 'Friday', more: null, virtualDj });
+const plan = (changes: TrackChange[], virtualDj: ExportPlan['virtualDj'] = 'closed', outside: TrackChange[] = []): ExportPlan => ({ changes, outside, list: 'Friday', more: null, virtualDj });
 
 it('shows the problems first, with the place in the set', () => {
   const rows = inReadingOrder([change('done', DONE), change('ready', {}), change('gone', { blocked: 'The file is not at its place.' })]);
@@ -16,8 +16,9 @@ it.each([
   ['files and VirtualDJ', [change('a', {}), change('b', { virtualDj: [] }), change('c', DONE)], '2 tracks ready, 1 up to date', '2 MP3 files and your VirtualDJ collection'],
   ['only files', [change('a', { virtualDj: [] }), change('b', { blocked: 'gone' })], '1 track ready, 1 blocked', '1 MP3 file'],
   ['only VirtualDJ', [change('a', { mp3: [] })], '1 track ready', 'your VirtualDJ collection'],
-])('names everything that changes: %s', (_, changes, summary, places) => {
-  const s = summarize(plan(changes), ALL);
+  ['also songs that are not in the set', [], '1 track ready', '1 MP3 file', [change('a', { virtualDj: [] })]],
+])('names everything that changes: %s', (_, changes, summary, places, outside?: TrackChange[]) => {
+  const s = summarize(plan(changes, 'closed', outside), ALL);
   expect(describePlan(s)).toBe(summary);
   expect(describeWrite(s)).toContain(`changes ${places}.`);
 });

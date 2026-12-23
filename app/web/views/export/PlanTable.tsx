@@ -7,13 +7,17 @@ import { useStore } from '../../store';
 import { inReadingOrder } from './changes';
 
 /** All changes that a write makes, one line for each track. A click on a track plays it. */
-export function PlanTable({ plan: { changes, more, virtualDj } }: { plan: ExportPlan }) {
+export function PlanTable({ plan: { changes, outside, more, virtualDj } }: { plan: ExportPlan }) {
   const byId = useStore((s) => s.byId);
   const current = useStore((s) => s.current);
   const hasVirtualDj = virtualDj !== 'absent';
   const route = inReadingOrder(changes.filter((c) => !c.aside));
   const aside = inReadingOrder(changes.filter((c) => c.aside));
-  const rows = [...route, ...aside];
+  const parts = [
+    { name: 'Aside', note: more && `second list, “${more}”`, rows: aside },
+    { name: 'Not in the set', note: null, rows: inReadingOrder(outside) },
+  ].filter((part) => part.rows.length);
+  const rows = [...route, ...parts.flatMap((part) => part.rows)];
   const active = rows.find((row) => row.change.id === current) ?? rows[0];
 
   const play = (id: TrackId) => {
@@ -66,14 +70,14 @@ export function PlanTable({ plan: { changes, more, virtualDj } }: { plan: Export
         </tr>
       </thead>
       <tbody>{route.map(line)}</tbody>
-      {aside.length > 0 && (
-        <tbody>
-          <tr className="plan-aside">
-            <th scope="rowgroup" colSpan={hasVirtualDj ? 3 : 2}>Aside{more && <small>second list, “{more}”</small>}</th>
+      {parts.map((part) => (
+        <tbody key={part.name}>
+          <tr className="plan-part">
+            <th scope="rowgroup" colSpan={hasVirtualDj ? 3 : 2}>{part.name}{part.note && <small>{part.note}</small>}</th>
           </tr>
-          {aside.map(line)}
+          {part.rows.map(line)}
         </tbody>
-      )}
+      ))}
     </table>
   );
 }

@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { ExportPlan, ExportRun } from '../../../core/types';
 import { next, START, type Event, type Export } from './machine';
 
-const plan: ExportPlan = { changes: [], list: 'Friday', more: null, virtualDj: 'closed' };
+const plan: ExportPlan = { changes: [], outside: [], list: 'Friday', more: null, virtualDj: 'closed' };
 const fresh = { ...plan, list: 'Saturday' };
 const run: ExportRun = { id: 1, at: '', list: 'Friday', more: null, state: { is: 'done', written: 1, failed: [], changedFiles: true }, canUndo: true };
 

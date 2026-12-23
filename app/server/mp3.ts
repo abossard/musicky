@@ -40,7 +40,8 @@ export async function readMp3Info(path: string): Promise<Mp3Info> {
     energy: energy >= 1 && energy <= 10 ? Math.round(energy) : null,
     genres: genresIn(tag.text('TCON') ?? ''),
     cover: cover && hashOf(cover.data).slice(0, 12),
-    tags: splitComment(tag.comment() ?? '').hashtags.map(fromHashtag).filter((t) => t !== hidden?.phase),
+    // The phase is a hashtag too. It is also a tag only when the person gave the song this word.
+    tags: splitComment(tag.comment() ?? '').hashtags.map(fromHashtag).filter((t) => t !== hidden?.phase || hidden.tags.includes(t)),
     hidden,
     release: releaseIn(tag.text),
   };

@@ -201,6 +201,8 @@ export interface ExportTargets {
   list: boolean;
   /** The beat grids that the person changed go to VirtualDJ. Missing in older sessions: off. */
   grids?: boolean;
+  /** The changed tags of the songs that are not in the set go into their files. Missing: on. */
+  outside?: boolean;
 }
 
 /** What the person wants from the route. */
@@ -369,6 +371,8 @@ export interface TrackChange {
 
 export interface ExportPlan {
   changes: TrackChange[];
+  /** The songs that are not in the set and have changed tags. Only their comment and hidden tag change. */
+  outside: TrackChange[];
   /** Name of the list with the route in VirtualDJ. */
   list: string;
   /** Name of the second list, with the songs that are aside. Null when there are none. */

@@ -1,7 +1,7 @@
 import { open, readFile, realpath, rm, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import { shownTrack } from '../core/layers';
+import { shownTrack, taggedOutside } from '../core/layers';
 import { routeOf } from '../core/session';
 import { analysisOn, VIRTUALDJ_GRID } from '../core/edits';
 import { canUndo, nextRun, type Failure, type RunEvent, type RunState } from '../core/exportRun';
@@ -15,13 +15,13 @@ import { ChangedError, hashOf, isOnlyInCloud } from './files';
 import { createForeignTags } from './foreignTags';
 import { makeHiddenTag, type FinalAnalysis } from './hiddenTag';
 import type { LibraryStore } from './library';
-import { previewMp3, type Mp3Change } from './mp3';
+import { previewMp3, readMp3Info, type Mp3Change } from './mp3';
 import { sectionCues } from './sectionCues';
 import type { Sessions } from './sessions';
 import { UserError } from './userError';
 import { hasVirtualDj, isVirtualDjOpen, planVirtualDj, withoutExport, type OwnSongs, type OwnWork, type SongWish, type VirtualDjPlan } from './virtualdj';
 
-/** Writes the set of a session to the MP3 files and to VirtualDJ, and can take each write back. */
+/** Writes the set of a session to the MP3 files and to VirtualDJ, and the changed tags of all other songs to their files. It can take each write back. */
 export interface Exporter {
   plan(session: number): Promise<ExportPlan>;
   run(session: number): Promise<ExportRun>;
@@ -33,28 +33,30 @@ export interface Exporter {
   idle(): Promise<void>;
 }
 
-/** One track of the set, ready to write. */
+/** One track, ready to write. */
 interface Item {
   track: Pick<Track, 'id' | 'file' | 'duration'>;
   aside: boolean;
   blocked: string | null;
   /** Null when the track is blocked. */
-  ready: { change: Mp3Change; news: Mp3News; song: SongWish } | null;
+  ready: { change: Mp3Change; news: Mp3News; song: SongWish; isResized: boolean } | null;
 }
 
 interface Prepared {
   plan: ExportPlan;
   targets: ExportTargets;
   items: Item[];
+  /** The songs that are not in the set. */
+  outside: Item[];
   virtualDj: VirtualDjPlan;
 }
 
-/** What the person knows about the set, for all its tracks. */
+/** What the person knows, for all tracks of a write. */
 interface Around {
   source: Map<TrackId, Track>;
   shown: Map<TrackId, Track>;
   links: Map<TrackId, Link[]>;
-  edits: ReturnType<Sessions['person']>['person']['edits'];
+  person: ReturnType<Sessions['person']>['person'];
 }
 
 interface RunRow {
@@ -176,11 +178,12 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
       source: new Map(tracks.map((t) => [t.id, t])),
       shown: new Map(shown.map((t) => [t.id, t])),
       links: Map.groupBy(Object.values(person.links), (link) => link.from),
-      edits: person.edits,
+      person,
     };
   }
 
-  async function prepareTrack({ id, phase, ...item }: SetItem, { source, shown, links, edits }: Around, targets: ExportTargets, at: Date): Promise<Item> {
+  /** Without a phase, the song is not in the set: the phase that an earlier write put into its file stays. */
+  async function prepareTrack({ id, ...item }: Omit<SetItem, 'phase'> & { phase?: string }, { source, shown, links, person }: Around, targets: ExportTargets, at: Date): Promise<Item> {
     const aside = item.aside === true;
     const track = shown.get(id);
     if (!track) return { track: { id, file: id, duration: 0 }, aside, blocked: 'This track is not in the library.', ready: null };
@@ -188,8 +191,9 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
       const path = await realpath(library.pathOf(id));
       const state = await stat(path);
       if (isOnlyInCloud(state)) throw new Error(IN_CLOUD);
-      const edit = edits[id];
+      const edit = person.edits[id];
       const original = source.get(id)!;
+      const phase = item.phase ?? (await readMp3Info(path)).hidden?.phase ?? '';
       const hashtags = hashtagsOf(phase, track.tags);
       const hidden = targets.hidden ? makeHiddenTag({ source: original, final: await readFinal(id), events: library.track(id).events, track, edit, links: links.get(id) ?? [], phase }, at.toISOString()) : undefined;
       const change = { ...(hidden && { hidden }), ...(targets.visible && { tags: hashtags }) };
@@ -202,6 +206,7 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
         blocked: null,
         ready: {
           change,
+          isResized: before.length !== after.length,
           news: { changed, old, fresh: hidden, hashtags, original: analysisOn(grid, original).sections, isGridKept: grid.by != null && grid.by !== VIRTUALDJ_GRID && edit?.grid?.source !== 'virtualdj' && isSameGrid(original.grid, grid) },
           song: { path, size: state.size - before.length + after.length, artist, title, duration, cues: sectionCues(grid, sections), grid: grid.by && grid.by !== VIRTUALDJ_GRID ? grid : null, aside, own: ownWork(id) },
         },
@@ -216,15 +221,20 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
     const { targets, set } = state;
     const around = lookAround();
     const items = await forEach([...routeOf(set), ...set.filter((item) => item.aside)], (item) => prepareTrack(item, around, targets, at));
+    const others = targets.outside === false ? [] : taggedOutside([...around.source.values()], set, around.person);
+    const outside = await forEach(others, ({ id }) => prepareTrack({ id }, around, targets, at));
 
     const ready = items.filter((item) => item.ready);
     const isOurList = (list: string, songs: string[]) => ownList.get(session, list, songsHash(songs)) != null;
-    const virtualDj = planVirtualDj(config.virtualDjDir, { name, songs: ready.map((item) => item.ready!.song), targets, isOurList, now: at });
-    const changes = items.map((item) =>
-      describeTrack({ track: item.track, aside: item.aside, blocked: item.blocked, mp3: item.ready?.news ?? null, virtualDj: virtualDj.songs[ready.indexOf(item)], cues: item.ready?.song.cues.length ?? 0 }),
-    );
+    const resized = outside.flatMap(({ ready }) => (ready?.isResized ? [ready.song] : []));
+    // An empty set does not empty the list of an earlier write.
+    const virtualDj = planVirtualDj(config.virtualDjDir, { name, songs: ready.map((item) => item.ready!.song), resized, targets: { ...targets, list: targets.list && set.length > 0 }, isOurList, now: at });
+    const describe = (item: Item, song?: VirtualDjPlan['songs'][number]) =>
+      describeTrack({ track: item.track, aside: item.aside, blocked: item.blocked, mp3: item.ready?.news ?? null, virtualDj: song, cues: item.ready?.song.cues.length ?? 0 });
+    const changes = items.map((item) => describe(item, virtualDj.songs[ready.indexOf(item)]));
     const { route: main, more } = virtualDj;
-    return { plan: { changes, list: main.name, more: more.songs.length ? more.name : null, virtualDj: !hasVirtualDj(config.virtualDjDir) ? 'absent' : (await isVirtualDjOpen()) ? 'open' : 'closed' }, targets, items, virtualDj };
+    const plan: ExportPlan = { changes, outside: outside.map((item) => describe(item)), list: main.name, more: more.songs.length ? more.name : null, virtualDj: !hasVirtualDj(config.virtualDjDir) ? 'absent' : (await isVirtualDjOpen()) ? 'open' : 'closed' };
+    return { plan, targets, items, outside, virtualDj };
   }
 
   async function writeTrack(folder: string, { track: { id }, blocked, ready }: Item): Promise<void> {
@@ -245,7 +255,7 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
         if (targets.cues) ready!.song.cues.forEach((cue) => addOwnCue.run(id, cue.name, cue.time));
         if (grid) addOwnGrid.run(id, grid.fresh.period, grid.fresh.phase);
       });
-      if (targets.list) [virtualDj.route, virtualDj.more].forEach(({ name, songs }) => addOwnList.run(session, name, songsHash(songs)));
+      if (targets.list && items.length) [virtualDj.route, virtualDj.more].forEach(({ name, songs }) => addOwnList.run(session, name, songsHash(songs)));
     })();
     for (const { path, before, after } of virtualDj.files) {
       await writeWithBackup(folder, { id: VIRTUALDJ, path, part: 'file', before: before == null ? null : Buffer.from(before), after: Buffer.from(after) });
@@ -253,17 +263,17 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
   }
 
   async function write(session: number, at: Date, prepared: Prepared): Promise<ExportRun> {
-    const { plan, items, virtualDj } = prepared;
+    const { plan, items, outside, virtualDj } = prepared;
     const folder = join(backups, at.toISOString().replace(/\W/g, '-'));
     const writing = nextRun({ is: 'planned' }, { type: 'write' });
     const id = Number(addRun.run(session, at.toISOString(), plan.list, plan.more, JSON.stringify(writing), folder).lastInsertRowid);
     const attempt = (owner: string, work: Promise<void>) => work.then(() => [], (error): Failure[] => [{ id: owner, reason: reasonOf(error) }]);
 
-    const failed = (await forEach(items, (item) => attempt(item.track.id, writeTrack(folder, item)))).flat();
+    const failed = (await forEach([...items, ...outside], (item) => attempt(item.track.id, writeTrack(folder, item)))).flat();
     if (virtualDj.files.length) failed.push(...(await attempt(VIRTUALDJ, writeVirtualDj(folder, session, prepared))));
 
     const isFailed = (owner: string) => failed.some((f) => f.id === owner);
-    const written = plan.changes.filter((c) => !c.upToDate && !isFailed(c.id) && (c.mp3.length > 0 || !isFailed(VIRTUALDJ))).length;
+    const written = [...plan.changes, ...plan.outside].filter((c) => !c.upToDate && !isFailed(c.id) && (c.mp3.length > 0 || !isFailed(VIRTUALDJ))).length;
     step(id, writing, { type: 'written', written, failed, changedFiles: (await readBackup(folder)).length > 0 });
     await library.refresh();
     return runs().find((run) => run.id === id)!;
@@ -312,7 +322,8 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
         const prepared = await prepare(session, at);
         const { plan, targets } = prepared;
         if (plan.virtualDj === 'open' && (targets.cues || targets.list || targets.grids)) throw new UserError('VirtualDJ is open. Close it, or write only to the MP3 files.', 409);
-        if (plan.changes.every((c) => c.upToDate)) throw new UserError(plan.changes.length ? 'All files are up to date.' : 'The set has no tracks.', 409);
+        const changes = [...plan.changes, ...plan.outside];
+        if (changes.every((c) => c.upToDate)) throw new UserError(changes.length ? 'All files are up to date.' : 'The set has no tracks.', 409);
         return write(session, at, prepared);
       }),
     runs,

@@ -49,6 +49,8 @@ export interface VirtualDjWish {
   /** In the order of the lists. */
   songs: SongWish[];
   targets: { cues: boolean; list: boolean; grids?: boolean };
+  /** Other songs whose files get a new size. Only their size changes in the collection. */
+  resized: { path: string; size: number }[];
   /** Did Musicky write a list with this name and these songs? A list that the person made or changed stays, and Musicky takes a different name. */
   isOurList(name: string, songs: string[]): boolean;
   now: Date;
@@ -88,7 +90,7 @@ export interface VirtualDjPlan {
 }
 
 /** Calculate the new VirtualDJ files for these songs. It writes nothing. */
-export function planVirtualDj(dir: string, { name, songs: wishes, targets, isOurList, now }: VirtualDjWish): VirtualDjPlan {
+export function planVirtualDj(dir: string, { name, songs: wishes, resized, targets, isOurList, now }: VirtualDjWish): VirtualDjPlan {
   const routeName = freeListName(dir, safeName(name), isOurList);
   const moreName = freeListName(dir, `${routeName}, more`, isOurList);
   const database = targets.cues || targets.list || targets.grids ? readDatabase(dir) : null;
@@ -114,6 +116,13 @@ export function planVirtualDj(dir: string, { name, songs: wishes, targets, isOur
     };
   });
 
+  const sizes = resized.flatMap(({ path, size }) =>
+    places.filter((p) => p.real === path).map((place) => {
+      const before = database.slice(place.from, place.to);
+      return { place, before, text: changeSong(before, { size }) };
+    }),
+  );
+
   const list = (listName: string, members: typeof songs) => {
     const before = readText(listFile(dir, listName));
     const old = pathsInList(before ?? '');
@@ -133,7 +142,7 @@ export function planVirtualDj(dir: string, { name, songs: wishes, targets, isOur
   const order = readText(join(dir, LISTS, ORDER));
   const missing = [route, more].filter((l) => targets.list && l.members.length && order != null && !order.split(/\r?\n/).includes(l.name));
   const all = [
-    { path: join(dir, DATABASE), before: database, after: replaceSongs(database, songs.flatMap((s) => s.changes), songs.filter((s) => s.added).map((s) => s.text)) },
+    { path: join(dir, DATABASE), before: database, after: replaceSongs(database, [...songs.flatMap((s) => s.changes), ...sizes.filter((c) => c.text !== c.before)], songs.filter((s) => s.added).map((s) => s.text)) },
     ...[route, more].map(({ name: listName, before, after }) => ({ path: listFile(dir, listName), before, after })),
     { path: join(dir, LISTS, ORDER), before: order, after: missing.length ? `${order!.replace(/([^\n])$/, '$1\n')}${missing.map((l) => `${l.name}\n`).join('')}` : order },
   ];

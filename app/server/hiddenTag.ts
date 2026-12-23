@@ -47,7 +47,7 @@ export function makeHiddenTag({ source, final, events, track, edit, links, phase
     events: events.map(({ kind, bar, time }) => ({ kind, bar: isMoved ? Math.max(0, nearestBar(grid, time)) : bar, time })),
     bars: { energy: move(final.bars.energy), ramp: move(final.bars.ramp) },
     phase: phase || null,
-    tags: track.tags.filter((t) => t !== phase),
+    tags: track.tags,
     links: links.map(({ to, out, in: start, rating, note }) => ({ to, out, in: start, rating, note })).sort((a, b) => (a.to < b.to ? -1 : 1)),
   };
 }

@@ -25,8 +25,9 @@ export interface Summary {
 }
 
 export function summarize(plan: ExportPlan, targets: ExportTargets): Summary {
-  const ready = plan.changes.filter((c) => stateOf(c) === 'ready');
-  const howMany = (state: ChangeState) => plan.changes.filter((c) => stateOf(c) === state).length;
+  const all = [...plan.changes, ...plan.outside];
+  const ready = all.filter((c) => stateOf(c) === 'ready');
+  const howMany = (state: ChangeState) => all.filter((c) => stateOf(c) === state).length;
   return {
     ready: ready.length,
     blocked: howMany('blocked'),

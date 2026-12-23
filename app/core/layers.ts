@@ -1,6 +1,5 @@
 import { analysisOn, orderOf, sameSections, withEdit } from './edits';
-import { sameData } from './session';
-import { ALL_SONGS, type Person, type Track } from './types';
+import { ALL_SONGS, type Person, type SetItem, type Track } from './types';
 
 /* What the person sees: the source with their layer on top. */
 
@@ -23,6 +22,9 @@ const known = new WeakMap<Track, Shown>();
 
 const UNCHANGED: readonly ChangedPart[] = [];
 
+/** A file can have the tags in a different order, because the phase of the set is its first hashtag. */
+const sameWords = (a: string[], b: string[]) => a.length === b.length && a.every((word) => b.includes(word));
+
 function shown(source: Track, person: Layer): Shown {
   const { edits, orders, tags, covers } = person;
   const edit = edits[source.id];
@@ -33,7 +35,7 @@ function shown(source: Track, person: Layer): Shown {
   const layer = [edit, order, ownTags, ownCover];
   const last = known.get(source);
   if (last?.layer.every((value, i) => value === layer[i])) return last;
-  const hasTags = ownTags && !sameData(ownTags, source.tags);
+  const hasTags = ownTags && !sameWords(ownTags, source.tags);
   const changed: ChangedPart[] = [];
   const corrected = withEdit(source, edit, orderFor(source, person));
   // The person can say that the analysis is correct. Then it is a correction, but it is not a change.
@@ -54,3 +56,9 @@ export const shownTrack = (source: Track, layer: Layer): Track => shown(source, 
 
 /** The parts of a track that the person changed. The same answer is the same object. */
 export const changedParts = (source: Track, layer: Layer): readonly ChangedPart[] => shown(source, layer).changed;
+
+/** The songs that are not in the set, and whose tags are different from the ones in the file. */
+export function taggedOutside(sources: Track[], set: SetItem[], person: Layer): Track[] {
+  const inSet = new Set(set.map((item) => item.id));
+  return sources.filter((t) => !inSet.has(t.id) && changedParts(t, person).includes('tags'));
+}
