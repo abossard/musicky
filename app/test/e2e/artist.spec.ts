@@ -32,7 +32,12 @@ test('from a name to all tracks of the artist, to the set, and to the map', asyn
   const other = artists.find(namesOf(own).find((text) => text !== written)!)!;
 
   await openStep(page, (await newSession(request, 'Artist test')).id, 'explore');
-  await (await find(page, own.title)).getByRole('button', { name: written, exact: true }).click();
+  // A click anywhere on a row plays the track, also on the name. The name in the deck opens the page.
+  await (await find(page, own.title)).getByText(own.artist).click();
+  const deck = page.getByRole('region', { name: 'Deck' });
+  await expect(deck).toContainText(own.title);
+  await deck.getByRole('button', { name: 'Stop', exact: true }).click();
+  await deck.getByRole('button', { name: written, exact: true }).click();
   const artist = page_(page, name);
   await expect(artist).toContainText(`${songs.length} tracks`);
   await expect(artist.locator('.artist-song-play')).toHaveCount(songs.length);

@@ -61,7 +61,7 @@ The detail moves with the sound, and the full track is always in view below it.
 
 ## Know the artist
 
-Click a name, and you see all tracks of this artist in your library, the usual tempo and keys, and who works together. When you permit it, Musicky gets pictures and a short text from Deezer and Wikipedia. It sends only the names of artists and songs, and the public number of a recording.
+Click a name in the deck, and you see all tracks of this artist in your library, the usual tempo and keys, and who works together. When you permit it, Musicky gets pictures and a short text from Deezer and Wikipedia. It sends only the names of artists and songs, and the public number of a recording.
 
 ![The page of an artist](docs/pictures/artist.jpg)
 

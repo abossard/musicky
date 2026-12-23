@@ -3,7 +3,6 @@ import { memo, useCallback, useEffect, useRef, useState, type MouseEvent } from 
 import { bpmText } from '../../../core/bars';
 import { describeFit, type Fit } from '../../../core/fit';
 import type { Track, TrackId } from '../../../core/types';
-import { ArtistNames } from '../../artist';
 import { Canvas } from '../../Canvas';
 import { Cover } from '../../Cover';
 import { hasKeyFocus, isWriting } from '../../focus';
@@ -200,7 +199,7 @@ const Row = memo(function Row({ track, top, height, fit, active, selected, inSet
       </span>
       <span className="result-name">
         <span className="cut" title={track.title}>{track.title}</span>
-        <small className="cut">{note}<ArtistNames track={track} inList /></small>
+        <small className="cut">{note}{track.artist || 'Artist unknown'}</small>
       </span>
       <Canvas className="result-strip" draw={draw} aria-hidden="true" />
       <span className="result-facts">
