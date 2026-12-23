@@ -256,7 +256,7 @@ def cmd_map(args):
 def cmd_job(args):
     from .job import run
 
-    return run(args.name, Path(args.out), args.folders)
+    return run(args.name, Path(args.out), args.arguments)
 
 
 def cmd_serve(args):
@@ -351,7 +351,7 @@ def main(argv=None):
 
     jb.add_argument("name", choices=sorted(JOBS))
     jb.add_argument("--out", default=str(DEFAULT_OUT))
-    jb.add_argument("folders", nargs="*", help="analyze: the folders with music")
+    jb.add_argument("arguments", nargs="*", help="analyze: the folders with music; repair and wave: ids of tracks")
     jb.set_defaults(func=cmd_job)
     sv = sub.add_parser("serve", help="answer Musicky over HTTP on this computer; it stops when stdin closes")
     sv.add_argument("--out", default=str(DEFAULT_OUT))

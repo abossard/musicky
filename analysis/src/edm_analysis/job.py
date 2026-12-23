@@ -10,6 +10,7 @@ import shutil
 import signal
 import subprocess
 import threading
+import time
 import traceback
 from pathlib import Path
 
@@ -24,6 +25,7 @@ STAGES = {"hash": 0.0, "decode": 0.0, "beats": 0.05, "stems": 0.15, "descriptors
 DETECTOR_AT, FINAL_AT, MAP_AT = 0.8, 0.94, 0.96     # where the steps of `analyze` start
 # a job has the lowest priority, so other work goes on: a busy processor does not stop it, but too little memory does
 GUARD = Guard(max_load=float("inf"))
+SPEED_FILE = "speed.json"   # {"seconds": for one track}, as the last job on this computer needed them. The person sees the time before the next one starts
 
 
 class JobError(Exception):
@@ -47,6 +49,8 @@ def _are(n, thing):
 def _reason(error):
     if isinstance(error, subprocess.CalledProcessError):   # ffmpeg
         return "The file is damaged, or it is not an MP3 file."
+    if isinstance(error, FileNotFoundError):
+        return "The file is not at its place."
     return f"{type(error).__name__}: {error}"
 
 
@@ -76,9 +80,16 @@ def _split_known(files, out_dir):
     return known, new
 
 
-def _analyze_files(files, out_dir):
-    """(ids of the new analyses, names of the files that failed). One broken file does not stop the others."""
+def _remember_speed(out_dir, started, tracks):
+    from .analyze import write_atomic
+
+    write_atomic(out_dir / SPEED_FILE, json.dumps({"seconds": round((time.monotonic() - started) / tracks, 1)}))
+
+
+def _analyze_files(files, out_dir, started, force=False):
+    """(ids of the new analyses, names of the files that failed). One broken file does not stop the others. `started`: when the work on these files began."""
     from .analyze import analyze_track
+    from .repair import no_longer_old
 
     ready, failed = set(), []
     for i, f in enumerate(files):
@@ -86,9 +97,11 @@ def _analyze_files(files, out_dir):
             name = _name(f)
             stage = lambda s, i=i: tell(progress=DETECTOR_AT * (i + STAGES[s]) / len(files))
             tell(message=f"Track {i + 1} of {len(files)}: {name}", progress=DETECTOR_AT * i / len(files))
-            doc, _ = analyze_track(f, out_dir, on_stage=stage)
+            doc, _ = analyze_track(f, out_dir, force=force, on_stage=stage)
             pipeline.update_index(out_dir, doc)
             ready.add(doc["track"]["sha256"][:16])
+            no_longer_old(out_dir, doc["track"]["sha256"][:16])
+            _remember_speed(out_dir, started, len(ready))
             tell(log=f"{name}: {doc['grid']['bpm']:.1f} BPM, {_count(len(doc['sections']), 'section')}")
         except Exception as e:
             failed.append(f.name)
@@ -135,25 +148,50 @@ def _need_ffmpeg():
         raise JobError("Musicky needs the program ffmpeg. Install it with: brew install ffmpeg")
 
 
-def analyze(out_dir, folders):
-    _need_ffmpeg()
-    files = pipeline.collect(folders)
-    if not files:
-        raise JobError("There are no MP3 files in this folder.")
-    out_dir.mkdir(parents=True, exist_ok=True)
-    known, new = _split_known(files, out_dir)
-    ready, failed = _analyze_files(new, out_dir)
-    if failed and not ready | known:
-        raise JobError("Musicky cannot analyze these files. The log shows why.")
+def _complete(out_dir, ready, started):
+    """What all new analyses get together: the drops with a second look, the results and their place on the sound map. Returns what the person has to know, or None."""
     note, heard = None, candidates.results(out_dir, "dropdetector")
     if candidates.installed("dropdetector"):
-        note = _run_candidate("dropdetector", out_dir, "The drop detector", DETECTOR_AT, tracks=ready | known)
+        note = _run_candidate("dropdetector", out_dir, "The drop detector", DETECTOR_AT, tracks=ready)
+        if ready:
+            _remember_speed(out_dir, started, len(ready))
     tell(message="Musicky writes the results", progress=FINAL_AT)
     _write_results(out_dir, ready | (candidates.results(out_dir, "dropdetector") - heard))
     tell(message="Musicky draws the sound map", progress=MAP_AT)
     _draw_map(out_dir)
-    parts = [f"{_are(len(ready), 'new track')} ready." if ready else None, f"{_count(len(failed), 'file')} failed. The log shows why." if failed else None, note]
-    return " ".join(filter(None, parts)) or "There are no new tracks."
+    return note
+
+
+def _report(ready, thing, failed, note):
+    parts = [f"{_are(len(ready), thing)} ready." if ready else None, f"{_count(len(failed), 'file')} failed. The log shows why." if failed else None, note]
+    return " ".join(filter(None, parts))
+
+
+def analyze(out_dir, folders):
+    """The new files in exactly these folders, without the folders inside them: the server knows which ones the person took out."""
+    _need_ffmpeg()
+    files = pipeline.collect(folders, inside=False)
+    if not files:
+        raise JobError("There are no MP3 files in this folder.")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    known, new = _split_known(files, out_dir)
+    started = time.monotonic()
+    ready, failed = _analyze_files(new, out_dir, started)
+    if failed and not ready | known:
+        raise JobError("Musicky cannot analyze these files. The log shows why.")
+    return _report(ready, "new track", failed, _complete(out_dir, ready, started)) or "There are no new tracks."
+
+
+def repair(out_dir, track_ids):
+    """New analyses of tracks that have one. The archive keeps each old one, and a track that is ready is not old any more, so a stopped job goes on later."""
+    _need_ffmpeg()
+    index = pipeline.read_index(out_dir)
+    files = [Path(index[track_id]["path"]) for track_id in track_ids if track_id in index]
+    started = time.monotonic()
+    ready, failed = _analyze_files(files, out_dir, started, force=True)
+    if not ready:
+        raise JobError("Musicky cannot analyze these files. The log shows why." if failed else "Musicky does not know these tracks.")
+    return _report(ready, "track", failed, _complete(out_dir, ready, started))
 
 
 def draw_map(out_dir, folders):
@@ -232,7 +270,7 @@ def next_round(out_dir, folders):
     return f"Round {made['round']} is ready with {_count(len(made['probes']), 'question')}."
 
 
-JOBS = {"analyze": analyze, "waves": waves, "wave": wave, "map": draw_map, "dropdetector": _library_candidate("dropdetector", "The drop detector"),
+JOBS = {"analyze": analyze, "repair": repair, "waves": waves, "wave": wave, "map": draw_map, "dropdetector": _library_candidate("dropdetector", "The drop detector"),
         "allin1": _library_candidate("allin1", "allin1"), "tune": tune, "round": next_round}
 
 
@@ -243,12 +281,12 @@ def _stop_with_parent():
     os.kill(os.getpid(), signal.SIGINT)
 
 
-def run(name, out_dir, folders):
+def run(name, out_dir, arguments):
     for sig in (signal.SIGINT, signal.SIGTERM):   # both leave through the finally blocks, which end the programs that the job started
         signal.signal(sig, signal.default_int_handler)
     threading.Thread(target=_stop_with_parent, daemon=True).start()
     try:
-        tell(message=JOBS[name](out_dir, folders), progress=1.0)
+        tell(message=JOBS[name](out_dir, arguments), progress=1.0)
         return 0
     except KeyboardInterrupt:
         return 1

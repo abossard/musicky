@@ -16,11 +16,12 @@ from .rounds import ROUND_SIZE, all_rounds, load_answers, make_round, save_round
 from .transform import candidate_drop_bars, claims_candidate
 
 
-def collect(paths):
+def collect(paths, inside=True):
+    """The MP3 files of these paths. `inside`: also the ones in the folders inside a folder."""
     files = []
     for p in map(Path, paths):
         if p.is_dir():
-            files += sorted(f for f in p.rglob("*") if f.suffix.lower() == ".mp3" and not f.name.startswith("._"))
+            files += sorted(f for f in (p.rglob("*") if inside else p.iterdir()) if f.suffix.lower() == ".mp3" and not f.name.startswith("._"))
         elif p.suffix.lower() == ".mp3":
             files.append(p)
     return files

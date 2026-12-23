@@ -27,8 +27,9 @@ class JobRefused(Exception):
     """The job did not start. The message is for the person."""
 
 
-def job_command(name, out_dir, folders):
-    return [sys.executable, "-m", "edm_analysis.cli", "job", name, "--out", str(out_dir), "--", *folders]
+def job_command(name, out_dir, arguments):
+    """The arguments are folders for `analyze`, and ids of tracks for `repair` and `wave`."""
+    return [sys.executable, "-m", "edm_analysis.cli", "job", name, "--out", str(out_dir), "--", *arguments]
 
 
 def run_now(name, out_dir, arguments, command=job_command):
@@ -70,7 +71,7 @@ class Jobs:
         with self.guard:
             return {**self.state, "log": list(self.log)}
 
-    def start(self, name, folders=()):
+    def start(self, name, arguments=()):
         """Starts a job and returns the status, or raises JobRefused."""
         if name not in JOBS:
             raise JobRefused(f"There is no job with the name {name}.")
@@ -78,7 +79,7 @@ class Jobs:
             if self.proc or lock_holder(self.out_dir):
                 raise JobRefused("Musicky already works on the music. Wait until it is ready, or stop it.")
             self.out_dir.mkdir(parents=True, exist_ok=True)
-            self.proc = subprocess.Popen(["nice", "-n", "19", *self.command(name, self.out_dir, folders)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            self.proc = subprocess.Popen(["nice", "-n", "19", *self.command(name, self.out_dir, arguments)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                          stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True, env={**os.environ, "PYTHONUNBUFFERED": "1"})
             (self.out_dir / LOCK_FILE).write_text(json.dumps({"pid": self.proc.pid, "job": name}))
             self.stopping = False

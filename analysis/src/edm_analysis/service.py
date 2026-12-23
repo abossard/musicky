@@ -1,7 +1,7 @@
 """The analysis as a small HTTP service for the server of Musicky, on this computer only.
 
-GET /round, POST /answers/<probe> {"answer"}, GET /report, GET /job, POST /job {"job", "folders"}, POST /job/stop, and
-POST /wave {"id"}, which answers when the curves of this one track are ready, also while a job runs. Every body is JSON; an error is {"message": text for the person}. The first line on stdout is {"port": N}. The service stops when its stdin closes.
+GET /round, POST /answers/<probe> {"answer"}, GET /report, GET /job, POST /job {"job", "folders", "tracks"}, POST /job/stop,
+POST /old, which looks for old analyses with errors and writes their list, and POST /wave {"id"}, which answers when the curves of this one track are ready, also while a job runs. Every body is JSON; an error is {"message": text for the person}. The first line on stdout is {"port": N}. The service stops when its stdin closes.
 """
 
 import json
@@ -14,6 +14,7 @@ from pathlib import Path
 from . import rounds
 from .jobs import JobRefused, Jobs, run_now
 from .pipeline import read_index
+from .repair import find_old
 from .report import LibraryReport
 from .waves import make_wave
 
@@ -55,7 +56,7 @@ def make_handler(out_dir, jobs, report):
         if not all(isinstance(f, str) and Path(f).is_dir() for f in folders):
             raise Refused(400, "Musicky cannot find this folder.")
         try:
-            return jobs.start(_field(body, "job", str), folders)
+            return jobs.start(_field(body, "job", str), [*folders, *_field(body, "tracks", list, [])])
         except JobRefused as e:
             raise Refused(409, str(e)) from e
 
@@ -71,7 +72,7 @@ def make_handler(out_dir, jobs, report):
             raise Refused(422, message)
 
     reads = {"/round": lambda: present_round(out_dir), "/report": report.get, "/job": jobs.status}
-    writes = {"/job": start, "/job/stop": lambda body: jobs.stop(), "/wave": wave}
+    writes = {"/job": start, "/job/stop": lambda body: jobs.stop(), "/wave": wave, "/old": lambda body: find_old(out_dir)}
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
