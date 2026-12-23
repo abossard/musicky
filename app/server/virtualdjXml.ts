@@ -2,6 +2,7 @@
  * Calculations on the text of the VirtualDJ files. This is the only file that knows their form. A change touches only the text of one song,
  * so all other bytes stay as VirtualDJ wrote them.
  */
+import { fromHashtag } from './mp3';
 
 export interface Cue {
   name: string;
@@ -37,6 +38,12 @@ export interface SongFacts {
   cues: SongCue[];
   /** Null when VirtualDJ did not analyse the song, or when its beat grid follows a tempo that changes. */
   grid: BeatGrid | null;
+  /** The hashtags that the person wrote in the fields User1 and User2, as tags. */
+  words: string[];
+  /** 1 to 5. */
+  stars?: number;
+  /** 1 or more. */
+  plays?: number;
 }
 
 type Known = Pick<Cue, 'name' | 'time'>;
@@ -79,7 +86,15 @@ export function factsOf(song: string): SongFacts {
   const scan = child(song, 'Scan');
   const [period, phase] = ['Bpm', 'Phase'].map((name) => Number(attribute(scan, name) ?? NaN));
   const isSteady = period > 0 && Number.isFinite(phase) && attribute(scan, 'BeatGrid') == null;
-  return { key: attribute(scan, 'Key') ?? attribute(child(song, 'Tags'), 'Key'), cues: cuesOf(song), grid: isSteady ? { period, phase } : null };
+  const tags = child(song, 'Tags');
+  return {
+    key: attribute(scan, 'Key') ?? attribute(tags, 'Key'),
+    cues: cuesOf(song),
+    grid: isSteady ? { period, phase } : null,
+    words: wordsIn(`${attribute(tags, 'User1') ?? ''} ${attribute(tags, 'User2') ?? ''}`),
+    stars: countIn(attribute(tags, 'Stars'), 5),
+    plays: countIn(attribute(child(song, 'Infos'), 'PlayCount')),
+  };
 }
 
 /** The text of a song with a change. The same text comes back when the song is so already. */
@@ -161,6 +176,15 @@ const attribute = (element: string, name: string) => {
   return raw == null ? null : decode(raw);
 };
 const child = (song: string, name: string) => new RegExp(`<${name}${ATTRIBUTES}/?>`).exec(song)?.[0] ?? '';
+
+/** VirtualDJ users also write other text in these fields. Only a hashtag is a word. */
+const wordsIn = (text: string) => [...new Set(text.split(/\s+/).flatMap((word) => (word.startsWith('#') ? fromHashtag(word).trim() || [] : [])))];
+
+/** A whole number from 1, or nothing. */
+const countIn = (text: string | null, most = Infinity) => {
+  const count = Number(text);
+  return Number.isInteger(count) && count >= 1 && count <= most ? count : undefined;
+};
 
 const numberOf = (poi: string) => {
   const number = attribute(poi, 'Num');

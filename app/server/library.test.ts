@@ -9,6 +9,7 @@ import { openDatabase } from './database';
 import { tagLength } from './id3';
 import { createLibrary, registerLibrary } from './library';
 import { readFileName } from './trackImport';
+import { findSongs } from './virtualdjXml';
 
 const FOLDER = join(import.meta.dirname, '../../.work/tests/library', String(process.pid));
 afterAll(() => rm(FOLDER, { recursive: true, force: true }));
@@ -92,6 +93,13 @@ const changes: [string, Change, (before: Track) => object | null][] = [
   ['the person answers one more question', ({ analysisDir }, { id }) => changeJson(join(analysisDir, 'rounds/answers.json'), (all: Record<string, object>) => ({ ...all, last: { ...Object.values(all)[0], track: id } })), ({ answers }) => ({ answers: answers + 1 })],
   ['the map is gone', ({ analysisDir }) => rm(join(analysisDir, 'map.json')), () => ({ x: null, y: null })],
   ['VirtualDJ is gone', ({ virtualDjDir }) => rm(virtualDjDir, { recursive: true }), () => ({ inVirtualDj: false, cues: 0 })],
+  ['the person writes words and stars in VirtualDJ, and they are not tags', async ({ virtualDjDir }, _, path) => {
+    const file = join(virtualDjDir, 'database.xml');
+    const text = await readFile(file, 'utf8');
+    const { from, to } = findSongs(text).find((song) => song.path === path)!;
+    const song = text.slice(from, to).replace('<Tags', '$& User1="#new_word" Stars="4"').replace('<Infos', '$& PlayCount="7"');
+    await writeFile(file, text.slice(0, from) + song + text.slice(to));
+  }, ({ tags }) => ({ tags, virtualDj: { words: ['new word'], stars: 4, plays: 7 } })],
   ['VirtualDJ is in the middle of a save, and its last songs stay', async ({ virtualDjDir }) => {
     const file = join(virtualDjDir, 'database.xml');
     const text = await readFile(file, 'utf8');

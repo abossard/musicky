@@ -31,6 +31,17 @@ test.each<[string, string, string]>([
   expect(changeSong(OPEN + before + CLOSE, { grid: { period: 0.48, phase: 8.75 } })).toBe(OPEN + after + CLOSE);
 });
 
+test.each<[string, string, string, object]>([
+  ['the hashtags of both fields, each one time', 'User1="#bassheavy #female_voice" User2="#a__b #bassheavy"', '', { words: ['bassheavy', 'female voice', 'a_b'] }],
+  ['no word from other text', 'User1="warm up #  #_" User2="C# &amp; more"', '', { words: [] }],
+  ['stars and plays', 'Stars="5"', 'PlayCount="12"', { words: [], stars: 5, plays: 12 }],
+  ['no stars and no plays out of range', 'Stars="6"', 'PlayCount="0"', { words: [] }],
+  ['no stars and no plays that are not whole numbers', 'Stars="0"', 'PlayCount="1.5"', { words: [] }],
+])('the facts of a song have %s', (_, tags, infos, expected) => {
+  const { words, stars, plays } = factsOf(`<Song FilePath="/m/a.mp3">\r\n  <Tags ${tags} />\r\n  <Infos ${infos} />\r\n </Song>`);
+  expect({ words, stars, plays }).toEqual(expected);
+});
+
 test('a new song goes to the end of the collection, and the list reads all songs from it', () => {
   const database = `<?xml version="1.0" encoding="UTF-8"?>\r\n<VirtualDJ_Database Version="2023">\r\n ${OPEN}${GRID_MARK}${CLOSE}   \r\n</VirtualDJ_Database>\r\n`;
   const text = changeSong(newSong({ path: '/m/"new"\u0007 <1>.mp3', artist: 'Zoë & Al', title: "Don't", duration: 200.5, size: 99 }, 1766000000), { cues: { wanted: [DROP], ours: [] } });
@@ -38,7 +49,7 @@ test('a new song goes to the end of the collection, and the list reads all songs
   expect(next.replace(` ${text}\r\n`, '')).toBe(database);
   const songs = findSongs(next);
   expect(songs.map((s) => s.path)).toEqual(['/m/a & b.mp3', '/m/"new"  <1>.mp3']);
-  expect(factsOf(next.slice(songs[1].from, songs[1].to))).toEqual({ key: null, cues: [{ ...DROP, number: 1 }], grid: null });
+  expect(factsOf(next.slice(songs[1].from, songs[1].to))).toEqual({ key: null, cues: [{ ...DROP, number: 1 }], grid: null, words: [] });
 
   const list = listOf(songs.map((s) => next.slice(s.from, s.to)));
   expect(pathsInList(list)).toEqual(songs.map((s) => s.path));

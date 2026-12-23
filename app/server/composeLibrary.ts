@@ -41,6 +41,7 @@ export function composeLibrary(files: KnownFile[], around: Surroundings): Omit<L
       cues: song?.cues.length ?? 0,
       inVirtualDj: song != null,
       virtualDjGrid: song?.grid ? gridOfVirtualDj(song.grid) : undefined,
+      virtualDj: song && writtenIn(song),
       wave,
       sources: [...around.candidates.keys()].filter((name) => around.candidates.get(name)!.has(row.id)),
       missing,
@@ -62,6 +63,10 @@ export function composeLibrary(files: KnownFile[], around: Surroundings): Omit<L
       withWave: count((t) => t.wave != null),
     },
   };
+}
+
+function writtenIn({ words, stars, plays }: VirtualDjSong): Track['virtualDj'] {
+  return words.length || stars || plays ? { words, stars, plays } : undefined;
 }
 
 /** The last parts of a path, or the whole path when it has no more parts. */

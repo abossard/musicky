@@ -119,7 +119,7 @@ function releaseIn(text: (frame: string) => string | null): Release {
 
 /** Hashtags as they are in the comment. A tag can have spaces, a hashtag cannot: "deep house" is "#deep_house". */
 export const toHashtag = (tag: string) => `#${tag.trim().replace(/_/g, '__').replace(/\s+/g, '_')}`;
-const fromHashtag = (word: string) => word.slice(1).replace(/__|_/g, (m) => (m === '__' ? '_' : ' '));
+export const fromHashtag = (word: string) => word.slice(1).replace(/__|_/g, (m) => (m === '__' ? '_' : ' '));
 /** Tags are at the start or at the end of the comment, and the first one has a letter. "Shop #42" and "see #7 for the edit" are plain words. */
 const TAGS_AT_START = /^(?:#\S*\p{L}\S*(?:\s+|$))+/u;
 const TAGS_AT_END = /(?:^|\s+)#\S*\p{L}\S*(?:\s+#\S+)*\s*$/u;
