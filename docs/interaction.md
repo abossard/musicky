@@ -23,8 +23,10 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 - The deck shows the track that sounds. While a track sounds, the arrow keys go on to the sound of the next one.
 - In the set, the line between two tracks plays the change. The key Enter does the same.
 - While two songs are in focus, the deck shows the change between them. The person drags a song under the change, or an end of the change. It goes in steps of 4 bars, and with Shift in steps of 1 bar.
-- The keys 1 to 9 play the change into a song that can come next. Enter links it and goes on. Shift and a number does both.
-- The points of the energy line go up and down. The route follows during the drag, and the end of the drag is one step with undo.
+- While a song is in focus, the keys 1 to 9 play the change into a song that can come next. Enter links it and goes on. Shift and a number does both.
+- Songs that the person only collected are all in one phase. One click puts them into all phases, in an order that fits.
+- The white button in Build is the next work: hear the changes that nobody heard, one after the other, and then play live.
+- The points of the energy line in the panel "Length and energy" go up and down. The route follows during the drag, and the end of the drag is one step with undo.
 - In the river, a drag of a song or of the route moves this thing, not the view. A finger holds the song first: after a short rest, the song follows the finger.
   - A song on a song makes a link. The song below pulls the pointer in, and the match shows before the release. The songs that match well stay bright.
   - A song on a free place moves in time: to a different phase, or to a different place on the route. Its height stays, because the height is its energy.

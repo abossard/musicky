@@ -26,7 +26,9 @@ Musicky asks short questions about places where it is not sure. You listen, and 
 
 A set does not have to be one straight list. Musicky shows it as a river: the phases go from left to right, and the energy goes up. Each cover is a song.
 
+- You collected songs without an order? One click puts them into all phases, in an order that fits.
 - **Link** two songs that go well together: drag one cover onto the other. The link stays for all your sets.
+- **Changes to hear** goes through all steps of the set that have no link yet. You hear each change, move its bars, give it stars, and go on with one key.
 - The strong line is the **route**: the songs that you play, in this order. Drag the line to a different song, and the route goes there. The other songs stay aside, and they can come back.
 - For each song, a list shows the **ways on**: your links first, then other songs that fit, with the reasons (key, tempo, sound, energy, voices).
 - Press **Find a route** and draw the energy of the evening. The route follows your line.
