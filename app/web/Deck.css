@@ -55,6 +55,7 @@
 
 .deck .popover { position-area: block-start span-inline-end; margin: 0 0 6px; }
 .deck-new-tag { display: flex; gap: 6px; }
+.tags-row { flex-basis: 100%; margin-bottom: -4px; }
 .deck-volume + .popover { width: 190px; }
 .deck-volume + .popover input { width: 100%; display: block; }
 

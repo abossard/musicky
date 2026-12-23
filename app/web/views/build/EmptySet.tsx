@@ -1,11 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { focusIsFree } from '../../focus';
 import { goTo } from '../../store';
 import { DraftForm } from './DraftForm';
 import './EmptySet.css';
 
 /** The start of a set. */
-export function EmptySet() {
+export function EmptySet({ notice }: { notice: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (focusIsFree()) box.current?.querySelector<HTMLElement>('.go')?.focus();
@@ -13,6 +13,7 @@ export function EmptySet() {
   return (
     <div className="view empty-set" ref={box}>
       <h2>Start your set</h2>
+      {notice}
       <div className="empty-ways">
         <section>
           <h3>Let Musicky begin</h3>

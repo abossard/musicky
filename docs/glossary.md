@@ -30,6 +30,9 @@
 **Session**: the work on one set: folders, set, phases, wish. Musicky saves each change.
 **Snapshot**: a named state of a session. The person can compare it and return to it.
 **Sound map**: a picture where similar tracks are near each other.
+**Tag**: a word that the person gave to a song. It is the only kind of group.
+**Row**: tags that answer one question, such as "Voice". A row has five places, each with a fixed key.
+**Pad**: the strip in Explore with the three rows. It gives words to the chosen tracks, or to the line with the frame.
 **Highlight**: the bar where a preview gets interesting. This is the first drop.
 **Hidden tag**: the analysis, the edits and the links inside the MP3 file, in a frame that players do not show. A different library can read them.
 **Second list**: the list in VirtualDJ with the songs that are aside. Its name is the name of the session and the word "more".

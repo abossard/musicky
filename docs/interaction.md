@@ -38,6 +38,24 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 - One change for each frame. No layout reads during a gesture.
 - Touch targets are at least 44 px on a touch screen. What appears on hover is also visible on a touch screen or opens with a long press.
 
+## Tag pad
+
+`T` or the button "Tag" opens the pad in Explore. It gives words to the chosen tracks, or else to the line with the frame. It never takes the track in the deck.
+
+| Key or gesture | What it does |
+|---|---|
+| Q W E R T, A S D F G, Z X C V B, or a tap on a place | Give the word, or take it away. On an empty place, ask for a word |
+| Up, Down, or a click on a line | Go to this track and play its drop. The sound stays in this song |
+| Right click or hold on a place | Different word, clear the place, rename it or remove it on all songs |
+| Double click or hold on the name of a row | Rename the row |
+| Escape | Clear the chosen tracks, then close the pad |
+| Option and click or hold on a filter word | Show the tracks without the word |
+
+- The keys count by their position on the keyboard. The pad shows the letter that the keyboard has there.
+- The list keeps its tracks and its order while the pad is open, until a filter changes.
+- When a part of the deck is open, such as a section or the beat grid, its keys go first.
+- On a phone, the map and the large waveform wait while the pad is open.
+
 ## Edits in the deck
 
 | What the person wants | How |

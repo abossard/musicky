@@ -1,0 +1,15 @@
+.offer-line { display: flex; align-items: center; gap: 12px; padding: 2px var(--gutter); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.offer-line button { min-height: 32px; padding: 2px 12px; }
+
+.offers { border-top: 1px solid var(--line); }
+.offer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.offer-songs { display: grid; gap: 6px; min-width: 0; line-height: 1.25; }
+.offer-song { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 10px; align-items: center; }
+.offer-opinion { display: flex; gap: 8px; align-items: center; overflow-wrap: anywhere; }
+.offer-stars { display: flex; flex: none; color: var(--ink); }
+.offer-actions, .offer-all { display: flex; flex-wrap: wrap; gap: 6px; }
+
+@media (max-width: 500px) {
+  .offer { grid-template-columns: minmax(0, 1fr); }
+  .offer-actions { justify-content: flex-end; }
+}

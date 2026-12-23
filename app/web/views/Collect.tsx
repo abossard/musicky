@@ -9,6 +9,7 @@ import { GridLine, GridList } from '../deck/GridList';
 import { useStore } from '../store';
 import './Collect.css';
 import { AddMusic } from './collect/AddMusic';
+import { showUntagged } from './explore/useSearch';
 import { Coverage } from './collect/Coverage';
 import { Folders } from './collect/Folders';
 import { JobProgress } from './collect/JobProgress';
@@ -129,6 +130,9 @@ const CLOSED = 'musicky.collect.closed';
 /** The end of these jobs tells which files have a problem. The end of the others is only a short message. */
 const hasReport = ({ job, failed }: JobStatus) => failed || job === 'analyze' || job === 'repair';
 
+/** The analysis says so in its message. */
+const hasNewTracks = ({ job, running, failed, message }: JobStatus) => job === 'analyze' && !running && !failed && /\bnew tracks? (is|are) ready\./.test(message);
+
 /** The job that runs now, or its report until the person closes it. */
 function LastJob() {
   const job = useStore((s) => s.job);
@@ -141,7 +145,7 @@ function LastJob() {
   };
   return (
     <div className="collect-job">
-      <JobProgress job={job} title={JOB_TITLES[job.job]} />
+      <JobProgress job={job} title={JOB_TITLES[job.job]} action={hasNewTracks(job) && <button className="go" onClick={showUntagged}>Tag them</button>} />
       {!job.running && (
         <button className="quiet icon" aria-label="Close" onClick={close}>
           <IconX size={18} stroke={1.75} />

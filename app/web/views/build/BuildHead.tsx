@@ -1,10 +1,11 @@
-import { IconArrowsSort, IconClipboardText, IconDots, IconHeadphones, IconListCheck, IconPlus, IconRoute, IconTrash, IconWand } from '@tabler/icons-react';
+import { IconArrowsSort, IconClipboardText, IconDots, IconHeadphones, IconLink, IconListCheck, IconPlus, IconRoute, IconTrash, IconWand } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { clock } from '../../../core/bars';
 import { count } from '../../../core/session';
 import type { TrackId } from '../../../core/types';
 import { checkSet, openSongs } from '../../deck/check';
 import { useStore } from '../../store';
+import { offersText } from './FileLinks';
 import { FindSong } from './FindSong';
 import { useMenu } from './Menu';
 import { shape, useWork } from './look';
@@ -26,15 +27,17 @@ interface BuildHeadProps {
   /** On a small screen, the ways out have their own page. */
   page: 'set' | 'after';
   inSet: ReadonlySet<TrackId>;
+  /** Links from files that wait for an answer. */
+  offers: number;
   onShow: (mode: Mode, page: 'set' | 'after') => void;
   onDeadEnd: () => void;
   onSong: (id: TrackId, isNew: boolean) => void;
-  menu: { order: () => void; draft: () => void; copy: () => void; phase: () => void; clear: () => void };
+  menu: { order: () => void; draft: () => void; copy: () => void; phase: () => void; clear: () => void; links: () => void };
   /** The button for the live mode. */
   children: ReactNode;
 }
 
-export function BuildHead({ songs, length, toHear, isMain, deadEnds, mode, page, inSet, onShow, onDeadEnd, onSong, menu, children }: BuildHeadProps) {
+export function BuildHead({ songs, length, toHear, isMain, deadEnds, mode, page, inSet, offers, onShow, onDeadEnd, onSong, menu, children }: BuildHeadProps) {
   const [open, openMenu] = useMenu();
   const shaping = useWork((w) => w.shaping);
   const toCheck = useStore((s) => openSongs(s).length);
@@ -61,6 +64,7 @@ export function BuildHead({ songs, length, toHear, isMain, deadEnds, mode, page,
             { label: 'Put in a good order', icon: IconArrowsSort, disabled: songs < 3, run: menu.order },
             { label: 'Draft a new set', icon: IconWand, run: menu.draft },
             { label: toCheck ? `Check the sections of ${count(toCheck, 'song')}` : 'All songs are checked', icon: IconListCheck, disabled: !toCheck, run: checkSet },
+            ...(offers ? [{ label: offersText(offers), icon: IconLink, run: menu.links }] : []),
             { label: 'Copy the track list', icon: IconClipboardText, run: menu.copy },
             { label: 'Add a phase', icon: IconPlus, run: menu.phase },
             { label: 'Remove all songs', icon: IconTrash, run: menu.clear },

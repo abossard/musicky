@@ -1,15 +1,17 @@
 import { IconCheck, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus } from '@tabler/icons-react';
-import { memo, useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { bpmText } from '../../../core/bars';
 import { describeFit, type Fit } from '../../../core/fit';
-import type { Track, TrackId } from '../../../core/types';
+import type { PadRow, Track, TrackId } from '../../../core/types';
 import { Canvas } from '../../Canvas';
 import { Cover } from '../../Cover';
 import { hasKeyFocus, isWriting } from '../../focus';
 import { player, usePlaying } from '../../player';
 import { act, load, useStore } from '../../store';
 import { drawStrip } from '../../wave';
+import { Chips } from './Chips';
 import type { Sorted } from './find';
+import { lineStore, useLine } from './line';
 import { watchLongPress } from './longPress';
 import { VirtualList } from './VirtualList';
 
@@ -26,6 +28,9 @@ interface Props {
   onPress(track: Track): void;
   onAdd(tracks: Track[]): void;
   onPoint(track: TrackId | null): void;
+  pad: PadRow[];
+  /** While the pad is open: Up and Down play the new line at once. */
+  onStep?(track: Track): void;
 }
 
 const ROW_HEIGHT = 58;
@@ -37,7 +42,7 @@ const rowId = (id: TrackId) => `track-${id}`;
 const idUnder = (target: EventTarget | null) => (target as Element).closest<HTMLElement>('[data-track]')?.dataset.track;
 
 /** The tracks as a list. The arrow keys work in the full view, not only when the list has the focus. */
-export function Results({ found, fits, notesUnplaced, selected, onSelect, onChoose, onPress, onAdd, onPoint }: Props) {
+export function Results({ found, fits, notesUnplaced, selected, onSelect, onChoose, onPress, onAdd, onPoint, pad, onStep }: Props) {
   const set = useStore((s) => s.session.state.set);
   const current = useStore((s) => s.current);
   const playing = usePlaying();
@@ -46,11 +51,11 @@ export function Results({ found, fits, notesUnplaced, selected, onSelect, onChoo
   const placeOnScreen = (index: number) => (index < 0 ? null : { top: index * height, height });
   const [reveal, setReveal] = useState(() => (lastCurrent === undefined || current === lastCurrent ? null : placeOnScreen(place(current))));
   /** The row for the keys. It goes to the track in the deck, but it can be ahead while the person holds an arrow key. */
-  const [cursor, setCursor] = useState(current);
+  const cursor = useLine();
+  useLayoutEffect(() => lineStore.set(current), [current]);
   const [seen, setSeen] = useState(current);
   if (seen !== current) {
     setSeen(current);
-    setCursor(current);
     setReveal(placeOnScreen(place(current)));
   }
   const anchor = useRef<TrackId | null>(null);
@@ -63,17 +68,19 @@ export function Results({ found, fits, notesUnplaced, selected, onSelect, onChoo
     onSelect(found.slice(Math.min(from, to), Math.max(from, to) + 1).map((t) => t.id));
   }
 
-  function step(by: number, range: boolean) {
-    const at = place(cursor);
+  function step(by: number, range: boolean, repeat: boolean) {
+    const at = place(lineStore.get());
     const index = at < 0 ? 0 : Math.max(0, Math.min(found.length - 1, at + by));
     const track = found[index];
     if (range) selectRange(index);
     else anchor.current = track.id;
-    setCursor(track.id);
+    lineStore.set(track.id);
     setReveal(placeOnScreen(index));
-    // The deck and the sound follow when the person rests on a track.
     clearTimeout(rest.current);
+    if (onStep && !repeat) return onStep(track);
+    // The deck and the sound follow when the person rests on a track.
     rest.current = window.setTimeout(() => {
+      if (onStep) return onStep(track);
       const { playing: sounds, mode } = player.state();
       if (sounds && mode === 'drops') return player.skipTo(track);
       load(track.id);
@@ -84,8 +91,8 @@ export function Results({ found, fits, notesUnplaced, selected, onSelect, onChoo
   const onKey = (event: KeyboardEvent) => {
     if (isWriting(event.target) || !found.length) return;
     const command = event.metaKey || event.ctrlKey;
-    if (event.key === 'ArrowDown') step(1, event.shiftKey);
-    else if (event.key === 'ArrowUp') step(-1, event.shiftKey);
+    if (event.key === 'ArrowDown') step(1, event.shiftKey, event.repeat);
+    else if (event.key === 'ArrowUp') step(-1, event.shiftKey, event.repeat);
     else if (event.key === 'Enter' && cursor && place(cursor) >= 0) {
       if (event.repeat || hasKeyFocus(event.target as Element)) return;
       onAdd(found.filter((t) => (selected.has(cursor) ? selected.has(t.id) : t.id === cursor)));
@@ -126,6 +133,7 @@ export function Results({ found, fits, notesUnplaced, selected, onSelect, onChoo
     if (event.shiftKey) return selectRange(place(track.id));
     anchor.current = track.id;
     if (event.metaKey || event.ctrlKey) return onChoose(track.id);
+    lineStore.set(track.id);
     // The second click of a double click must not stop the sound.
     if (event.detail < 2) onPress(track);
   };
@@ -159,6 +167,7 @@ export function Results({ found, fits, notesUnplaced, selected, onSelect, onChoo
             selected={selected.has(track.id)}
             inSet={inSet.has(track.id)}
             sounds={playing.playing && playing.id === track.id}
+            pad={pad}
             note={track.missing ? 'The file is not at its place. ' : notesUnplaced && track.x == null ? 'Not on the map yet. ' : ''}
           />
         )}
@@ -177,9 +186,10 @@ interface RowProps {
   inSet: boolean;
   sounds: boolean;
   note: string;
+  pad: PadRow[];
 }
 
-const Row = memo(function Row({ track, top, height, fit, active, selected, inSet, sounds, note }: RowProps) {
+const Row = memo(function Row({ track, top, height, fit, active, selected, inSet, sounds, note, pad }: RowProps) {
   const draw = useCallback((canvas: HTMLCanvasElement) => drawStrip(canvas, track), [track]);
   const settled = useSettled();
   return (
@@ -199,7 +209,10 @@ const Row = memo(function Row({ track, top, height, fit, active, selected, inSet
       </span>
       <span className="result-name">
         <span className="cut" title={track.title}>{track.title}</span>
-        <small className="cut">{note}{track.artist || 'Artist unknown'}</small>
+        <small className="result-sub">
+          <em className="cut">{note}{track.artist || 'Artist unknown'}</em>
+          <Chips words={track.tags} pad={pad} />
+        </small>
       </span>
       <Canvas className="result-strip" draw={draw} aria-hidden="true" />
       <span className="result-facts">

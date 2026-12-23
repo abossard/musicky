@@ -1,17 +1,19 @@
 import { IconPlayerStopFilled } from '@tabler/icons-react';
+import type { ReactNode } from 'react';
 import type { JobStatus } from '../../../core/types';
 import { api } from '../../api';
 import { attempt } from '../../notice';
 import './JobProgress.css';
 
 /** What a job does now, or how it ended. */
-export function JobProgress({ job, title }: { job: JobStatus; title: string }) {
+export function JobProgress({ job, title, action }: { job: JobStatus; title: string; action?: ReactNode }) {
   const percent = job.progress == null ? null : Math.round(job.progress * 100);
   return (
     <section className="job" aria-label={title} data-failed={job.failed}>
       <div className="job-head">
         <strong>{title}</strong>
         <span className="cut" role="status" title={job.message}>{job.message}</span>
+        {action}
         {job.running && (
           <button onClick={() => void attempt(api.stopJob)}>
             <IconPlayerStopFilled size={18} />

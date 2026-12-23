@@ -2,16 +2,26 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'rea
 import type { Fit } from '../../../core/fit';
 import { inScope } from '../../../core/session';
 import { withoutCopies } from '../../../core/songs';
+import { matchesWords } from '../../../core/tags';
 import type { Track, TrackId } from '../../../core/types';
 import { useArtists } from '../../artist/useArtists';
 import { act, goTo, useStore } from '../../store';
+import { usePad } from '../../toggleTag';
+import { startSoundOnOpen } from './padStart';
 import { genresOf, matcher, sortTracks, tagsOf, type Sort } from './find';
 import type { Measure } from './tone';
 
 /** What the person looks for, and how the result looks. */
 export interface Search {
   text: string;
+  /** The words and genres that the tracks must have. */
   tags: string[];
+  /** The words and genres that the tracks must not have. */
+  without: string[];
+  /** Show only tracks that have no tag. */
+  noTag: boolean;
+  /** The tag pad is open. */
+  pad: boolean;
   /** Show only the tracks of this artist, by any spelling of the name. */
   artist: string | null;
   /** Show only tracks without a place on the map. */
@@ -36,7 +46,9 @@ export interface Result {
   genres: { tag: string; count: number }[];
   /** The number of tracks without a place on the map. */
   unplaced: number;
-  /** The tracks that match, in the order of the sort. */
+  /** The number of tracks without a tag. */
+  untagged: number;
+  /** The tracks that match, in the order of the sort. While the pad is open, the list stays as it is until a filter changes. */
   found: Track[];
   /** The same tracks, for a fast test. */
   shown: ReadonlySet<TrackId>;
@@ -45,17 +57,26 @@ export interface Result {
   after: Track | null;
 }
 
-const ALL = { text: '', tags: [], artist: null, unplaced: false };
-const START: Search = { ...ALL, sort: 'name', after: null, measure: 'energy', filterOpen: false };
+const ALL = { text: '', tags: [], without: [], noTag: false, artist: null, unplaced: false };
+const START: Search = { ...ALL, pad: false, sort: 'name', after: null, measure: 'energy', filterOpen: false };
 const KEY = 'musicky.explore';
 const NEWS = 'musicky:search';
 const saved = (): Search => ({ ...START, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') });
 
-/** Opens Explore with all tracks of this artist, and nothing else. */
-export function showArtist(artist: string) {
-  localStorage.setItem(KEY, JSON.stringify({ ...saved(), ...ALL, artist }));
+/** Opens Explore with a new search, and nothing of the old filters. */
+function show(wish: Partial<Search>) {
+  localStorage.setItem(KEY, JSON.stringify({ ...saved(), ...ALL, ...wish }));
   dispatchEvent(new Event(NEWS));
   goTo('explore');
+}
+
+/** All tracks of this artist. */
+export const showArtist = (artist: string) => show({ artist });
+
+/** The tracks that wait for a tag, with the pad open. */
+export function showUntagged() {
+  startSoundOnOpen();
+  show({ noTag: true, pad: true });
 }
 
 /** The search stays the same after a different step and after a restart. Filters for things that are gone have no effect. `showAll` keeps the text when it finds something. */
@@ -85,7 +106,12 @@ export function useSearch() {
 
   const { sort } = wanted;
   const unplaced = wanted.unplaced && unplacedCount > 0;
-  const tags = useMemo(() => wanted.tags.filter((tag) => [...allTags, ...genres].some((known) => known.tag === tag)), [wanted.tags, allTags, genres]);
+  const untagged = useMemo(() => inFolders.filter((t) => !t.tags.length).length, [inFolders]);
+  const known = useMemo(() => new Set([...allTags, ...genres].map((t) => t.tag)), [allTags, genres]);
+  const tags = useMemo(() => wanted.tags.filter((tag) => known.has(tag)), [wanted.tags, known]);
+  const without = useMemo(() => wanted.without.filter((tag) => known.has(tag)), [wanted.without, known]);
+  const { noTag } = wanted;
+  const pad = usePad();
   const after = byId.get(wanted.after ?? '') ?? null;
   const artists = useArtists();
   const artist = (wanted.artist && artists.find(wanted.artist)) || null;
@@ -94,17 +120,26 @@ export function useSearch() {
   const sorted = useMemo(() => sortTracks(inFolders, sort, after, setTracks), [inFolders, sort, after, setTracks]);
   // The text field shows each key at once. The result follows when the browser has time.
   const text = useDeferredValue(wanted.text);
-  const shown = useMemo(() => {
-    const matches = matcher(text, tags);
+  const matching = useMemo(() => {
+    const matches = matcher(text);
     const ofArtist = artist && new Set(artist.songs.map((song) => song.track.id));
-    return new Set(inFolders.filter((t) => (!ofArtist || ofArtist.has(t.id)) && (!unplaced || t.x == null) && matches(t)).map((t) => t.id));
-  }, [inFolders, text, tags, artist, unplaced]);
-  const found = useMemo(() => sorted.tracks.filter((t) => shown.has(t.id)), [sorted, shown]);
+    return sorted.tracks.filter(
+      (t) => (!ofArtist || ofArtist.has(t.id)) && (!unplaced || t.x == null) && (!noTag || !t.tags.length) && matchesWords(t, { words: tags, without }, pad) && matches(t),
+    );
+  }, [sorted, text, tags, without, noTag, pad, artist, unplaced]);
 
-  const hidden = useMemo(() => songs.everywhere.filter(matcher(text, [])).length - found.length, [songs, text, found]);
+  // While the person gives tags, no track goes away or jumps: the list is new only when they change what they look for.
+  const asked = JSON.stringify([text, tags, without, noTag, artist?.name, unplaced, sort, scope, after?.id]);
+  const [held, setHeld] = useState<{ asked: string; ids: TrackId[] } | null>(null);
+  if (wanted.pad && held?.asked !== asked) setHeld({ asked, ids: matching.map((t) => t.id) });
+  if (!wanted.pad && held) setHeld(null);
+  const found = useMemo(() => (held ? held.ids.flatMap((id) => byId.get(id) ?? []) : matching), [held, matching, byId]);
+  const shown = useMemo(() => new Set(found.map((t) => t.id)), [found]);
 
-  const search: Search = { ...wanted, artist: artist?.name ?? null, unplaced, tags };
-  const result: Result = { inFolders, folders: scope, hidden, tags: allTags, genres, unplaced: unplacedCount, found, shown, fits: sorted.fits, after };
+  const hidden = useMemo(() => songs.everywhere.filter(matcher(text)).length - found.length, [songs, text, found]);
+
+  const search: Search = { ...wanted, artist: artist?.name ?? null, unplaced, tags, without };
+  const result: Result = { inFolders, folders: scope, hidden, tags: allTags, genres, unplaced: unplacedCount, untagged, found, shown, fits: sorted.fits, after };
   const showAll = () => {
     change({ ...ALL, text: hidden ? wanted.text : '' });
     if (scope.length) act({ type: 'scope', folders: [] });

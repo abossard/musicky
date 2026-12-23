@@ -69,12 +69,12 @@ Sound groups are gone from all parts, also from the hidden tag. Old data with gr
 
 | Step | State |
 |---|---|
-| 1. No automatic groups. Links from files are offers | done, the screen for the links is open |
-| 2. The pad, rows, words on the lines, the same words in the deck | |
-| 3. "No tag", "Without", rows in the filters, rename, join, remove | |
+| 1. No automatic groups. Links from files are offers | done |
+| 2. The pad, rows, words on the lines, the same words in the deck | done |
+| 3. "No tag", "Without", rows in the filters, rename, join, remove | done |
 | 4. "Sounds like" and "Suggest a group" | |
 | 5. Words, stars and play counts from VirtualDJ | |
-| 6. Export of tags outside the set | |
+| 6. Export of tags outside the set | done |
 
 ## Where the ideas come from
 

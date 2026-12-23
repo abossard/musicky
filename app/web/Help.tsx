@@ -56,6 +56,10 @@ const IN_DECK: { title: string; list: KeyHint[] }[] = [
 const GESTURES = [
   ['Tap a track', 'Play its drop. A second tap stops it.'],
   ['Hold a track', 'Choose it. Hold more tracks to choose them too.'],
+  ['Tap a word in the tag pad', 'Give it to the track, or take it away'],
+  ['Hold a word in the tag pad', 'Rename it, clear its place, or remove it'],
+  ['Hold the name of a row in the tag pad', 'Rename the row'],
+  ['Hold a word in the filters', 'Show the tracks without it'],
   ['One finger on the map', 'Move it'],
   ['Two fingers on the map', 'Zoom in and out'],
   ['Double tap on the map', 'Zoom in on this place'],

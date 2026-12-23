@@ -16,6 +16,8 @@ Choose your music folders, also in different places, and take out what you do no
 
 Similar tracks are near each other on the map. Click a dot, and you hear its drop. Press **Play the drops** and listen to the tracks, one drop after the other, on the beat. Draw a line around the tracks that you like, and add them to your set.
 
+Press **T** to give the tracks your own words. Fifteen words sit on fixed keys in three rows, and you go to the next song with the arrow keys and hear its drop. The list and the filters show the words.
+
 ### 3. Check
 
 Musicky asks short questions about places where it is not sure. You listen, and you answer with one key. Your answers make the analysis better, and Musicky shows you how often it is right.
@@ -39,7 +41,7 @@ A set does not have to be one straight list. Musicky shows it as a river: the ph
 
 ### 5. Export
 
-You see each change before Musicky writes it, also what you changed yourself. VirtualDJ gets a cue for each important section, a list with your route, and a second list with the songs that are aside. When you corrected a beat grid, Musicky can write it to VirtualDJ too.
+You see each change before Musicky writes it, also what you changed yourself. VirtualDJ gets a cue for each important section, a list with your route, and a second list with the songs that are aside. When you corrected a beat grid, Musicky can write it to VirtualDJ too. Changed tags of songs that are not in your set go into their files as well.
 
 The analysis, your edits and your links go into a hidden tag in each MP3 file. So they stay with the file, and Musicky on a different computer can read them.
 

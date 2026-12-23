@@ -1,7 +1,10 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import Database from 'better-sqlite3';
+import { join } from 'node:path';
+import { linkId, newLink, type Link } from '../../core/graph';
 import { routeOf } from '../../core/session';
 import type { OneAction } from '../../core/types';
-import { act, inSet, libraryOf, newSession, openStep, personOf, sessionOf, test } from './work';
+import { act, clearSongs, inSet, libraryOf, newSession, openStep, personOf, sessionOf, test } from './work';
 
 test.skip(({ isMobile }) => isMobile, 'The mouse and the keys of this test need a wide screen.');
 
@@ -114,4 +117,50 @@ test('play live: the route plays by itself, a way out comes at the next phrase, 
   await live.getByRole('button', { name: 'Stop' }).click();
   await live.getByRole('button', { name: 'Keep this way as the route' }).click();
   await expect.poll(async () => (await routeIds(request, id)).map(titleOf)).toEqual([titleOf(ids[0]), wanted]);
+});
+
+/** Offers come only from the hidden tags of a different library. So the test puts them into the database of the server, as the import does. */
+function offer(project: string, links: Link[]) {
+  const db = new Database(join('.work/e2e', project, 'home/musicky.db'));
+  db.transaction(() => {
+    const put = db.prepare("INSERT INTO person (part, key, value) VALUES ('offers', ?, ?)");
+    for (const link of links) put.run(linkId(link.from, link.to), JSON.stringify(link));
+    db.prepare('UPDATE person_version SET version = version + 1').run();
+  })();
+  db.close();
+}
+
+test('answer the links from the files of a different library', async ({ page, request }, { project }) => {
+  const { id } = await newSession(request, `Offers ${Date.now()}`);
+  const [a, b, c, d] = clearSongs((await libraryOf(request)).tracks);
+  await act(request, id, { type: 'add', ids: [a.id, b.id] });
+  offer(project.name, [{ ...newLink(a.id, b.id), rating: 3, note: 'after the break' }, newLink(b.id, c.id), newLink(c.id, d.id), newLink(a.id, 'not-in-the-library')]);
+  await openStep(page, id, 'build');
+
+  await page.getByRole('button', { name: 'More for this set' }).click();
+  await page.getByRole('menuitem', { name: 'Links from your files: 3' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Links from your files' });
+  const answers = dialog.getByRole('listitem');
+  await expect(answers).toHaveCount(3);
+  await answers.first().getByRole('button', { name: /^Hear / }).click();
+  await expect(answers.first().getByRole('button', { name: 'Stop' })).toBeVisible();
+
+  // Enter answers, and the focus goes to the next row.
+  await answers.first().getByRole('button', { name: /^Link / }).focus();
+  await page.keyboard.press('Enter');
+  await expect(answers).toHaveCount(2);
+  await expect(answers.first().getByRole('button', { name: /^Link / })).toBeFocused();
+  await dialog.getByRole('button', { name: 'Link all 2' }).click();
+  await expect(dialog.getByText('All answered.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).last().click();
+  await expect(page.getByText(/^Links from your files/)).toHaveCount(0);
+  await expect.poll(async () => (await linksOf(request)).length).toBe(3);
+
+  // One step back brings the two links of "Link all" as offers again.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByText('Links from your files: 2')).toBeVisible();
+  await page.getByRole('button', { name: 'Show', exact: true }).click();
+  await dialog.getByRole('button', { name: 'No to all' }).click();
+  await expect(dialog.getByText('All answered.')).toBeVisible();
+  expect((await personOf(request)).offers).toEqual({ [linkId(a.id, 'not-in-the-library')]: expect.anything() });
 });

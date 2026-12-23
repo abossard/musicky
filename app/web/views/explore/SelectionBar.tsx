@@ -1,6 +1,7 @@
 import { IconTag, IconX } from '@tabler/icons-react';
 import { useState } from 'react';
 import { count } from '../../../core/session';
+import { spellingOf } from '../../../core/tags';
 import type { Track } from '../../../core/types';
 import { useStore } from '../../store';
 import { toggleTag } from '../../toggleTag';
@@ -37,7 +38,7 @@ export function SelectionBar({ chosen, tags, only, onOnly, onAdd, onClear }: Pro
 function Tags({ chosen, tags }: { chosen: Track[]; tags: string[] }) {
   const [text, setText] = useState('');
   const ids = chosen.map((t) => t.id);
-  const name = text.trim().replace(/^#/, '');
+  const name = spellingOf(text, tags);
   return (
     <form
       className="tag-form"

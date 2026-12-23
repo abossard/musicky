@@ -34,11 +34,9 @@ describe('search', () => {
     ['warm 8A 125-126', 1],
     ['bangers', 1],
     ['nothing', 0],
-  ])('"%s" finds %d', (text, count) => expect(tracks.filter(matcher(text, [])).length).toBe(count));
+  ])('"%s" finds %d', (text, count) => expect(tracks.filter(matcher(text)).length).toBe(count));
 
-  test('a tag or a genre limits the result, and the tags in use are known', () => {
-    expect(tracks.filter(matcher('', ['Tech House'])).map((t) => t.title)).toEqual(['Cola']);
-    expect(tracks.filter(matcher('', ['Warm up'])).map((t) => t.artist)).toEqual(['Beyoncé']);
+  test('the tags in use are known', () => {
     expect(tagsOf([...tracks, track('x', { tags: ['dark', 'Warm up'] })])).toEqual([{ tag: 'Warm up', count: 2 }, { tag: 'dark', count: 1 }]);
   });
 });

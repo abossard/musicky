@@ -1,5 +1,5 @@
 import { IconPlayerPlayFilled } from '@tabler/icons-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { graphOf } from '../../core/graph';
 import { lengthOf, timesOf } from '../../core/route';
 import { count, routeOf } from '../../core/session';
@@ -15,6 +15,7 @@ import { changesToCheck, inGoodOrder } from './build/arrange';
 import { BuildHead, type Mode } from './build/BuildHead';
 import { DraftForm } from './build/DraftForm';
 import { EmptySet } from './build/EmptySet';
+import { OfferDialog, OfferLine, useOffers } from './build/FileLinks';
 import { ListView } from './build/ListView';
 import { focusOn, goToSong, useWork } from './build/look';
 import { keepFor, useLive } from './build/live/live';
@@ -37,13 +38,22 @@ import { WaysPanel } from './build/ways/WaysPanel';
 
 export function Build() {
   const empty = useStore((s) => !s.session.state.set.length);
-  return empty ? <EmptySet /> : <SetWork />;
+  const offers = useOffers();
+  const [answering, setAnswering] = useState(false);
+  const show = () => setAnswering(true);
+  const line = <OfferLine offers={offers.length} onShow={show} />;
+  return (
+    <>
+      {empty ? <EmptySet notice={line} /> : <SetWork notice={line} offers={offers.length} onOffers={show} />}
+      {answering && <OfferDialog offers={offers} onClose={() => setAnswering(false)} />}
+    </>
+  );
 }
 
 const MODE_KEY = 'musicky.build.mode';
 const modeAtStart = (): Mode => (localStorage.getItem(MODE_KEY) === 'list' ? 'list' : 'river');
 
-function SetWork() {
+function SetWork({ notice, offers, onOffers }: { notice: ReactNode; offers: number; onOffers: () => void }) {
   const { id, state } = useStore((s) => s.session);
   const byId = useStore((s) => s.byId);
   const graph = useStore((s) => s.graph);
@@ -111,16 +121,18 @@ function SetWork() {
         mode={mode}
         page={page}
         inSet={inSet}
+        offers={offers}
         onShow={show}
         onDeadEnd={nextEnd}
         onSong={(id, isNew) => {
           if (isNew) addSong(id, after?.id);
           goToSong(id);
         }}
-        menu={{ order: putInGoodOrder, draft: () => setDrafting(true), copy: () => void attempt(copyList), phase: () => { show('list', 'set'); setNaming({ at: state.phases.length }); }, clear: () => act({ type: 'replaceSet', set: [] }) }}
+        menu={{ order: putInGoodOrder, draft: () => setDrafting(true), copy: () => void attempt(copyList), phase: () => { show('list', 'set'); setNaming({ at: state.phases.length }); }, clear: () => act({ type: 'replaceSet', set: [] }), links: onOffers }}
       >
         <button className={isFree && !toHear ? 'go build-live' : 'build-live'} aria-label="Play live" title="Play the route by itself" disabled={!stops.length || live === 'on'} onClick={playLive}><IconPlayerPlayFilled size={18} /><span className="word">Play live</span></button>
       </BuildHead>
+      {notice}
       {isPile && live === 'off' ? (
         <div className="build-pile">
           <p>All songs are in <strong>{first.phase}</strong>. Musicky can put them into all phases, in an order that fits.</p>

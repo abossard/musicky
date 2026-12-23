@@ -1,4 +1,4 @@
-.view.build { display: grid; grid-template-rows: auto auto minmax(0, 1fr); padding: 0; overflow: hidden; }
+.view.build { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); padding: 0; overflow: hidden; }
 .build-head { display: flex; align-items: center; gap: 8px 12px; min-height: 56px; padding: 8px var(--gutter); border-bottom: 1px solid var(--line); }
 .build-head > * { flex: none; }
 .build-count { white-space: nowrap; }
@@ -11,7 +11,7 @@
 .build-pile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 8px var(--gutter); background: var(--raised); border-bottom: 1px solid var(--line); }
 .build-pile strong { text-transform: capitalize; }
 
-.build-body { grid-row: 3; display: grid; min-height: 0; grid-template-columns: minmax(0, 1fr); }
+.build-body { grid-row: 4; display: grid; min-height: 0; grid-template-columns: minmax(0, 1fr); }
 .build-body[data-side] { grid-template-columns: minmax(0, 1fr) 420px; }
 .build-body > * { min-height: 0; }
 .build-body > .ways, .build-body > .route-panel { padding: 14px var(--gutter) 0; border-left: 1px solid var(--line); background: var(--panel); }

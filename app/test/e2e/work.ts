@@ -1,5 +1,6 @@
 import { expect, test as base, type APIRequestContext, type Page } from '@playwright/test';
 import { songName } from '../../core/songs';
+import { padOf } from '../../core/tags';
 import type { Action, Library, OneAction, PersonLayer, Session, Track } from '../../core/types';
 import { noRealMusic } from '../fixtures/real-library';
 
@@ -18,12 +19,15 @@ export const test = base.extend<{ music: void }>({
 export const personOf = async (request: APIRequestContext) => ((await (await request.get('/api/person')).json()) as PersonLayer).person;
 /** Edits, links, tags and pictures are for all sessions. So each test starts without the ones of a test before it, also when that test failed. */
 async function forgetPerson(request: APIRequestContext) {
-  const { edits, links, tags, covers } = await personOf(request);
+  const { edits, links, tags, covers, offers, pad } = await personOf(request);
   const [edited, tagged, covered] = [edits, tags, covers].map(Object.keys);
+  const offered = Object.keys(offers);
   const actions: OneAction[] = [
+    ...(offered.length ? [{ type: 'answerOffers' as const, ids: offered, link: false }] : []),
     ...Object.values(links).map(({ from, to }): OneAction => ({ type: 'unlink', from, to })),
     ...(edited.length ? [{ type: 'edit' as const, edits: Object.fromEntries(edited.map((id) => [id, null])) }] : []),
     ...(tagged.length ? [{ type: 'resetTags' as const, ids: tagged }] : []),
+    ...Object.keys(pad).map(Number).map((row): OneAction => ({ type: 'padRow', row, to: padOf({ pad: {} })[row] })),
     ...(covered.length ? [{ type: 'cover' as const, ids: covered, from: 'artwork' as const }] : []),
   ];
   if (actions.length) await act(request, (await newSession(request, 'Start again')).id, { type: 'together', name: 'start again', actions });
