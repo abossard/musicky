@@ -15,6 +15,14 @@ async function find(page: Page, title: string) {
   await page.getByRole('searchbox', { name: 'Search' }).fill(title);
   return page.locator('.result', { hasText: title }).first();
 }
+/** A click anywhere on a row plays the track, also on the name of the artist. The name in the deck opens the page. */
+async function openArtistOf(page: Page, track: Track, name: string) {
+  await (await find(page, track.title)).getByText(track.artist).click();
+  const deck = page.getByRole('region', { name: 'Deck' });
+  await expect(deck).toContainText(track.title);
+  await deck.getByRole('button', { name: 'Stop', exact: true }).click();
+  await deck.getByRole('button', { name, exact: true }).click();
+}
 
 test('from a name to all tracks of the artist, to the set, and to the map', async ({ page, request, isMobile }) => {
   const { tracks } = await libraryOf(request);
@@ -32,12 +40,7 @@ test('from a name to all tracks of the artist, to the set, and to the map', asyn
   const other = artists.find(namesOf(own).find((text) => text !== written)!)!;
 
   await openStep(page, (await newSession(request, 'Artist test')).id, 'explore');
-  // A click anywhere on a row plays the track, also on the name. The name in the deck opens the page.
-  await (await find(page, own.title)).getByText(own.artist).click();
-  const deck = page.getByRole('region', { name: 'Deck' });
-  await expect(deck).toContainText(own.title);
-  await deck.getByRole('button', { name: 'Stop', exact: true }).click();
-  await deck.getByRole('button', { name: written, exact: true }).click();
+  await openArtistOf(page, own, written);
   const artist = page_(page, name);
   await expect(artist).toContainText(`${songs.length} tracks`);
   await expect(artist.locator('.artist-song-play')).toHaveCount(songs.length);
@@ -89,7 +92,7 @@ test('pictures and texts come after a yes, and the picture of the file can come 
   const [credit] = artists.creditsOf(track);
   const { name } = artists.find(credit.name)!;
   await openStep(page, (await newSession(request, 'Online test')).id, 'explore');
-  await (await find(page, track.title)).getByRole('button', { name: credit.name, exact: true }).click();
+  await openArtistOf(page, track, credit.name);
   const artist = page_(page, name);
   await expect(artist).toContainText('Musicky does not ask for pictures and texts.');
   await artist.getByRole('button', { name: 'Turn on' }).click();
