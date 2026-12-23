@@ -32,7 +32,7 @@ test('the plan says what the person changed, the write puts it into the files an
   await page.getByRole('dialog').getByRole('button', { name: 'Write 3 tracks' }).click();
   await expect(page.getByText(/^3 tracks written\. Now open VirtualDJ/)).toContainText(`aside are in “${session.name}, more”`, { timeout: WRITE });
   await expect(line(first.title)).toContainText('Up to date');
-  expect(await tagOf()).toMatchObject({ musicky: 2, id: first.id, phase: 'peak', from: { grid: 'person', sections: 'person' }, links: [{ to: second.id }] });
+  expect(await tagOf()).toMatchObject({ musicky: 3, id: first.id, phase: 'peak', from: { grid: 'person', sections: 'person' }, links: [{ to: second.id }] });
 
   await page.getByRole('button', { name: 'Undo this write' }).first().click();
   await page.getByRole('dialog').getByRole('button', { name: 'Undo this write' }).click();

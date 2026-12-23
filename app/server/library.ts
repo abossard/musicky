@@ -46,8 +46,8 @@ function oneAtATime(work: () => Promise<void>): () => Promise<void> {
   };
 }
 
-/** `withArtwork` can give the tracks a better picture than the one in the file. */
-export function createLibrary(db: Database, config: Config, events: Events, sources = createLibrarySources(config), withArtwork = (tracks: Track[]) => tracks): LibraryStore {
+/** `complete` adds what other modules know about the tracks: a better picture than the one in the file, and the corrections from other programs. */
+export function createLibrary(db: Database, config: Config, events: Events, sources = createLibrarySources(config), complete = (tracks: Track[]) => tracks): LibraryStore {
   const allRows = db.prepare<[], { id: TrackId; path: string; row: string; stamp: string }>('SELECT id, path, row, stamp FROM tracks');
   const oneRow = db.prepare<[TrackId], { path: string; analysis: Buffer }>('SELECT path, analysis FROM tracks WHERE id = ?');
   const putRow = db.prepare('INSERT OR REPLACE INTO tracks (id, path, row, analysis, stamp) VALUES (?, ?, ?, ?, ?)');
@@ -90,7 +90,7 @@ export function createLibrary(db: Database, config: Config, events: Events, sour
     const rows = rowsById();
     const tracks = files.filter((f) => rows.has(f.id)).map((f) => ({ ...f, row: JSON.parse(rows.get(f.id)!.row) as TrackRow }));
     const composed = composeLibrary(tracks, around);
-    const next = { ...composed, tracks: withArtwork(composed.tracks) };
+    const next = { ...composed, tracks: complete(composed.tracks) };
     const version = createHash('sha1').update(JSON.stringify([next, seen, files.map((f) => f.stamp)])).digest('hex').slice(0, 12);
     if (version === library.version) return;
     songs = around.songs;

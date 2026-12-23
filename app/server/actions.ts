@@ -1,4 +1,5 @@
 import { MOST_BARS } from '../core/change';
+import type { Part } from '../core/edits';
 import { LABELS, type Action, type SessionState } from '../core/types';
 
 type Check = (value: unknown) => boolean;
@@ -27,7 +28,7 @@ const state = shape({ scope: names, phases: list(text, 1), set, targets, wish })
 const seconds = between(-10, 24 * 3600);
 const edit = shape({
   grid: optional(shape({ source: oneOf('virtualdj', 'person'), bpm: between(20, 400), period: between(0.1, 5), firstDownbeat: seconds })),
-  sections: optional(list(shape({ label: oneOf(...LABELS), at: seconds }), 1)),
+  sections: optional(list((v) => shape({ label: oneOf(...LABELS), start: seconds, end: seconds })(v) && (v as Part).start < (v as Part).end, 1)),
 });
 const link = shape({ from: text, to: text, out: orNull(seconds), in: orNull(seconds), bars: optional(between(1, MOST_BARS)), rating: oneOf(1, 2, 3), note: (v) => typeof v === 'string' && v.length <= 1000 });
 
@@ -50,6 +51,7 @@ const ACTIONS: Record<Action['type'], Check> = {
   unlink: shape({ from: text, to: text }),
   resetTags: shape({ ids }),
   cover: shape({ ids, from: oneOf('file', 'artwork') }),
+  order: shape({ orders: map(orNull(list(text, 1)), 1) }),
   tag: shape({ ids, tag: text, on: flag, before: map(names) }),
   renameGroup: shape({ group: whole, name: text }),
   mergeGroup: shape({ from: whole, into: whole }),

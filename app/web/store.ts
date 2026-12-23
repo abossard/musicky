@@ -56,8 +56,8 @@ function update(change: Partial<State>) {
 function derive(next: State, { library, person, tracks }: State) {
   const isNewLibrary = next.library !== library;
   if (isNewLibrary) sources = new Map(next.library.tracks.map((t) => [t.id, t]));
-  const { edits, tags, covers, groups, links } = next.person;
-  if (isNewLibrary || edits !== person?.edits || tags !== person.tags || covers !== person.covers || groups !== person.groups) {
+  const { edits, orders, tags, covers, groups, links } = next.person;
+  if (isNewLibrary || edits !== person?.edits || orders !== person.orders || tags !== person.tags || covers !== person.covers || groups !== person.groups) {
     const shown = next.library.tracks.map((t) => shownTrack(t, next.person));
     if (isNewLibrary || shown.some((t, i) => t !== tracks[i])) {
       next.tracks = shown;

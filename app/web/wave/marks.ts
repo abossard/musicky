@@ -1,4 +1,5 @@
 import { barAt, barLength, barTime, clock } from '../../core/bars';
+import { OWN, sourceName } from '../../core/edits';
 import type { Grid, Section, Track } from '../../core/types';
 import type { Difference } from './compare';
 import { DIM, FONT, GROUND, INK, mix, SECTION, STEM, STRONG, WARNING } from './look';
@@ -93,7 +94,8 @@ export function drawGround(g: Context, scale: Scale, track: Track, share: number
 /** The words after the name of a section: its length, and how sure its start is or what the person changed. */
 function notesOf(block: Block, grid: Grid, change: Difference['sections'][number], long: boolean): string[] {
   const { section } = block;
-  const by = change ? (change.label ? `was ${change.label}` : 'by you') : long && section.start > 0 && section.confidence != null ? `${section.confidence}%` : '';
+  const who = !section.by || section.by === OWN ? 'by you' : sourceName(section.by);
+  const by = change ? (change.label ? `was ${change.label}` : who) : section.by ? (section.by === OWN ? 'checked' : who) : long && section.start > 0 && section.confidence != null ? `${section.confidence}%` : '';
   const length = long ? plural(Math.round((block.to - Math.max(0, block.from)) / barLength(grid)), 'bar') : '';
   return [[length, by].filter(Boolean).join(', '), by].filter(Boolean);
 }

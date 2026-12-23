@@ -1,8 +1,10 @@
-import { IconArrowsSort, IconClipboardText, IconDots, IconHeadphones, IconPlus, IconRoute, IconTrash, IconWand } from '@tabler/icons-react';
+import { IconArrowsSort, IconClipboardText, IconDots, IconHeadphones, IconListCheck, IconPlus, IconRoute, IconTrash, IconWand } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { clock } from '../../../core/bars';
 import { count } from '../../../core/session';
 import type { TrackId } from '../../../core/types';
+import { checkSet, openSongs } from '../../deck/check';
+import { useStore } from '../../store';
 import { FindSong } from './FindSong';
 import { useMenu } from './Menu';
 import { shape, useWork } from './look';
@@ -35,6 +37,7 @@ interface BuildHeadProps {
 export function BuildHead({ songs, length, toHear, isMain, deadEnds, mode, page, inSet, onShow, onDeadEnd, onSong, menu, children }: BuildHeadProps) {
   const [open, openMenu] = useMenu();
   const shaping = useWork((w) => w.shaping);
+  const toCheck = useStore((s) => openSongs(s).length);
   return (
     <div className="build-head">
       <span className="dim build-count" role="status">{count(songs, 'song')}, {clock(length)}</span>
@@ -57,6 +60,7 @@ export function BuildHead({ songs, length, toHear, isMain, deadEnds, mode, page,
           openMenu(event.currentTarget, [
             { label: 'Put in a good order', icon: IconArrowsSort, disabled: songs < 3, run: menu.order },
             { label: 'Draft a new set', icon: IconWand, run: menu.draft },
+            { label: toCheck ? `Check the sections of ${count(toCheck, 'song')}` : 'All songs are checked', icon: IconListCheck, disabled: !toCheck, run: checkSet },
             { label: 'Copy the track list', icon: IconClipboardText, run: menu.copy },
             { label: 'Add a phase', icon: IconPlus, run: menu.phase },
             { label: 'Remove all songs', icon: IconTrash, run: menu.clear },

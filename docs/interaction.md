@@ -44,11 +44,14 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 |---|---|
 | Move the start of a section | Drag it. It snaps to the bars, and the original stays in the picture. On a screen, hold it first. After the drop, the sound starts one bar before the new place |
 | Name a section, split it, join it | Click its name, or press E for the section at the playhead. It gets a frame and a row with buttons |
+| Say that a section is right | Press Y. The frame and the sound go to the next section. In the menu of Build, "Check the sections" goes through all songs of the set |
+| See who decides, and change it | Press O or the words "3 of 7 checked". Each source of the song has a row, and the first one counts most. The arrows change the order, for this song or for all songs. "Copy to Musicky" takes over the corrections of a different program |
 | Correct the beat grid | Press G or the button with the dots. Clicks on the beats tell the ear if the grid is correct. A drag in the detail moves all beats, and so do the keys Left and Right. Many presses are one step with undo |
 | Take the beat grid of VirtualDJ | The same row says how the two grids are different. Collect has a list of all tracks with a difference |
 
 - What has a frame or an open row takes the keys first. A press outside the deck or the key Escape ends it. So 1 to 5 name a section only while a section has a frame, and at all other moments they go to a step.
 - A changed value says "changed by you". One button brings back the original of the section, of the beat grid, or of the full track.
+- When a different program counts first in a song and the person corrects something in Musicky, Musicky takes over what the person sees, and then it counts first in this song. This is one step with undo.
 - A decision for the beat grid of Musicky against VirtualDJ stays. The track does not come back into the list.
 - Each change is one step with undo, also a change of many tracks.
 

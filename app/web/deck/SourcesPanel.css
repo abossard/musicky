@@ -1,0 +1,21 @@
+.sources { padding: 8px var(--gutter) 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.sources button { min-height: 34px; padding: 3px 10px; gap: 7px; }
+.sources button.icon { width: 34px; padding: 0; }
+.sources-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.sources-checked { color: var(--dim); }
+.sources ol { display: grid; grid-template-columns: auto auto minmax(120px, 1fr) minmax(0, max-content) auto; gap: 6px 12px; margin: 8px 0 0; padding: 0; list-style: none; }
+.sources li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 34px; }
+.sources li small { max-width: 340px; color: var(--dim); }
+.sources li[data-counts='false'] :is(strong, .sources-strip) { opacity: 0.45; }
+.sources-strip { position: relative; height: 22px; border-radius: var(--radius); background: var(--bg); overflow: hidden; }
+.sources-strip span { position: absolute; inset-block: 0; padding: 0 5px; border-right: 1px solid var(--panel); color: var(--bg); font-size: 13px; font-weight: 700; line-height: 22px; white-space: nowrap; overflow: hidden; }
+
+@media (pointer: coarse) {
+  .sources button { min-height: 44px; }
+  .sources button.icon { width: 44px; }
+}
+@media (max-width: 900px) {
+  .sources ol { grid-template-columns: auto auto minmax(0, 1fr) auto; }
+  .sources-strip { grid-column: 1 / -1; grid-row: 2; }
+  .sources li { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+}

@@ -4,10 +4,12 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { createAnalysis, registerAnalysis } from './analysis';
 import { registerArtists } from './artists';
 import { createArtwork } from './artwork';
+import type { TrackId } from '../core/types';
 import type { Config } from './config';
+import { createCorrections } from './corrections';
 import { createCovers } from './covers';
 import { openDatabase } from './database';
-import { registerEvents } from './events';
+import { registerEvents, type Events } from './events';
 import { createExporter, registerExport } from './export';
 import { createLibrary, registerLibrary } from './library';
 import { registerMedia } from './media';
@@ -31,15 +33,27 @@ export async function buildServer(config: Config): Promise<FastifyInstance> {
   const server = Fastify({ bodyLimit: 8 * 1024 * 1024 });
   guardLocal(server);
   const db = openDatabase(join(config.home, 'musicky.db'));
-  const events = registerEvents(server, () => [
+  const windows = registerEvents(server, () => [
     { type: 'library', version: library.read().version },
     { type: 'person', version: sessions.person().version, patch: null },
     { type: 'job', job: analysis.job() },
     artists.state(),
   ]);
+  /** Each news about the work of the person also goes to the other programs. */
+  const events: Events = {
+    send(event) {
+      windows.send(event);
+      if (event.type === 'person') void corrections.save(sessions.person().person.edits);
+    },
+  };
+  const songOf = (id: TrackId) => {
+    const track = library.read().tracks.find((t) => t.id === id);
+    return track ? { path: library.pathOf(id), seconds: track.duration } : null;
+  };
+  const corrections = createCorrections(config.home, songOf, () => void library.refresh().catch(() => {}));
   const online = createOnline(db, config);
   const artwork = createArtwork(online);
-  const library = createLibrary(db, config, events, undefined, artwork.apply);
+  const library = createLibrary(db, config, events, undefined, (tracks) => corrections.addTo(artwork.apply(tracks)));
   const sessions = createSessions(db);
   const analysis = createAnalysis(config, events, () => library.refresh().then(() => artists.search()));
   const exporter = createExporter(db, config, library, sessions);
@@ -56,10 +70,12 @@ export async function buildServer(config: Config): Promise<FastifyInstance> {
   registerExport(server, exporter);
   server.addHook('onClose', async () => {
     online.close();
+    corrections.close();
     await analysis.close();
     db.close();
   });
   server.addHook('onListen', async () => {
+    void imported.then(() => corrections.save(sessions.person().person.edits), () => {});
     void imported.then(artists.search, () => {});
     void imported.then(media.prepareCovers, () => {});
     // Without the Python part there is no list, and Collect says nothing about old analyses.

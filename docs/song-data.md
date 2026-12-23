@@ -33,6 +33,8 @@ This page says what a different program can read from Musicky about a song: what
 | `confidence` | percent. 50 means that the analysis does not know |
 | `bars.energy` | how loud each bar is, from 0 to 1 |
 
+The raw analysis in `../<id>.json` has more. Its `bars.levels` has one value for each bar, from 0 to 1, for `loud`, `kick`, `hihat`, `bass`, `instruments` and `vocal`. A value can be `NaN` in an old analysis with errors. Its bars are the bars of the file above. Its `schema` is `qlcplus-edm-analysis/1`.
+
 ## What a reader must know
 
 - **The beats are about 12 ms late**, and 0 to 25 ms for most songs. Musicky corrects this for each song when it reads the file. The file stays as it is, because QLC+ reads it.
@@ -45,9 +47,9 @@ This page says what a different program can read from Musicky about a song: what
 
 An MP3 file that Export wrote has an ID3 frame `GEOB` with the name `Musicky`. It holds compressed JSON (gzip) with the corrected grid, the corrected sections, the events and the energy. `musicky` is its version, now 2. The type is `HiddenTag` in `app/core/types.ts`.
 
-## Planned: correction tracks
+## Correction tracks
 
-Nothing of this part is built yet. `decisions/shared-phases.md` has the idea, the rules and the steps.
+Musicky writes and reads these files. `decisions/shared-phases.md` has the idea, the rules and the steps.
 
 - The corrections of a person are in `~/Library/Application Support/Musicky/corrections/<id>/`, not in the folder of the analysis, which Musicky can make again.
 - Each program writes only its own file there, `musicky.json` or `bossylights.json`, and reads both. It writes a new file and renames it over its old one. Both watch the folder.
@@ -56,25 +58,26 @@ Nothing of this part is built yet. `decisions/shared-phases.md` has the idea, th
 {
   "schema": "song-corrections/1",
   "program": "musicky",
+  "saved": "2026-12-23T07:31:00.000Z",
   "song": { "id": "0123456789abcdef", "audio": "...", "path": "/Music/Example.mp3", "seconds": 312.4 },
-  "grid": { "bpm": 124.0, "period": 0.483871, "first_downbeat": 0.5, "from": "person", "saved": "2026-12-23T07:30:00.000Z" },
-  "sections": [
-    { "start": 77.919, "end": 139.855, "label": "drop", "kind": "changed", "analyzer": "2.5.3", "saved": "2026-12-23T07:31:00.000Z" }
-  ]
+  "grid": { "bpm": 124.0, "period": 0.483871, "first_downbeat": 0.5 },
+  "sections": [{ "start": 77.919, "end": 139.855, "label": "drop" }]
 }
 ```
 
 | Field | Meaning |
 |---|---|
-| `song.audio` | the SHA-256 of the MPEG audio frames, without the tags and without a first Xing, Info or VBRI frame. It finds the song again after the file moved. It can be missing while the file is only in the cloud |
-| `grid` | missing when the person did not decide it here. `from` is `person`, `virtualdj` or `analysis` |
-| `sections` | only the parts that the person changed or confirmed |
+| `song.audio` | the SHA-256 of the MPEG audio frames: without the ID3v2, ID3v1 and APEv2 tags, without zero bytes after the first tag, and without a first frame that has the word Xing, Info or VBRI in its first 200 bytes. It finds the song again after the file moved. It is missing while the file is only in the cloud |
+| `grid` | missing when the person did not decide it in this program. `first_downbeat` can be any bar 1 of the song. The first bar is the bar 1 that is nearest to the first bar of the analysis, in the file |
+| `sections` | only the parts that the person changed or confirmed in this program, in order. They do not overlap |
 | `start`, `end` | seconds. The reader puts them on the nearest bar |
-| `label` | one of the five labels, or `none` |
-| `kind` | `changed` or `confirmed` |
-| `analyzer` | the version of the analysis that the person saw |
+| `label` | `intro`, `buildup`, `drop`, `breakdown` or `outro` |
 
-A program does not write when it finds a `schema` that it does not know.
+- A program can add its own fields. A reader ignores fields that it does not know.
+- A program does not read a file with a `schema` that it does not know, and it never writes the file of a different program.
+- When nothing is left of the corrections, the program deletes its file.
+- The order of the sources is not in these files. Each program has its own.
+- `song-corrections-examples.json` has examples: an analysis, the tracks in their order, and the result. Each program must calculate the same results.
 
 ## Not there yet
 

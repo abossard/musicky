@@ -1,13 +1,16 @@
-import { withEdit } from './edits';
+import { analysisOn, orderOf, sameSections, withEdit } from './edits';
 import { sameData } from './session';
-import type { GroupId, Person, SoundGroup, Track } from './types';
+import { ALL_SONGS, type GroupId, type Person, type SoundGroup, type Track } from './types';
 
 /* What the person sees: the source with their layer on top. */
 
 /** A part of a track that can have a different value than the source. */
 export type ChangedPart = 'grid' | 'sections' | 'tags' | 'cover' | 'group';
 
-type Layer = Pick<Person, 'edits' | 'tags' | 'covers' | 'groups'>;
+type Layer = Pick<Person, 'edits' | 'orders' | 'tags' | 'covers' | 'groups'>;
+
+/** The sources of the beat grid and the sections of this track, the first one counts most. */
+export const orderFor = (track: Track, { orders }: Pick<Person, 'orders'>): string[] => orderOf(track, orders[track.id] ?? orders[ALL_SONGS]);
 
 interface Shown {
   layer: readonly unknown[];
@@ -20,24 +23,29 @@ const known = new WeakMap<Track, Shown>();
 
 const UNCHANGED: readonly ChangedPart[] = [];
 
-function shown(source: Track, { edits, tags, covers, groups: { moves, merged } }: Layer): Shown {
+function shown(source: Track, person: Layer): Shown {
+  const { edits, orders, tags, covers, groups: { moves, merged } } = person;
   const edit = edits[source.id];
   const ownTags = tags[source.id];
   const group: GroupId | null = moves[source.id] ?? merged?.[source.group ?? NaN] ?? source.group;
   const ownCover = source.artwork && covers[source.id];
-  if (!edit && !ownTags && !ownCover && group === source.group) return { layer: [], track: source, changed: UNCHANGED };
-  const layer = [edit, ownTags, ownCover, group];
+  const order = orders[source.id] ?? orders[ALL_SONGS];
+  if (!edit && !order && !source.others && !ownTags && !ownCover && group === source.group) return { layer: [], track: source, changed: UNCHANGED };
+  const layer = [edit, order, ownTags, ownCover, group];
   const last = known.get(source);
   if (last?.layer.every((value, i) => value === layer[i])) return last;
   const hasTags = ownTags && !sameData(ownTags, source.tags);
   const changed: ChangedPart[] = [];
-  // The person can say that the grid of the analysis is correct. Then it is an edit, but it is not a change.
-  if (edit?.grid && (edit.grid.period !== source.grid.period || edit.grid.firstDownbeat !== source.grid.firstDownbeat)) changed.push('grid');
-  if (edit?.sections) changed.push('sections');
+  const corrected = withEdit(source, edit, orderFor(source, person));
+  // The person can say that the analysis is correct. Then it is a correction, but it is not a change.
+  if (corrected !== source) {
+    if (corrected.grid.period !== source.grid.period || corrected.grid.firstDownbeat !== source.grid.firstDownbeat) changed.push('grid');
+    if (!sameSections(corrected.sections, analysisOn(corrected.grid, source).sections)) changed.push('sections');
+  }
   if (hasTags) changed.push('tags');
   if (ownCover) changed.push('cover');
   if (group !== source.group) changed.push('group');
-  const track = changed.length ? { ...withEdit(source, edit), tags: hasTags ? ownTags : source.tags, cover: ownCover ? source.artwork!.file : source.cover, group } : source;
+  const track = corrected !== source || changed.length ? { ...corrected, tags: hasTags ? ownTags : source.tags, cover: ownCover ? source.artwork!.file : source.cover, group } : source;
   const next = { layer, track, changed };
   known.set(source, next);
   return next;

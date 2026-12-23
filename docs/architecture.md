@@ -20,6 +20,8 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 - An analysis works only on what the person chose. `app/core/folderChoice.ts` has the rule: a chosen folder means all in it, and a folder inside it can be out again. The server looks for the new files in the choice, and the job `analyze` gets only the folders where they are. `app/server/newFiles.ts` knows which files are new.
 - `analysis/src/edm_analysis/repair.py` has the one rule for an old analysis with errors: a bar has no level, more than 10 seconds of sound have no bars, or the beat grid does not fit the beats that the model heard. When the list `old.json` is missing, the server asks for it one time. The library reads it, and it becomes shorter with each new analysis.
 - The job `repair` makes these analyses again. `archive/analysis` keeps each old one. The answers of the person and all edits stay.
+- `app/core/edits.ts` puts the sources of a song on top of each other: for each bar, the first source in the order that says something counts. `docs/song-corrections-examples.json` has examples that other programs test too.
+- `app/server/corrections.ts` shares the corrections with other programs. It writes only the file of Musicky, as a copy of the database, and it watches the files of the others. `decisions/shared-phases.md` has the idea.
 - `speed.json` holds the seconds that one track needed in the last analysis. So the person knows the time before a new one starts.
 - `app/server/wholeTrack.ts` adds the bars that an older analysis did not write, up to the end of the sound.
 - The MP3 tags are the source for artist, title, key, energy, and hashtags. The hidden tag carries the analysis with the file.
@@ -62,7 +64,7 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 
 ## The hidden tag
 
-- `app/server/hiddenTag.ts` knows its form. It is a compressed JSON file in the ID3 tag, with the type `HiddenTag`. The version is 2. Musicky also reads version 1.
+- `app/server/hiddenTag.ts` knows its form. It is a compressed JSON file in the ID3 tag, with the type `HiddenTag`. The version is 3. Musicky also reads the versions 1 and 2.
 - It holds the beat grid, the sections, the levels, the phase, the sound group and the tags. `from` says who decided the beat grid and the sections. `links` holds the songs that this one goes well into.
 - A new library reads the edits and the links out of the tags. So the work of the person travels with the files to a different computer. What the person has in the database always wins, and Musicky takes each tag only one time.
 

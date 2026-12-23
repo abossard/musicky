@@ -25,6 +25,8 @@ export interface Section {
   confidence: number | null;
   /** The start is a convention (8 bars before the drop), not a measured bar. */
   nominal: boolean;
+  /** The source whose correction decided this section, such as "musicky". Missing: the analysis. */
+  by?: string;
 }
 
 /** The steady beat of a track, in seconds. */
@@ -33,6 +35,8 @@ export interface Grid {
   period: number;
   firstDownbeat: number;
   confidence: number | null;
+  /** The source that decided it. Missing: the analysis. */
+  by?: string;
 }
 
 /** What the MP3 tag says about the release of a song. A field is missing when the tag does not have it. */
@@ -118,6 +122,8 @@ export interface Track {
   inVirtualDj: boolean;
   /** The beat grid in VirtualDJ. Missing when VirtualDJ has none. */
   virtualDjGrid?: Omit<Grid, 'confidence'>;
+  /** What the person corrected in other programs, by the name of the program. Missing when there is nothing. */
+  others?: Record<string, TrackEdit>;
   answers: number;
   /** Changes with the curves of the stems. Missing when Musicky has none yet. */
   wave?: string;
@@ -171,7 +177,7 @@ export interface Library {
 /** The analysis and the decisions of the person that travel inside the MP3 file. */
 export interface HiddenTag {
   /** The version of the form. Musicky also reads the older one. */
-  musicky: 2;
+  musicky: 3;
   id: TrackId;
   analyzer: string | null;
   written: string;
@@ -234,6 +240,8 @@ export interface Groups {
   merged?: Record<GroupId, GroupId>;
 }
 
+export const ALL_SONGS = 'all';
+
 /** What the person knows about the songs. One layer for all sessions, on top of the source. */
 export interface Person {
   edits: Record<TrackId, TrackEdit>;
@@ -242,6 +250,8 @@ export interface Person {
   tags: Record<TrackId, string[]>;
   /** The tracks that show the picture of the file, although there is real artwork. */
   covers: Record<TrackId, 'file'>;
+  /** The order of the sources, the first one counts most: for one track, and under `ALL_SONGS` for all others. */
+  orders: Record<TrackId | typeof ALL_SONGS, string[]>;
   groups: Groups;
 }
 
@@ -251,6 +261,7 @@ export interface PersonPatch {
   links?: Record<LinkId, Link | null>;
   tags?: Record<TrackId, string[] | null>;
   covers?: Record<TrackId, 'file' | null>;
+  orders?: Record<string, string[] | null>;
   groups?: Groups;
 }
 
@@ -297,6 +308,8 @@ export type PersonAction =
   | { type: 'resetTags'; ids: TrackId[] }
   /** Which picture shows: the one in the file, or the real artwork. */
   | { type: 'cover'; ids: TrackId[]; from: 'file' | 'artwork' }
+  /** Which source of the beat grid and the sections counts most, for tracks or for ALL_SONGS. Null: as at the start. */
+  | { type: 'order'; orders: Record<string, string[] | null> }
   | { type: 'renameGroup'; group: GroupId; name: string }
   | { type: 'mergeGroup'; from: GroupId; into: GroupId }
   | { type: 'splitGroup'; into: GroupId; ids: TrackId[]; name: string };

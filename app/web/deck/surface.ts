@@ -3,11 +3,10 @@ import { withEdit } from '../../core/edits';
 import type { Track } from '../../core/types';
 import { watchGestures, type Point } from '../gestures';
 import { player } from '../player';
-import { getState } from '../store';
 import { createWave, type Picture, type Spot, type Touch } from '../wave';
 import { next as nextCamera, spanOf, type Camera, type CameraEvent } from './camera';
-import { editAfter } from './changes';
-import { drop } from './edit';
+import { correctedBy } from './changes';
+import { drop, sourcesOf } from './edit';
 import { editing, openOf, type Editing, type Held } from './editing';
 
 /** The picture of the track in the deck, and all that a hand does with it. React only gives it the data. */
@@ -93,7 +92,8 @@ export function createSurface({ box, canvas, back }: Parts): Surface {
   /** The track as it is when the person drops what they hold. */
   function draft(held: Held): Track {
     const { track, source } = picture!;
-    return withEdit(source, editAfter(held, track, source, getState().person.edits[track.id] ?? {}) ?? undefined);
+    const { edit, order } = correctedBy(held, sourcesOf(track));
+    return withEdit(source, edit ?? undefined, order);
   }
 
   /** The key E opens the section at the playhead, also when the person looks at a different place. */
@@ -172,7 +172,7 @@ export function createSurface({ box, canvas, back }: Parts): Surface {
     if (!name) return player.play(track, seconds);
     const open = openOf(editing.now());
     if (section == null || (open.is === 'section' && open.section === section)) editing.close();
-    else editing.open({ is: 'section', section });
+    else editing.open({ is: 'section', section, of: track.id });
   }
 
   const stopGestures = watchGestures(box, {

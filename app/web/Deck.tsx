@@ -1,6 +1,7 @@
-import { IconArrowBackUp, IconCheck, IconGridDots, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus } from '@tabler/icons-react';
+import { IconArrowBackUp, IconCheck, IconGridDots, IconStack2, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef } from 'react';
 import { bpmText, clock } from '../core/bars';
+import { changedBy, checkedIn, OWN } from '../core/edits';
 import type { Track } from '../core/types';
 import { ArtistNames } from './artist';
 import { Cover } from './Cover';
@@ -8,16 +9,17 @@ import './Deck.css';
 import { bringBack } from './deck/edit';
 import { editing, openOf, useOpen } from './deck/editing';
 import { GridPanel } from './deck/GridPanel';
-import { openGrid, showsTrack, useDeckKeys } from './deck/keys';
+import { openGrid, openSources, showsTrack, useDeckKeys } from './deck/keys';
 import { usePosition } from './deck/position';
 import { SectionMenu } from './deck/SectionMenu';
+import { SourcesPanel } from './deck/SourcesPanel';
 import { Tags } from './deck/Tags';
 import { useMedia } from './deck/useMedia';
 import { Volume } from './deck/Volume';
 import { Wave } from './deck/Wave';
 import { Help } from './Help';
 import { player, usePlaying } from './player';
-import { act, changedOf, useStore } from './store';
+import { act, sourceOf, useStore } from './store';
 import { Change } from './views/build/change/Change';
 
 /** The bottom of each screen: it shows and plays one track, and the person edits its sections and its beat grid there. */
@@ -50,15 +52,15 @@ function Loaded({ track }: { track: Track }) {
   useEffect(() => {
     player.prepare(latest.current);
     // The beat grid stays open, so that the person can go through many tracks. A section belongs to one track.
-    return () => {
-      if (openOf(editing.now()).is === 'section') editing.close();
-    };
+    const now = openOf(editing.now());
+    if (now.is === 'section' && now.of !== track.id) editing.close();
   }, [track.id]);
 
   return (
     <>
-      {open.is === 'section' && <SectionMenu track={track} section={open.section} />}
+      {open.is === 'section' && open.of === track.id && <SectionMenu track={track} section={open.section} />}
       {open.is === 'grid' && <GridPanel track={track} clicks={open.clicks} />}
+      {open.is === 'sources' && <SourcesPanel track={track} />}
       <div className="deck-main">
         <div className="deck-info">
           <Cover id={track.id} size={isSmall ? 48 : 92} opens />
@@ -100,7 +102,10 @@ function Facts({ track }: { track: Track }) {
     if (time.current!.textContent !== text) time.current!.textContent = text;
   }, []);
   usePosition(track, show);
-  const changed = useStore(() => changedOf(track.id)).filter((part) => part === 'grid' || part === 'sections');
+  const byYou = changedBy(OWN, track, sourceOf(track.id) ?? track);
+  const changed = (['grid', 'sections'] as const).filter((part) => byYou[part]);
+  const isOpen = useOpen().is === 'sources';
+  const [checked, all] = [checkedIn(track), track.sections.length];
   return (
     <div className="deck-facts">
       <span>{bpmText(track)}<span className="deck-unit"> BPM</span></span>
@@ -109,14 +114,19 @@ function Facts({ track }: { track: Track }) {
       <span className="deck-time">
         <span ref={time} /> / {clock(track.duration)}
       </span>
-      {changed.length > 0 && (
-        <button className="deck-changed" title="Bring back the original of the beat grid and of all sections" onClick={() => bringBack(track)}>
-          <span className="cut">{changed.map((part, i) => (i ? NAMES[part].toLowerCase() : NAMES[part])).join(' and ')} changed by you</span>
-          <span className="deck-original">
-            <IconArrowBackUp size={16} stroke={1.75} /> Original
-          </span>
+      <div className="deck-decided">
+        {changed.length > 0 && (
+          <button className="deck-changed" title="Bring back the original of the beat grid and of all sections" onClick={() => bringBack(track)}>
+            <span className="cut">{changed.map((part, i) => (i ? NAMES[part].toLowerCase() : NAMES[part])).join(' and ')} changed by you</span>
+            <span className="deck-original">
+              <IconArrowBackUp size={16} stroke={1.75} /> Original
+            </span>
+          </button>
+        )}
+        <button className="deck-sources" aria-pressed={isOpen} aria-keyshortcuts="O" title="Who decides the sections and the beat grid (O)" onClick={isOpen ? editing.close : openSources}>
+          <IconStack2 size={16} stroke={1.75} /> {checked === all ? 'Checked' : `${checked} of ${all} checked`}
         </button>
-      )}
+      </div>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { withEdit, changeSections, type SectionChange } from '../../core/edits';
+import { changeSections, putOver, withEdit, type Part, type SectionChange } from '../../core/edits';
 import type { Label, Track } from '../../core/types';
 import { differenceOf } from './compare';
 import { LEVELS, pyramidOf, readCurve, WIDTH, type Curve } from './curve';
@@ -104,7 +104,7 @@ test.each([1, 1.5, 2, 3])('with %s pixels for each CSS pixel, the left side is o
   expect(Math.abs(xOf(scale, 12.345678) - box.x)).toBeLessThanOrEqual(0.5 / ratio + 1e-6);
 });
 
-const edited = (...changes: SectionChange[]) => changes.reduce((now, change) => withEdit(track, { sections: changeSections(now, change) }), track);
+const edited = (...changes: SectionChange[]) => withEdit(track, { sections: changes.reduce<Part[]>((parts, change) => putOver(parts, changeSections(withEdit(track, { sections: parts }), change)), []) });
 const same = [null, null, null, null];
 
 test.each<[string, Track, ReturnType<typeof differenceOf>['sections'], number[]]>([

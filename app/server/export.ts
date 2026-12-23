@@ -3,7 +3,7 @@ import { basename, dirname, join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { shownGroups, shownTrack } from '../core/layers';
 import { routeOf } from '../core/session';
-import { withEdit } from '../core/edits';
+import { analysisOn, VIRTUALDJ_GRID } from '../core/edits';
 import { canUndo, nextRun, type Failure, type RunEvent, type RunState } from '../core/exportRun';
 import type { Link } from '../core/graph';
 import { VIRTUALDJ, type ExportPlan, type ExportRun, type ExportTargets, type Grid, type SetItem, type Track, type TrackId } from '../core/types';
@@ -204,8 +204,8 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
         blocked: null,
         ready: {
           change,
-          news: { changed, old, fresh: hidden, hashtags, original: withEdit(original, edit?.grid && { grid: edit.grid }).sections, isGridKept: edit?.grid?.source === 'person' && isSameGrid(original.grid, edit.grid) },
-          song: { path, size: state.size - before.length + after.length, artist, title, duration, cues: sectionCues(grid, sections), grid: edit?.grid ? grid : null, aside, own: ownWork(id) },
+          news: { changed, old, fresh: hidden, hashtags, original: analysisOn(grid, original).sections, isGridKept: grid.by != null && grid.by !== VIRTUALDJ_GRID && edit?.grid?.source !== 'virtualdj' && isSameGrid(original.grid, grid) },
+          song: { path, size: state.size - before.length + after.length, artist, title, duration, cues: sectionCues(grid, sections), grid: grid.by && grid.by !== VIRTUALDJ_GRID ? grid : null, aside, own: ownWork(id) },
         },
       };
     } catch (error) {

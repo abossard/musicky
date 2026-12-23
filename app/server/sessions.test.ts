@@ -214,7 +214,9 @@ test.each<[string, unknown]>([
   ['a song that is aside in a wrong way', { type: 'replaceSet', set: [{ id: 'a', phase: 'peak', aside: false }] }],
   ['an edit of nothing', { type: 'edit', edits: {} }],
   ['a beat grid without a tempo', { type: 'edit', edits: { a: { grid: { ...grid.grid, bpm: 0 } } } }],
-  ['a section with a wrong name', { type: 'edit', edits: { a: { sections: [{ label: 'groove', at: 0 }] } } }],
+  ['a section with a wrong name', { type: 'edit', edits: { a: { sections: [{ label: 'groove', start: 0, end: 9 }] } } }],
+  ['a section that ends before it starts', { type: 'edit', edits: { a: { sections: [{ label: 'drop', start: 9, end: 0 }] } } }],
+  ['an empty order', { type: 'order', orders: { all: [] } }],
   ['a link with a wrong rating', { type: 'link', link: { ...newLink('a', 'b'), rating: 4 } }],
   ['a restore without phases', { type: 'restore', name: 'x', state: { ...EMPTY_SESSION, phases: [] } }],
 ])('%s gives 400 and changes nothing', async (_, action) => {

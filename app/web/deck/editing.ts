@@ -1,12 +1,15 @@
 import { useSyncExternalStore } from 'react';
+import type { TrackId } from '../../core/types';
 
 /** What is open in the deck. The keys of an open part go before the usual keys. */
 export type Open =
   | { is: 'closed' }
-  /** The person chose this section: it has a frame, and its menu is open. The number counts from 0. */
-  | { is: 'section'; section: number }
+  /** The person chose this section of the track `of`: it has a frame, and its menu is open. The number counts from 0. */
+  | { is: 'section'; section: number; of: TrackId }
   /** The beat grid. The beats that the person sees click while the track plays, or the ones of VirtualDJ, or none. */
-  | { is: 'grid'; clicks: Clicks };
+  | { is: 'grid'; clicks: Clicks }
+  /** Who says something about the sections and the beat grid, and who counts first. */
+  | { is: 'sources' };
 
 export type Clicks = 'shown' | 'virtualdj' | 'off';
 
@@ -45,7 +48,7 @@ export function next(state: Editing, event: EditingEvent): Editing {
     case 'cancel': {
       if (!('then' in state)) return state;
       // The frame goes to the section that the person moved.
-      return event.type === 'drop' && state.is === 'border' && state.then.is === 'section' ? { is: 'section', section: state.section } : state.then;
+      return event.type === 'drop' && state.is === 'border' && state.then.is === 'section' ? { ...state.then, section: state.section } : state.then;
     }
   }
 }

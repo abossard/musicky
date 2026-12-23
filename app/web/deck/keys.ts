@@ -6,6 +6,7 @@ import { hasKeyFocus, isWriting } from '../focus';
 import { openHelp, viewOwns } from '../Help';
 import { player } from '../player';
 import { getState, goTo, load, VIEWS, type State } from '../store';
+import { confirm } from './check';
 import { bringBack, bringSectionBack, changeSection, drop, setGrid } from './edit';
 import { editing, openOf, type Clicks } from './editing';
 import { barStartsAt, fromVirtualDj } from './grids';
@@ -52,8 +53,9 @@ export const showsTrack = ({ view, change }: Pick<State, 'view' | 'change'>) => 
 
 export function openSection() {
   const track = current();
-  if (track && showsTrack(getState())) editing.open({ is: 'section', section: sectionUnder(track) });
+  if (track && showsTrack(getState())) editing.open({ is: 'section', section: sectionUnder(track), of: track.id });
 }
+export const openSources = () => void (current() && showsTrack(getState()) && editing.open({ is: 'sources' }));
 export const openGrid = () => void (current() && showsTrack(getState()) && editing.open({ is: 'grid', clicks: 'shown' }));
 
 const sectionUnder = (track: Track) => track.sections.indexOf(sectionAt(track.sections, barAt(track.grid, positionOf(track)) + 1e-6)!);
@@ -63,23 +65,24 @@ export function splitHere(track: Track) {
   const bar = Math.round(barAt(track.grid, positionOf(track)));
   const into = sectionAt(track.sections, bar);
   if (!into || !changeSection(track, { type: 'split', bar, label: into.label })) return;
-  editing.open({ is: 'section', section: track.sections.indexOf(into) + 1 });
+  editing.open({ is: 'section', section: track.sections.indexOf(into) + 1, of: track.id });
 }
 
 /** The section before it takes its bars. */
 export function join(track: Track, section: number) {
-  if (section && changeSection(track, { type: 'remove', index: section })) editing.open({ is: 'section', section: section - 1 });
+  if (section && changeSection(track, { type: 'remove', index: section })) editing.open({ is: 'section', section: section - 1, of: track.id });
 }
 
 function goToSection(track: Track, section: number) {
   if (!track.sections[section]) return;
-  editing.open({ is: 'section', section });
+  editing.open({ is: 'section', section, of: track.id });
   player.seek(track, Math.max(0, barTime(track.grid, track.sections[section].start)));
 }
 
 /** The keys while a section has the frame. */
 const sectionKeys = (track: Track, section: number): Record<string, () => void> => ({
   ...Object.fromEntries(LABELS.map((label, i) => [String(i + 1), () => changeSection(track, { type: 'name', index: section, label })])),
+  Y: () => confirm(track, section),
   S: () => splitHere(track),
   J: () => join(track, section),
   BACKSPACE: () => bringSectionBack(track, section),
@@ -137,6 +140,7 @@ function gridKeys(track: Track, clicks: Clicks): Record<string, () => void> {
 function openKeys(): Record<string, () => void> {
   const [open, track] = [openOf(editing.now()), current()];
   if (!track || open.is === 'closed') return {};
+  if (open.is === 'sources') return { O: editing.close, ESCAPE: editing.close };
   return open.is === 'grid' ? gridKeys(track, open.clicks) : sectionKeys(track, open.section);
 }
 
@@ -147,6 +151,7 @@ const ACTIONS: Record<string, () => void> = {
   S: playRandom,
   E: openSection,
   G: openGrid,
+  O: openSources,
   '?': openHelp,
   ...Object.fromEntries(VIEWS.map((view, i) => [String(i + 1), () => goTo(view)])),
 };

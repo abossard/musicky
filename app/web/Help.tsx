@@ -17,6 +17,7 @@ const EVERYWHERE: KeyHint[] = [
   { keys: 'S', text: 'Play the drop of a random track' },
   { keys: 'E', text: 'Change the section at the playhead' },
   { keys: 'G', text: 'Change the beat grid' },
+  { keys: 'O', text: 'See who decides the sections and the beat grid' },
   { keys: '1, 2, 3, 4, 5', text: 'Go to a step' },
   { keys: 'Cmd Z', text: 'Undo the last change of the session' },
   { keys: 'Shift Cmd Z', text: 'Do it again' },
@@ -29,6 +30,7 @@ const IN_DECK: { title: string; list: KeyHint[] }[] = [
     title: 'While a section has a frame in the deck',
     list: [
       { keys: '1, 2, 3, 4, 5', text: 'Name it intro, buildup, drop, breakdown or outro' },
+      { keys: 'Y', text: 'It is right. Go to the next section' },
       { keys: 'S', text: 'Split it at the playhead' },
       { keys: 'J', text: 'Join it with the section before' },
       { keys: 'Backspace', text: 'Bring back the original of this section' },

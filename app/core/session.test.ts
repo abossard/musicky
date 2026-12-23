@@ -152,7 +152,7 @@ test.each<[Action, string]>([
   [{ type: 'move', ids: ['a', 'b'], to: 0 }, 'move 2 tracks'],
   [{ type: 'replaceSet', set: [] }, 'clear the set'],
   [{ type: 'restore', state: start, name: 'First idea' }, 'return to First idea'],
-  [{ type: 'edit', edits: { a: { sections: [{ label: 'intro', at: 0 }] }, b: null } }, 'edit 2 tracks'],
+  [{ type: 'edit', edits: { a: { sections: [{ label: 'intro', start: 0, end: 9 }] }, b: null } }, 'edit 2 tracks'],
   [{ type: 'edit', edits: { a: null } }, 'bring back the original of 1 track'],
   [{ type: 'link', link: newLink('a', 'b') }, 'link two tracks'],
 ])('describe %#', (action, expected) => expect(describe(action)).toBe(expected));

@@ -6,7 +6,7 @@ import { applyToPerson, difference, EMPTY_PERSON, replay, withPatch } from './pe
 import type { Action, GroupId, Person, SoundGroup, Track } from './types';
 
 const grid: TrackEdit = { grid: { source: 'virtualdj', bpm: 126, period: 60 / 126, firstDownbeat: 0.2 } };
-const sections: TrackEdit = { sections: [{ label: 'intro', at: 0 }, { label: 'drop', at: 60 }] };
+const sections: TrackEdit = { sections: [{ label: 'intro', start: 0, end: 60 }, { label: 'drop', start: 60, end: 200 }] };
 const link = (change: Partial<Link> = {}): Link => ({ ...newLink('a', 'b'), ...change });
 const on = (tag: string, ...ids: string[]): Action => ({ type: 'tag', ids, tag, on: true, before: { a: ['old'] } });
 const start = [on('vocal', 'a'), { type: 'edit', edits: { a: sections } }, { type: 'link', link: link() }] satisfies Action[];

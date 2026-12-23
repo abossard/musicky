@@ -65,7 +65,7 @@ test('a question is about the analysis, also when the person changed the beat gr
   const { tracks } = await libraryOf(request);
   const answers = await fakeRound(page, tracks);
   const track = tracks.find((t) => t.sections.some((s) => s.label === 'drop'))!;
-  const edits = { [track.id]: { grid: changeGrid(track.grid, { bpm: track.grid.bpm / 2 }), sections: [{ label: 'intro' as const, at: 0 }] } };
+  const edits = { [track.id]: { grid: changeGrid(track.grid, { bpm: track.grid.bpm / 2 }), sections: [{ label: 'intro' as const, start: 0, end: track.duration }] } };
   await act(request, (await newSession(request, 'Check')).id, { type: 'edit', edits });
 
   await page.goto('/#check');

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
+import examples from '../../docs/song-corrections-examples.json';
 import { barTime } from './bars';
-import { changeGrid, changeSections, tidy, withEdit, type SectionChange, type SectionStart } from './edits';
+import { changeGrid, changeSections, putOver, tidy, withEdit, type Part, type SectionChange, type TrackEdit } from './edits';
 import { compareGrids, otherGrids } from './gridDifference';
 import type { Label, Section, Track } from './types';
 
@@ -11,7 +12,7 @@ const track = {
   sections: [section('intro', 0, 8), section('drop', 8, 24), section('outro', 24, 32)],
 } as Track;
 const shape = (t: Track) => t.sections.map((s) => `${s.label} ${s.start}-${s.end}`).join(', ');
-const edited = (sections: SectionStart[]) => withEdit(track, { sections });
+const edited = (sections: Part[]) => withEdit(track, { sections });
 
 test('without an edit, the original comes back unchanged', () => {
   const before = JSON.stringify(track);
@@ -31,11 +32,25 @@ describe('sections', () => {
     ['split at a start changes nothing', { type: 'split', bar: 8, label: 'breakdown' }, 'intro 0-8, drop 8-24, outro 24-32'],
     ['remove', { type: 'remove', index: 1 }, 'intro 0-24, outro 24-32'],
     ['remove the first', { type: 'remove', index: 0 }, 'drop 0-24, outro 24-32'],
+    ['confirm', { type: 'confirm', index: 1 }, 'intro 0-8, drop 8-24, outro 24-32'],
   ])('%s', (_, change, wanted) => expect(shape(edited(changeSections(track, change)))).toBe(wanted));
 
-  test('only the changed start loses its confidence, and the energy follows the sound', () => {
+  test.each<[string, SectionChange, (string | undefined)[]]>([
+    ['a moved start decides the sections on both sides', { type: 'move', index: 1, bar: 12 }, ['musicky', 'musicky', undefined]],
+    ['a new name decides one section', { type: 'name', index: 2, label: 'breakdown' }, [undefined, undefined, 'musicky']],
+    ['a confirmed section', { type: 'confirm', index: 1 }, [undefined, 'musicky', undefined]],
+    ['all sections are right', { type: 'confirm' }, ['musicky', 'musicky', 'musicky']],
+  ])('who decides: %s', (_, change, by) => expect(edited(changeSections(track, change)).sections.map((s) => s.by)).toEqual(by));
+
+  test('a later correction replaces the earlier one only where it is', () => {
+    const [seconds, all] = [(bar: number) => barTime(track.grid, bar), changeSections(track, { type: 'confirm' })];
+    const parts = putOver(all, [{ start: seconds(6), end: seconds(10), label: 'buildup' }]);
+    expect(shape(edited(parts))).toBe('intro 0-6, buildup 6-10, drop 10-24, outro 24-32');
+  });
+
+  test('only the changed starts lose their confidence, and the energy follows the sound', () => {
     const result = edited(changeSections(track, { type: 'move', index: 2, bar: 20 }));
-    expect(result.sections.map((s) => s.confidence)).toEqual([80, 80, null]);
+    expect(result.sections.map((s) => s.confidence)).toEqual([80, null, null]);
     expect(result.sections.map((s) => s.energy)).toEqual([4, 10, 5]);
   });
 });
@@ -88,4 +103,20 @@ describe('beat grid', () => {
     const tracks = Object.entries(others).map(([id, change]) => ({ ...track, id, virtualDjGrid: changeGrid(track.grid, change) }));
     expect(otherGrids([track, ...tracks]).map((other) => other.track.id)).toEqual(['two beats', 'one beat', 'some ms', 'half']);
   });
+});
+
+/** The other programs test the same file, so all of them calculate the same result. */
+test.each(examples.cases)('the shared example: $name', ({ order, tracks, result }) => {
+  const { analysis, seconds } = examples;
+  type Said = { grid?: { bpm: number; period: number; first_downbeat: number }; sections?: { start: number; end: number; label: string }[] };
+  const gridOf = ({ bpm, period, first_downbeat }: NonNullable<Said['grid']>) => ({ bpm, period, firstDownbeat: first_downbeat });
+  const says = Object.fromEntries(Object.entries(tracks as Record<string, Said>).map(([name, { grid, sections }]) => [name, { ...(grid && { grid: { source: 'person', ...gridOf(grid) } }), ...(sections && { sections }) } as TrackEdit]));
+  const { musicky, virtualdj, ...others } = says;
+  const source = {
+    ...track, duration: seconds, bars: analysis.bars, grid: { ...gridOf(analysis.grid), confidence: 90 }, sections: analysis.sections.map((s) => section(s.label as Label, s.start_bar, s.end_bar)),
+    others, virtualDjGrid: virtualdj?.grid,
+  } as Track;
+  const shown = withEdit(source, musicky, order);
+  expect({ from: shown.grid.by ?? 'analysis', first_downbeat: shown.grid.firstDownbeat, bars: shown.bars }).toEqual({ ...result.grid, bars: result.bars });
+  expect(shown.sections.map((s) => ({ start_bar: s.start, end_bar: s.end, label: s.label, from: s.by ?? 'analysis' }))).toEqual(result.sections);
 });

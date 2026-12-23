@@ -70,7 +70,9 @@ function hiddenWords({ old, fresh, original, isGridKept, changed }: Mp3News): st
   }
   if (isNew('sections')) {
     const changes = countChanges(now.sections, original);
-    if (now.from.sections === 'person' && changes) byYou.push(count(changes, 'section'));
+    const checked = now.sections.filter((s) => s.by).length;
+    if (changes) byYou.push(count(changes, 'section'));
+    else if (checked) words.push(checked === now.sections.length ? 'all sections checked by you' : `${count(checked, 'section')} checked by you`);
     else if (old?.from.sections === 'person') words.push('original sections');
   }
   if (byYou.length) words.unshift(`${byYou.join(' and ')} changed by you`);

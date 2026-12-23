@@ -1,7 +1,8 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import type { Track, TrackDetail } from '../../core/types';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { barTime } from '../../core/bars';
 import { gridQuestions } from '../../web/deck/grids';
 import { clearSongs, libraryOf, newSession, openStep, personOf, test } from './work';
 
@@ -53,8 +54,10 @@ test('drag the start of a section, name it with a key, move the beats with keys,
   await expect(changed(page)).toHaveText(/Sections changed by you/);
   const drop = track.sections.findIndex((s) => s.label === 'drop');
   const at = track.grid.firstDownbeat + (track.sections[drop].start + 2) * track.grid.period * 4;
-  await expect.poll(async () => (await editsOf(page))[track.id]?.sections?.length).toBe(track.sections.length);
-  expect((await editsOf(page))[track.id]!.sections![drop]).toEqual({ label: 'drop', at: expect.closeTo(at, 3) });
+  await expect.poll(async () => (await editsOf(page))[track.id]?.sections).toEqual([
+    { label: track.sections[drop - 1].label, start: expect.any(Number), end: expect.closeTo(at, 3) },
+    { label: 'drop', start: expect.closeTo(at, 3), end: expect.any(Number) },
+  ]);
   await deck(page).getByRole('button', { name: 'Stop' }).click();
 
   await page.keyboard.press('e');
@@ -158,4 +161,46 @@ test('go through the beat grids that are different in VirtualDJ: take one, keep 
   await page.keyboard.press('ControlOrMeta+z');
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(async () => Object.values(await editsOf(page)).some((edit) => edit.grid)).toBe(false);
+});
+
+test('the corrections of a different program show at once, the person decides which source counts, and one key says that a section is right', async ({ page, request, isMobile }) => {
+  test.skip(isMobile, 'A mouse and keys.');
+  test.slow();
+  const { id } = await newSession(request, `Sources ${Date.now()}`);
+  await openStep(page, id, 'explore');
+  const track = clearSongs((await libraryOf(request)).tracks).find(({ sections }) => sections.length > 3 && sections[1].label !== 'outro')!;
+  await load(page, track.title);
+  const { path } = (await (await request.get(`/api/tracks/${track.id}`)).json()) as TrackDetail;
+  const folder = join(path.split('/Music/')[0], 'home/corrections', track.id);
+  const own = () => (JSON.parse(readFileSync(join(folder, 'musicky.json'), 'utf8')) as { sections: { label: string }[] }).sections.map((s) => s.label);
+  const { start, end } = track.sections[1];
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, 'bossylights.json'), JSON.stringify({ schema: 'song-corrections/1', sections: [{ start: barTime(track.grid, start), end: barTime(track.grid, end), label: 'outro' }] }));
+
+  await page.keyboard.press('o');
+  const sources = deck(page).getByRole('group', { name: 'Sources' });
+  const other = sources.getByRole('listitem', { name: 'Bossylights' });
+  await expect(other).toContainText('1 section');
+  await expect(sources.getByRole('status')).toHaveText(`1 of ${track.sections.length} sections checked`);
+  await other.getByRole('button', { name: 'Bossylights counts less' }).click();
+  await expect(other).toContainText('does not count');
+  await expect(sources.getByRole('status')).toHaveText(`0 of ${track.sections.length} sections checked`);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(sources.getByRole('status')).toHaveText(`1 of ${track.sections.length} sections checked`);
+  await other.getByRole('button', { name: 'Copy to Musicky' }).click();
+  await expect.poll(own).toEqual(['outro']);
+
+  // One key for each section.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('e');
+  const row = deck(page).getByRole('group', { name: 'Section', exact: true });
+  for (let i = 0; i < track.sections.length; i++) await page.keyboard.press('ArrowUp');
+  for (let i = 0; i < track.sections.length; i++) await page.keyboard.press('y');
+  await expect(row.getByRole('button', { name: 'Right' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(deck(page).getByRole('button', { name: 'Checked', exact: true })).toBeVisible();
+  await expect.poll(own).toEqual(track.sections.map((s, i) => (i === 1 ? 'outro' : s.label)));
+
+  rmSync(join(folder, 'bossylights.json'));
+  await changed(page).click();
+  await expect(changed(page)).toHaveCount(0);
 });

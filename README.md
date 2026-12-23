@@ -59,6 +59,8 @@ A track without this picture shows one value for each bar. Press **Make the full
 
 - Drag the border of a section, or give the section a different name.
 - Move bar 1, or take the beat grid of VirtualDJ. Clicks on each beat let you hear which one is correct.
+- Is a section right? Press Y, and go to the next one. Musicky shows how much of a song is checked, and a new analysis does not change these parts.
+- A different program, such as a light desk, can correct the same songs. You see who says what, and you decide who counts first.
 - Nothing gets lost. Your changes are a layer on top of the analysis, and one click brings the original back. Each change has undo, also after a restart.
 
 ## Know the artist

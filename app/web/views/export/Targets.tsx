@@ -1,4 +1,5 @@
 import type { ExportTargets } from '../../../core/types';
+import { VIRTUALDJ_GRID } from '../../../core/edits';
 import { count } from '../../../core/session';
 import { act, useStore } from '../../store';
 
@@ -14,7 +15,7 @@ const IN_VIRTUALDJ: (keyof ExportTargets)[] = ['cues', 'list', 'grids'];
 export function Targets({ disabled, hasVirtualDj }: { disabled: boolean; hasVirtualDj: boolean }) {
   const targets = useStore((s) => s.session.state.targets);
   const name = useStore((s) => s.session.name);
-  const grids = useStore((s) => s.session.state.set.filter(({ id }) => s.person.edits[id]?.grid).length);
+  const grids = useStore((s) => s.session.state.set.filter(({ id }) => { const by = s.byId.get(id)?.grid.by; return by && by !== VIRTUALDJ_GRID; }).length);
   const shown = [
     ...TARGETS.filter(({ target }) => hasVirtualDj || !IN_VIRTUALDJ.includes(target)),
     // Without a beat grid of the person, there is nothing to decide.

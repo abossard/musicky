@@ -164,6 +164,7 @@ export function describe(action: Action): string {
     case 'link': return 'link two tracks';
     case 'unlink': return 'remove a link';
     case 'cover': return `show the ${action.from === 'file' ? 'picture of the file' : 'real artwork'}`;
+    case 'order': return 'change which source counts first';
     case 'resetTags': return `bring back the tags of ${count(action.ids.length, 'track')}`;
     case 'tag': return `${action.on ? 'add' : 'remove'} tag ${action.tag}`;
     case 'renameGroup': return `rename group to ${action.name}`;

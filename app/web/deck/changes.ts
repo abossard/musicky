@@ -1,52 +1,94 @@
-import { barTime } from '../../core/bars';
-import { changeGrid, changeSections, tidy, withEdit, type GridEdit, type SectionStart, type TrackEdit } from '../../core/edits';
-import type { Section, Track } from '../../core/types';
+import { barAt, barTime } from '../../core/bars';
+import { ANALYSIS, changeGrid, changeSections, cutOut, OWN, putOver, saysOf, tidy, withEdit, type GridEdit, type Part, type SectionChange, type TrackEdit } from '../../core/edits';
+import type { Grid, Track } from '../../core/types';
 import { differenceOf } from '../wave/compare';
 import type { Held } from './editing';
 import { sameBeats } from './grids';
 
-/* What a change in the deck makes of the edit of a track. Null: nothing is left of the edit, so the original is back. */
+/* What a change in the deck makes of the corrections of the person in Musicky. */
 
-/** The sections of the source, in the bars of the beat grid that the person sees. */
-const originalOf = (source: Track, edit: TrackEdit) => withEdit(source, edit.grid && { grid: edit.grid });
-
-const sameSections = (a: Section[], b: Section[]) => a.length === b.length && a.every((s, i) => s.start === b[i].start && s.label === b[i].label);
-
-export function editSections(source: Track, edit: TrackEdit, sections: SectionStart[]): TrackEdit | null {
-  const next = { ...edit, sections };
-  return tidy(sameSections(withEdit(source, next).sections, originalOf(source, edit).sections) ? { grid: edit.grid } : next);
+/** A track with its sources, as the deck knows it. */
+export interface Sources {
+  /** The track as the person sees it. */
+  track: Track;
+  /** Without the corrections. */
+  source: Track;
+  edit: TrackEdit;
+  order: string[];
 }
 
-export const editGrid = (source: Track, edit: TrackEdit, grid: GridEdit): TrackEdit | null => tidy({ ...edit, grid: sameBeats(grid, source.grid) ? undefined : grid });
+export interface Corrected {
+  /** Null: nothing is left of the corrections. */
+  edit: TrackEdit | null;
+  order: string[];
+}
+
+/** Does a different source count more than Musicky, and does it say something about this song? */
+const isBelow = ({ source, order }: Sources) => order.slice(0, order.indexOf(OWN)).some((name) => name === ANALYSIS || saysOf(source, undefined, name));
 
 /**
- * The starts after one section is again as in the source. The bars that it has now, and the bars that it had there, get the names of the source.
- * So a start that moved goes back, a section that the person made goes away, and a section that joined it comes out again.
+ * A correction always goes into the track of Musicky, and the person must see it. So when a different source counts more in this song,
+ * Musicky first takes over what the person sees, and then it counts first here.
  */
-export function originalSection(track: Track, source: Track, index: number): SectionStart[] {
-  const { sections, source: before } = differenceOf(track, source);
-  const now = track.sections[index];
-  const change = sections[index];
-  const old = before.find((s) => s.start === (change ? change.start : now.start));
-  const from = Math.min(now.start, old?.start ?? now.start);
-  const to = Math.max(now.end, old?.end ?? now.end);
-  const nameAt = (list: Pick<Section, 'label' | 'start'>[], bar: number) => list.findLast((s) => s.start <= bar)?.label;
-
-  const kept = track.sections.filter((s) => s.start < from || s.start >= to);
-  const back = before.filter((s) => s.start >= from && s.start < to);
-  const starts = new Map([...kept, ...back].map((s) => [s.start, s.label]));
-  // The two ends of the bars that changed: a start is there only where the name changes, or where the source has one.
-  for (const [seam, left, right] of [[from, nameAt(kept, from - 1), nameAt(before, from)], [to, nameAt(before, to - 1), nameAt(track.sections, to)]] as const) {
-    if (seam >= track.bars || !right) continue;
-    if (left !== right || before.some((s) => s.start === seam)) starts.set(seam, right);
-    else starts.delete(seam);
-  }
-  return [...starts].sort(([a], [b]) => a - b).map(([bar, label]) => ({ label, at: barTime(track.grid, bar) }));
+function own(sources: Sources): Sources {
+  if (!isBelow(sources)) return sources;
+  const { track, order } = sources;
+  const { grid } = track;
+  const sections = track.sections.flatMap((s, index) => (s.by ? changeSections(track, { type: 'confirm', index }) : []));
+  return { ...sources, order: [OWN, ...order.filter((name) => name !== OWN)], edit: { ...(grid.by && { grid: { source: 'person', bpm: grid.bpm, period: grid.period, firstDownbeat: grid.firstDownbeat } }), sections } };
 }
 
-/** The edit after the person drops what they hold. */
-export function editAfter(held: Held, track: Track, source: Track, edit: TrackEdit): TrackEdit | null {
-  if (held.is === 'border') return editSections(source, edit, changeSections(track, { type: 'move', index: held.section, bar: held.bar }));
-  if (held.is === 'beats') return editGrid(source, edit, changeGrid(track.grid, { seconds: held.seconds }));
-  return tidy(edit);
+export function correctSections(sources: Sources, change: SectionChange): Corrected {
+  const parts = changeSections(sources.track, change);
+  if (!parts.length) return sources;
+  const { edit, order } = own(sources);
+  return { edit: tidy({ ...edit, sections: putOver(edit.sections, parts) }), order };
+}
+
+export function correctGrid(sources: Sources, grid: GridEdit): Corrected {
+  const { source, edit, order } = own(sources);
+  const without = withEdit(source, { ...edit, grid: undefined }, order).grid;
+  const next = { ...edit, grid: sameBeats(grid, without) ? undefined : grid };
+  const [before, after] = [sources.track.grid, withEdit(source, next, order).grid];
+  return { edit: tidy({ ...next, sections: edit.sections?.map((part) => onBarsOf(part, before, after)) }), order };
+}
+
+/**
+ * Musicky says nothing any more about one section: about the bars that it has now, and the bars that it had in the analysis.
+ * A part beside it with the same name as the analysis there goes on to the border of the analysis, so no old border stays.
+ */
+export function withoutSection({ track, source, edit, order }: Sources, index: number): Corrected {
+  const { sections, source: before } = differenceOf(track, source);
+  const [now, change] = [track.sections[index], sections[index]];
+  const old = before.find((s) => s.start === (change ? change.start : now.start));
+  const at = (bar: number) => barTime(track.grid, bar);
+  const [from, to] = [Math.min(now.start, old?.start ?? now.start), Math.max(now.end, old?.end ?? now.end)];
+  const near = (a: number, b: number) => Math.abs(a - b) < track.grid.period;
+  const nameAt = (bar: number, label: string) => before.find((s) => s.start < bar && bar < s.end && s.label === label);
+  const stretched = (part: Part): Part => {
+    const [left, right] = [near(part.end, at(from)) && nameAt(from, part.label), near(part.start, at(to)) && nameAt(to, part.label)];
+    return { ...part, ...(left && { end: at(left.end) }), ...(right && { start: at(right.start) }) };
+  };
+  const rest = cutOut(edit.sections, from ? at(from) : 0, to >= track.bars ? Infinity : at(to));
+  return { edit: tidy({ ...edit, sections: rest.map(stretched) }), order };
+}
+
+/** The track of a different source goes over the one of Musicky. */
+export function copyOf({ source, edit, order }: Sources, name: string): Corrected {
+  const { grid, sections } = saysOf(source, undefined, name) ?? {};
+  return { edit: tidy({ grid: grid ?? edit.grid, sections: putOver(edit.sections, sections) }), order };
+}
+
+/** The borders of a correction keep their bars when the person corrects the beat grid. Half or double the tempo counts the bars in a different way, so there they keep their time. */
+function onBarsOf(part: Part, before: Grid, after: Grid): Part {
+  if (Math.abs(after.period / before.period - 1) > 0.01) return part;
+  const move = (at: number) => (at ? barTime(after, barAt(before, at)) : 0);
+  return { ...part, start: move(part.start), end: move(part.end) };
+}
+
+/** After the person drops what they hold. */
+export function correctedBy(held: Held, sources: Sources): Corrected {
+  if (held.is === 'border') return correctSections(sources, { type: 'move', index: held.section, bar: held.bar });
+  if (held.is === 'beats') return correctGrid(sources, changeGrid(sources.track.grid, { seconds: held.seconds }));
+  return { edit: tidy(sources.edit), order: sources.order };
 }
