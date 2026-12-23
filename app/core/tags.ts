@@ -1,3 +1,4 @@
+import { count } from './session';
 import { PAD_PLACES, type Action, type OneAction, type PadRow, type Person, type Track } from './types';
 
 /* The words of the person and their places on the pad. Upper and lower case are the same word. */
@@ -64,6 +65,43 @@ export function removeWord(tracks: readonly Track[], pad: PadRow[], word: string
   const after = pad.map((r) => ({ ...r, words: r.words.map((w) => (w === word ? null : w)) }));
   return { type: 'together', name: `remove ${word}`, actions: [...tagAction(songsWith(tracks, word), word, false), ...rowActions(pad, after)] };
 }
+
+export interface WordOffer {
+  word: string;
+  /** The songs that have the word in VirtualDJ, and for which the person did not answer yet. */
+  songs: Track[];
+}
+
+/** The words of VirtualDJ that are offers, the most used first. A song with the word as a tag has no offer. */
+export function offeredWords(tracks: readonly Track[], { answered }: Pick<Person, 'answered'>): WordOffer[] {
+  const offers = new Map<string, WordOffer>();
+  for (const song of tracks) {
+    if (!song.virtualDj?.words.length) continue;
+    const done = new Set([...song.tags.map((tag) => tag.toLowerCase()), ...(answered[song.id] ?? [])]);
+    for (const word of song.virtualDj.words) {
+      const lower = word.toLowerCase();
+      if (done.has(lower)) continue;
+      done.add(lower);
+      const offer = offers.get(lower);
+      if (offer) offer.songs.push(song);
+      else offers.set(lower, { word, songs: [song] });
+    }
+  }
+  return [...offers.values()].sort((a, b) => b.songs.length - a.songs.length || a.word.localeCompare(b.word));
+}
+
+const answerAction = (songs: readonly Track[], word: string): OneAction => ({ type: 'answerWord', ids: songs.map((t) => t.id), word: word.toLowerCase() });
+
+/** The offer of `word` becomes the tag `as` on these songs. One step with undo. `tracks` as the person sees them. */
+export function keepWord(songs: readonly Track[], word: string, as: string, known: Iterable<string>): Action {
+  const tag = spellingOf(as, known);
+  if (!tag) return { type: 'together', name: 'keep nothing', actions: [] };
+  const without = songs.filter((t) => !t.tags.includes(tag));
+  return { type: 'together', name: `keep ${tag} on ${count(songs.length, 'song')}`, actions: [...tagAction(without, tag, true), answerAction(songs, word)] };
+}
+
+/** The offer of `word` goes away for these songs. */
+export const refuseWord = (songs: readonly Track[], word: string): Action => ({ type: 'together', name: `refuse ${word} on ${count(songs.length, 'song')}`, actions: [answerAction(songs, word)] });
 
 export interface WordFilter {
   words: readonly string[];

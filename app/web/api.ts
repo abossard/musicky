@@ -1,3 +1,4 @@
+import type { Sounds } from '../core/similar';
 import type * as T from '../core/types';
 
 export class ApiError extends Error {
@@ -36,6 +37,7 @@ export const api = {
 
   person: () => get<T.PersonLayer>('/person'),
 
+  sounds: () => get<Sounds>('/sounds'),
   artist: (name: string) => get<T.ArtistInfo>(`/artists/${encodeURIComponent(name)}`),
   allowOnline: (allowed: boolean) => post<T.OnlineState>('/online', { allowed }),
 

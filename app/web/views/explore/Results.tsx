@@ -1,7 +1,7 @@
 import { IconCheck, IconPlayerPlayFilled, IconPlayerStopFilled, IconPlus } from '@tabler/icons-react';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { bpmText } from '../../../core/bars';
-import { describeFit, type Fit } from '../../../core/fit';
+import { count } from '../../../core/session';
 import type { PadRow, Track, TrackId } from '../../../core/types';
 import { Canvas } from '../../Canvas';
 import { Cover } from '../../Cover';
@@ -10,14 +10,16 @@ import { player, usePlaying } from '../../player';
 import { act, load, useStore } from '../../store';
 import { drawStrip } from '../../wave';
 import { Chips } from './Chips';
-import type { Sorted } from './find';
+import type { Sorted, Why } from './find';
 import { lineStore, useLine } from './line';
 import { watchLongPress } from './longPress';
 import { VirtualList } from './VirtualList';
 
 interface Props {
   found: Track[];
-  fits: Sorted['fits'];
+  why: Sorted['why'];
+  /** The lines show the stars and the plays of VirtualDJ. */
+  stats: boolean;
   /** Say which tracks have no place on the map. */
   notesUnplaced: boolean;
   selected: ReadonlySet<TrackId>;
@@ -42,11 +44,11 @@ const rowId = (id: TrackId) => `track-${id}`;
 const idUnder = (target: EventTarget | null) => (target as Element).closest<HTMLElement>('[data-track]')?.dataset.track;
 
 /** The tracks as a list. The arrow keys work in the full view, not only when the list has the focus. */
-export function Results({ found, fits, notesUnplaced, selected, onSelect, onChoose, onPress, onAdd, onPoint, pad, onStep }: Props) {
+export function Results({ found, why, stats, notesUnplaced, selected, onSelect, onChoose, onPress, onAdd, onPoint, pad, onStep }: Props) {
   const set = useStore((s) => s.session.state.set);
   const current = useStore((s) => s.current);
   const playing = usePlaying();
-  const height = fits ? ROW_HEIGHT_WITH_FIT : ROW_HEIGHT;
+  const height = why ? ROW_HEIGHT_WITH_FIT : ROW_HEIGHT;
   const place = (id: TrackId | null) => found.findIndex((t) => t.id === id);
   const placeOnScreen = (index: number) => (index < 0 ? null : { top: index * height, height });
   const [reveal, setReveal] = useState(() => (lastCurrent === undefined || current === lastCurrent ? null : placeOnScreen(place(current))));
@@ -162,7 +164,8 @@ export function Results({ found, fits, notesUnplaced, selected, onSelect, onChoo
             track={track}
             top={top}
             height={height}
-            fit={fits?.get(track.id)}
+            why={why?.get(track.id)}
+            stats={stats ? statsOf(track) : ''}
             active={track.id === cursor}
             selected={selected.has(track.id)}
             inSet={inSet.has(track.id)}
@@ -180,7 +183,8 @@ interface RowProps {
   track: Track;
   top: number;
   height: number;
-  fit?: Fit;
+  why?: Why;
+  stats: string;
   active: boolean;
   selected: boolean;
   inSet: boolean;
@@ -189,7 +193,7 @@ interface RowProps {
   pad: PadRow[];
 }
 
-const Row = memo(function Row({ track, top, height, fit, active, selected, inSet, sounds, note, pad }: RowProps) {
+const Row = memo(function Row({ track, top, height, why, stats, active, selected, inSet, sounds, note, pad }: RowProps) {
   const draw = useCallback((canvas: HTMLCanvasElement) => drawStrip(canvas, track), [track]);
   const settled = useSettled();
   return (
@@ -210,6 +214,7 @@ const Row = memo(function Row({ track, top, height, fit, active, selected, inSet
       <span className="result-name">
         <span className="cut" title={track.title}>{track.title}</span>
         <small className="result-sub">
+          {stats && <b className="result-stats">{stats}</b>}
           <em className="cut">{note}{track.artist || 'Artist unknown'}</em>
           <Chips words={track.tags} pad={pad} />
         </small>
@@ -227,10 +232,13 @@ const Row = memo(function Row({ track, top, height, fit, active, selected, inSet
       >
         {inSet ? <IconCheck size={18} stroke={2.25} /> : <IconPlus size={18} stroke={1.75} />}
       </button>
-      {fit && <small className={fit.good ? 'result-fit good cut' : 'result-fit cut'}>{describeFit(fit)}</small>}
+      {why && <small className={why.good ? 'result-fit good cut' : 'result-fit cut'} title={why.text}>{why.text}</small>}
     </div>
   );
 });
+
+/** Such as "★★★★ 7 plays". */
+const statsOf = ({ virtualDj }: Track) => [virtualDj?.stars && '★'.repeat(virtualDj.stars), virtualDj?.plays && count(virtualDj.plays, 'play')].filter(Boolean).join(' ');
 
 /** False for the first moment. Rows that only go past in a fast scroll do not ask for a picture. */
 function useSettled() {

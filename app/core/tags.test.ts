@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { applyToPerson, EMPTY_PERSON } from './person';
-import { inPadOrder, matchesWords, padOf, placeWord, removeWord, renameWord, spellingOf, wordsOf } from './tags';
+import { inPadOrder, keepWord, matchesWords, offeredWords, refuseWord, padOf, placeWord, removeWord, renameWord, spellingOf, wordsOf } from './tags';
 import type { Action, Person, Track } from './types';
 
 const track = (id: string, ...tags: string[]) => ({ id, tags }) as Track;
@@ -52,4 +52,24 @@ describe('filter', () => {
     [[], ['loved'], false],
     [['peak'], ['male voice'], true],
   ])('%j without %j: %s', (words, without, matches) => expect(matchesWords(song, { words, without }, rows)).toBe(matches));
+});
+
+const offered = (id: string, words: string[], ...tags: string[]) => ({ ...track(id, ...tags), virtualDj: { words } });
+const songs = [offered('a', ['Peak', 'dark']), offered('b', ['peak']), offered('c', ['PEAK', 'peak'], 'peak'), offered('d', ['dark']), track('e')];
+
+test.each<[string, Person['answered'], string[]]>([
+  ['a word of a tag is no offer', {}, ['dark ad', 'Peak ab']],
+  ['an answer takes the offer of one song', { a: ['peak'], d: ['dark'] }, ['dark a', 'peak b']],
+])('words from VirtualDJ: %s', (_, answered, expected) => {
+  expect(offeredWords(songs, { answered }).map((o) => `${o.word} ${o.songs.map((s) => s.id).join('')}`)).toEqual(expected);
+});
+
+test.each<[string, Action, string[], string]>([
+  ['keep', keepWord(songs.slice(0, 2), 'Peak', 'Peak', ['peak']), ['peak', 'peak'], 'peak'],
+  ['keep as a different word', keepWord(songs.slice(0, 2), 'Peak', '#top ', []), ['top', 'top'], 'peak'],
+  ['refuse', refuseWord(songs.slice(0, 2), 'Peak'), ['', ''], 'peak'],
+])('an offer: %s', (_, action, tags, answered) => {
+  const next = applyToPerson(EMPTY_PERSON, action);
+  expect(['a', 'b'].map((id) => (next.tags[id] ?? []).join())).toEqual(tags);
+  expect(next.answered).toEqual({ a: [answered], b: [answered] });
 });

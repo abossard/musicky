@@ -8,6 +8,9 @@
 .pad-target { flex: 1; color: var(--dim); max-width: none; }
 .pad-target strong { margin-left: 6px; color: var(--ink); font-size: 18px; }
 .pad-add { flex: 0 1 240px; margin-left: auto; }
+.pad-offers { display: flex; gap: 6px; flex: 0 1 auto; margin-left: auto; scrollbar-width: none; }
+.pad-offers button { flex: none; padding: 2px 10px; }
+.pad-offers + .pad-add { margin-left: 0; }
 .pad .pad-add input { min-height: 36px; padding-block: 4px; }
 .pad-rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 24px; }
 .pad-row { display: grid; gap: 2px; align-content: start; }

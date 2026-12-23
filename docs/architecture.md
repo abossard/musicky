@@ -91,6 +91,7 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 | `POST /api/online` `{allowed}` | `OnlineState`: may Musicky ask other computers |
 | `GET, POST /api/sessions`, `GET, PATCH, DELETE /api/sessions/:id` | `SessionInfo[]`, `Session` |
 | `POST /api/sessions/:id/actions` `{action, step}`, `/undo` `{step}`, `/redo` `{step}` | `Changed`: the session, the news of the person layer, and what undo left as it is. 409 when `step` is old |
+| `GET /api/sounds` | the measured sound of each song, from `map.json`: 41 numbers. Empty without a map of the present version. The browser asks only when the person needs it, and again after the library changes |
 | `GET /api/person` | `PersonLayer`: edits, links and tags for all sessions, with a version |
 | `POST /api/sessions/:id/snapshots` `{name}`, `DELETE .../snapshots/:snapshot` | `Session` |
 | `GET /api/sessions/:id/export`, `POST` the same | `ExportPlan`, `ExportRun` |

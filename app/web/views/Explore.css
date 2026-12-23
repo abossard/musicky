@@ -35,8 +35,8 @@
 .track-search input::placeholder { color: var(--dim); opacity: 1; text-overflow: ellipsis; }
 .explore-top .drops { min-width: 156px; }
 /* The start of the second line. */
-.result-count { flex: 1 0 calc(100% - 270px); display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-.result-count button { min-height: 34px; padding: 3px 8px; gap: 5px; color: var(--dim); }
+.result-count { flex: 1 0 calc(100% - 270px); display: flex; align-items: center; gap: 4px 8px; white-space: nowrap; }
+.result-count button { min-height: 34px; padding: 3px 4px; gap: 5px; color: var(--dim); }
 .filter-open { background: var(--bg); width: 104px; justify-content: space-between; }
 .filter-open svg { color: var(--dim); }
 .filter-open[aria-expanded='true'] svg { transform: rotate(180deg); }
@@ -60,9 +60,35 @@
 .tag-choice { max-height: 180px; }
 .tag-choice button { min-height: 34px; padding: 3px 12px; }
 
+/* The near list: the switch and the cross, then the start songs and the deck track. */
+.near-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; margin-block: -4px; }
+.near-bar .segments { justify-self: start; }
+.near-bar .segments button { min-height: 34px; padding: 3px 12px; }
+.near-bar .icon { justify-self: end; margin-right: -8px; min-height: 34px; }
+.near-bar > button:last-child { min-height: 30px; margin-right: -8px; padding: 0 8px; font-size: 14px; }
+.unmeasured { padding: 12px 0; }
+.group-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px 8px; padding: 8px 4px 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+.group-line button { min-height: 34px; }
+.group-line .icon { grid-area: 1 / 2; }
+.group-line .quiet:not(.icon) { grid-column: 1; justify-self: start; margin-left: -14px; }
+.group-line .unmeasured { padding: 0; }
+.more-like { color: var(--dim); }
+
+/* The words of VirtualDJ: offers are dashed */
+button.offered { border-style: dashed; background: none; }
+.offer-strip { display: flex; align-items: center; gap: 8px; margin-block: -2px; }
+.offer-strip > small { flex: none; }
+.offer-words { display: flex; flex: 1 1 0; gap: 6px; padding-right: 24px; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 24px), #0000); }
+.offer-strip button { flex: none; min-height: 32px; padding: 2px 10px; }
+.offer-strip button.icon { margin-right: -8px; width: 32px; }
+.offer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1px dashed var(--dim); border-radius: var(--radius); }
+.offer-bar label { display: flex; gap: 0.35em; max-width: 100%; white-space: nowrap; color: var(--dim); }
+.offer-bar label strong { color: var(--ink); }
+.offer-bar input[type='text'] { flex: 1 1 120px; width: auto; }
+.offer-bar .quiet { margin-left: auto; }
+
 /* The list of tracks */
-.result-after { flex-wrap: nowrap; margin-block: -6px; }
-.result-after button { flex: none; margin-right: -8px; padding-inline: 8px; }
+.result-stats { flex: none; font-weight: 400; font-size: 13px; white-space: nowrap; color: var(--ink); }
 .results { margin-inline: -8px; user-select: none; -webkit-touch-callout: none; }
 .results:focus-visible { outline: none; }
 .results:focus-visible [data-active] { outline: 3px solid var(--ink); outline-offset: -3px; }
@@ -95,7 +121,6 @@
 @media (max-width: 1240px) {
   .result { grid-template-columns: 42px minmax(0, 1fr) 46px 40px; }
   .result-strip { display: none; }
-  .result-count button { padding-inline: 4px; }
 }
 /* The field for the search needs the space more than the words on the button. */
 @media (max-width: 1380px) {
@@ -112,8 +137,20 @@
   .explore-top { padding-top: 12px; }
   .chosen-bar { bottom: 0; margin-bottom: 0; }
 }
+/* On a phone, "No tag" and the number of tracks need their own line. */
+@media (max-width: 600px) {
+  .result-count:has(button) { flex-basis: 100%; }
+}
 @media (pointer: coarse) {
   .explore button, .explore input:not([type='checkbox']), .explore select { min-height: 44px; }
   .explore button.icon { width: 44px; }
+  .explore .near-bar > button:last-child { min-height: 44px; }
   .result { grid-template-columns: 42px minmax(0, 1fr) 46px 44px; }
+}
+
+/* The number of tracks and "No tag" need the space more than the two choices beside them. */
+@media (min-width: 701px) and (max-width: 1380px) {
+  .result-count { flex-basis: calc(100% - 246px); }
+  .filter-open { width: 90px; }
+  .explore-top select { width: 140px; }
 }

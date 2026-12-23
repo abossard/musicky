@@ -56,6 +56,17 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 - When a part of the deck is open, such as a section or the beat grid, its keys go first.
 - On a phone, the map and the large waveform wait while the pad is open.
 
+## Near list and offers
+
+| What the person wants | How |
+|---|---|
+| Songs that can follow, or songs that sound the same | The order "What fits" or "Sounds like". The bar above the list has the switch, the start songs, "Use the deck track" and a cross |
+| Start from many songs | Choose them, then turn on "Sounds like". They stay the start songs until the person changes them |
+| Find more songs for a word | Filter by the word, then "More like these" |
+| Get songs without a tag that sound alike | "Suggest a group" in the filters. The songs are only chosen. "Other songs" shows the next group |
+| Answer a word of VirtualDJ | A click on the dashed word above the list, then "Keep on N songs" or "Not this word". In the pad, a click keeps it for this song |
+| Sort by stars or plays | The orders "Stars" and "Plays". The search "4*" finds four stars or more |
+
 ## Edits in the deck
 
 | What the person wants | How |

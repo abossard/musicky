@@ -1,7 +1,7 @@
 import { IconX } from '@tabler/icons-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { count } from '../../../core/session';
-import { knownWords, placeWord, removeWord, renameWord, spellingOf, wordsOf } from '../../../core/tags';
+import { keepWord, knownWords, offeredWords, placeWord, removeWord, renameWord, spellingOf, wordsOf } from '../../../core/tags';
 import type { PadRow, Track, TrackId } from '../../../core/types';
 import { isForView } from '../../focus';
 import { player } from '../../player';
@@ -32,10 +32,12 @@ interface Props {
   onAdd(tracks: Track[]): void;
   onClear(): void;
   onClose(): void;
+  /** "Add to the set" is the main action of the view. */
+  main: boolean;
 }
 
 /** The strip with the words of the person. It gives them to the chosen tracks, or else to the line with the frame. */
-export function Pad({ listed, chosen, only, onOnly, onAdd, onClear, onClose }: Props) {
+export function Pad({ listed, chosen, only, onOnly, onAdd, onClear, onClose, main }: Props) {
   const tracks = useStore((s) => s.tracks);
   const set = useStore((s) => s.session.state.set);
   const pad = usePad();
@@ -45,9 +47,11 @@ export function Pad({ listed, chosen, only, onOnly, onAdd, onClear, onClose }: P
   const [menu, openMenu] = useMenu();
   const strip = useRef<HTMLDivElement>(null);
   const counts = useMemo(() => wordsOf(tracks), [tracks]);
+  const answered = useStore((s) => s.person.answered);
 
   const current = listed.find((t) => t.id === line);
   const target = chosen.length ? chosen : current ? [current] : [];
+  const offers = chosen.length || !current ? [] : offeredWords([current], { answered });
   const inSet = new Set(set.map((item) => item.id));
   const fresh = chosen.filter((t) => !inSet.has(t.id));
   /** The line can be new since the last picture, when a key follows Down at once. */
@@ -144,13 +148,20 @@ export function Pad({ listed, chosen, only, onOnly, onAdd, onClear, onClose }: P
         {chosen.length ? (
           <>
             <button aria-pressed={only} title={only ? 'Show all tracks in the list' : 'Show only these tracks in the list'} onClick={() => onOnly(!only)}>{chosen.length} chosen</button>
-            <button className="go" disabled={!fresh.length} onClick={() => onAdd(fresh)}>{fresh.length ? `Add ${fresh.length} to the set` : 'All are in the set'}</button>
+            <button className={main ? 'go' : undefined} disabled={!fresh.length} onClick={() => onAdd(fresh)}>{fresh.length ? `Add ${fresh.length} to the set` : 'All are in the set'}</button>
             <button className="quiet" title="Clear the choice (Escape)" onClick={onClear}>Clear</button>
           </>
         ) : (
           <p className="pad-target cut">
             {current ? <>This song <strong title={current.title}>{current.title}</strong></> : 'Choose a track in the list.'}
           </p>
+        )}
+        {offers.length > 0 && (
+          <div className="pad-offers scroll" role="group" aria-label="From VirtualDJ">
+            {offers.map(({ word, songs }) => (
+              <button key={word} className="offered" title={`Keep the word ${word} from VirtualDJ for this song`} onClick={() => act(keepWord(songs, word, word, knownWords(tracks, pad)))}>{word}</button>
+            ))}
+          </div>
         )}
         <AddTag target={target} words={() => knownWords(tracks, pad)} />
         <button className="quiet icon" aria-label="Close" title="Close the tag pad (Escape)" onClick={onClose}><IconX size={18} stroke={1.75} /></button>

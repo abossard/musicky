@@ -1,5 +1,6 @@
 import { suggest } from '../../../core/draft';
-import { energyOf, type Fit } from '../../../core/fit';
+import { describeFit, energyOf } from '../../../core/fit';
+import { similarTo, type Sounds } from '../../../core/similar';
 import { wordsOf } from '../../../core/tags';
 import type { Track, TrackId } from '../../../core/types';
 
@@ -26,43 +27,69 @@ function testFor(word: string): Test {
     const [low, high] = [Number(range[1]), Number(range[2])].sort((a, b) => a - b);
     return (t) => t.grid.bpm >= low && t.grid.bpm <= high;
   }
+  const stars = /^([1-5])\*$/.exec(word);
+  if (stars) return (t) => (t.virtualDj?.stars ?? 0) >= Number(stars[1]);
   const hasWord: Test = (t) => textOf(t).includes(word);
   if (/^(1[0-2]|[1-9])[ab]$/.test(word)) return (t) => t.key?.toLowerCase() === word;
   if (/^\d{2,3}(\.\d+)?$/.test(word)) return (t) => Math.round(t.grid.bpm) === Number(word) || t.grid.bpm === Number(word) || hasWord(t);
   return hasWord;
 }
 
-/** Reads a search such as "camelphat 8A 124-126". Each word must match the artist, title, tag, genre, folder, key or BPM. */
+/** Reads a search such as "camelphat 8A 124-126". Each word must match the artist, title, tag, genre, folder, key or BPM. "4*" means four stars or more. */
 export function matcher(text: string): Test {
   const tests = plain(text).replace(/(\d)\s*[-–]\s*(\d)/g, '$1-$2').split(/\s+/).filter(Boolean).map(testFor);
   return (track) => tests.every((test) => test(track));
 }
 
-export const SORTS = { name: 'By name', bpm: 'By BPM', key: 'By key', energy: 'By energy', next: 'Good next track' } as const;
+export const SORTS = { name: 'By name', bpm: 'By BPM', key: 'By key', energy: 'By energy', stars: 'Stars', plays: 'Plays', next: 'What fits', like: 'Sounds like' } as const;
 export type Sort = keyof typeof SORTS;
 
 const { compare } = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 const byName = (a: Track, b: Track) => compare(a.title, b.title) || compare(a.artist, b.artist);
 const keyOrder = (key: string | null) => (key ? parseInt(key) * 2 + (key.endsWith('B') ? 1 : 0) : Infinity);
-const ORDER: Record<Exclude<Sort, 'next'>, (a: Track, b: Track) => number> = {
+const starsOf = (track: Track) => track.virtualDj?.stars ?? 0;
+const playsOf = (track: Track) => track.virtualDj?.plays ?? 0;
+type Plain = Exclude<Sort, 'next' | 'like'>;
+const ORDER: Record<Plain, (a: Track, b: Track) => number> = {
   name: byName,
   bpm: (a, b) => a.grid.bpm - b.grid.bpm || byName(a, b),
   key: (a, b) => (a.key === b.key ? 0 : keyOrder(a.key) - keyOrder(b.key)) || a.grid.bpm - b.grid.bpm || byName(a, b),
   energy: (a, b) => (b.energy ?? 0) - (a.energy ?? 0) || byName(a, b),
+  stars: (a, b) => starsOf(b) - starsOf(a) || playsOf(b) - playsOf(a) || byName(a, b),
+  plays: (a, b) => playsOf(b) - playsOf(a) || byName(a, b),
 };
+
+/** What a line says about why it is at this place. */
+export interface Why {
+  text: string;
+  good?: boolean;
+}
 
 export interface Sorted {
   tracks: Track[];
-  /** How well each track follows the reference track. Only for the sort "next". */
-  fits: Map<TrackId, Fit> | null;
+  /** Only for the orders "next" and "like". */
+  why: Map<TrackId, Why> | null;
 }
 
-/** `after` is the reference for the sort "next": the best next track is first. Songs that are in the set already are not in the result. */
-export function sortTracks(tracks: Track[], sort: Sort, after: Track | null, set: Track[]): Sorted {
-  if (sort !== 'next') return { tracks: tracks.toSorted(ORDER[sort]), fits: null };
-  if (!after) return { tracks, fits: null };
+/** `after` is the reference for the order "next": the best next track is first. Songs that are in the set already are not in the result. */
+export function sortTracks(tracks: Track[], sort: Exclude<Sort, 'like'>, after: Track | null, set: Track[]): Sorted {
+  if (sort !== 'next') return { tracks: tracks.toSorted(ORDER[sort]), why: null };
+  if (!after) return { tracks, why: null };
   const best = suggest(after, tracks, set, energyOf(after), tracks.length);
-  return { tracks: best.map((s) => s.track), fits: new Map(best.map((s) => [s.track.id, s.fit])) };
+  return { tracks: best.map((s) => s.track), why: new Map(best.map((s) => [s.track.id, { text: describeFit(s.fit), good: s.fit.good }])) };
+}
+
+const NAME_LENGTH = 18;
+const short = (title: string) => (title.length > NAME_LENGTH ? `${title.slice(0, NAME_LENGTH).trimEnd()}…` : title);
+
+/** The order "like": the songs that sound like a start song, the nearest first. With several start songs, a line names the nearest one. */
+export function soundsLike(starts: Track[], tracks: Track[], sounds: Sounds): Sorted {
+  const found = similarTo(starts, tracks, sounds);
+  const several = starts.length > 1;
+  return {
+    tracks: found.map((f) => f.track),
+    why: new Map(found.map((f) => [f.track.id, { text: `${several ? `Near ${short(f.near.title)}: ` : ''}${f.reasons.join(', ')}` }])),
+  };
 }
 
 type Counted = { tag: string; count: number }[];

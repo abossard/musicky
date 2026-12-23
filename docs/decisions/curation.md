@@ -2,7 +2,7 @@
 
 The owner, 2026-12-23: "I don't want songs to be autolinked or grouped by you or Musicky. This should happen more through the user that curates the library, but it might offer tools to find similarities or matching songs."
 
-**State:** in work. The section "Steps" says what is done.
+**State:** done. The section "Steps" lists the work.
 
 ## The rule
 
@@ -72,8 +72,8 @@ Sound groups are gone from all parts, also from the hidden tag. Old data with gr
 | 1. No automatic groups. Links from files are offers | done |
 | 2. The pad, rows, words on the lines, the same words in the deck | done |
 | 3. "No tag", "Without", rows in the filters, rename, join, remove | done |
-| 4. "Sounds like" and "Suggest a group" | |
-| 5. Words, stars and play counts from VirtualDJ | |
+| 4. "Sounds like" and "Suggest a group" | done |
+| 5. Words, stars and play counts from VirtualDJ | done |
 | 6. Export of tags outside the set | done |
 
 ## Where the ideas come from

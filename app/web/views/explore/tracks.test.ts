@@ -48,7 +48,7 @@ describe('sort', () => {
     track('C', { bpm: 126, key: null, energy: 8 }),
     track('d', { bpm: 122, key: '2A', energy: 6 }),
   ];
-  test.each<[Sort, string]>([
+  test.each<[Exclude<Sort, 'like'>, string]>([
     ['name', 'abCd'],
     ['bpm', 'daCb'],
     ['key', 'dabC'],
@@ -56,10 +56,10 @@ describe('sort', () => {
   ])('by %s', (sort, order) => expect(sortTracks(tracks, sort, null, []).tracks.map((t) => t.id).join('')).toBe(order));
 
   test('good next tracks: the best is first, with its fit, and without the tracks in the set', () => {
-    const { tracks: next, fits } = sortTracks([...tracks, track('best')], 'next', track('now'), [tracks[0]]);
+    const { tracks: next, why } = sortTracks([...tracks, track('best')], 'next', track('now'), [tracks[0]]);
     expect(next[0].id).toBe('best');
     expect(next.map((t) => t.id)).not.toContain('b');
-    expect(fits?.get('best')?.good).toBe(true);
+    expect(why?.get('best')?.good).toBe(true);
   });
 });
 

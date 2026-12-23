@@ -9,6 +9,7 @@ import { GridLine, GridList } from '../deck/GridList';
 import { useStore } from '../store';
 import './Collect.css';
 import { AddMusic } from './collect/AddMusic';
+import { OfferLine } from './explore/Offers';
 import { showUntagged } from './explore/useSearch';
 import { Coverage } from './collect/Coverage';
 import { Folders } from './collect/Folders';
@@ -93,6 +94,7 @@ export function Collect() {
           <OldAnalyses />
           <Problems />
           <GridLine onOpen={() => setGrids(true)} />
+          <OfferLine />
         </section>
         {!asks && internet}
       </div>

@@ -12,8 +12,11 @@ import { usePad } from '../toggleTag';
 import './Explore.css';
 import { addTracks, play, playDrops, press } from './explore/actions';
 import { Filters } from './explore/Filters';
+import { useGroup } from './explore/Group';
 import { SORTS, type Sort } from './explore/find';
 import { MapNotice } from './explore/MapNotice';
+import { NearBar, turnOn, Unmeasured } from './explore/Near';
+import { OfferBar, OfferStrip } from './explore/Offers';
 import { Pad } from './explore/Pad';
 import { startSoundOnOpen } from './explore/padStart';
 import { Results } from './explore/Results';
@@ -59,7 +62,7 @@ export function Explore() {
   const [pointed, setPointed] = useState<TrackId | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const pad = usePad();
-  const { found, inFolders, after } = result;
+  const { found, inFolders } = result;
   const { sort } = search;
   const mapIsEmpty = result.unplaced > 0 && result.unplaced === inFolders.length;
 
@@ -93,6 +96,29 @@ export function Explore() {
   };
   const onTrack = search.pad ? hearOrStop : press;
 
+  const near = (way: 'next' | 'like') => {
+    change(turnOn(way, chosen, current));
+    // The start songs are not in the list of what sounds like them.
+    if (way === 'like') clearChoice();
+  };
+  const order = (next: Sort) => (next === 'next' || next === 'like' ? near(next) : change({ sort: next }));
+  const group = useGroup(found, chosen.length, (ids) => {
+    choose(ids);
+    setOnlyChosen(true);
+    if (!search.pad) togglePad();
+    change({ pad: true });
+  });
+  /** The answer is below the filters, so they close. */
+  const suggest = () => {
+    change({ filterOpen: false });
+    group.suggest();
+  };
+  const offer = result.offers.find((o) => o.word === search.offer);
+  const answered = () => {
+    change({ offer: null });
+    clearChoice();
+  };
+
   const drops = playing.playing && playing.mode === 'drops';
   const toPlay = chosen.length ? chosen : found;
   /** The person made no order and no small choice: then the drops give a tour of the music. */
@@ -124,7 +150,7 @@ export function Explore() {
     return () => removeEventListener('keydown', onKey);
   }, []);
 
-  const { view, panel } = useListScroll(JSON.stringify([search.text, search.tags, search.without, search.noTag, sort, result.folders, onlyChosen]));
+  const { view, panel } = useListScroll(JSON.stringify([search.text, search.tags, search.without, search.noTag, sort, result.folders, onlyChosen, search.like, search.offer]));
 
   return (
     <div className="explore-page">
@@ -168,7 +194,7 @@ export function Explore() {
               Tag
             </button>
             <button
-              className={chosen.length ? 'drops' : 'go drops'}
+              className={chosen.length || offer ? 'drops' : 'go drops'}
               disabled={!drops && !toPlay.length}
               onPointerEnter={() => !drops && !isTour && toPlay.length && player.prepare(toPlay[0])}
               onClick={() => (drops ? player.stop() : playDrops(isTour ? mixedOrder(toPlay) : toPlay))}
@@ -191,23 +217,24 @@ export function Explore() {
             <button className="filter-open" aria-expanded={search.filterOpen} aria-controls="filters" onClick={() => change({ filterOpen: !search.filterOpen })}>
               Filter <IconChevronDown size={18} stroke={1.75} />
             </button>
-            <select aria-label="Order" value={sort} onChange={(event) => change({ sort: event.target.value as Sort, after: current })}>
-              {Object.entries(SORTS).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+            <select aria-label="Order" value={sort} onChange={(event) => order(event.target.value as Sort)}>
+              {Object.entries(SORTS).map(([value, name]) => ((value === 'stars' && !result.stars) || (value === 'plays' && !result.plays) ? null : <option key={value} value={value}>{name}</option>))}
             </select>
           </div>
 
           <ArtistHits text={search.text} />
-          <Filters search={search} result={result} change={change} onClear={clearFilters} />
-          {sort === 'next' && (
-            <div className="row result-after">
-              <small className="cut">{after ? `To play after ${after.title}` : 'Load a track into the deck first.'}</small>
-              <button className="quiet push" disabled={current === after?.id} onClick={() => change({ after: current })}>Use the deck track</button>
-            </div>
-          )}
-          {listed.length ? (
+          {!offer && <OfferStrip offers={result.offers} onOpen={(word) => change({ offer: word })} />}
+          <Filters search={search} result={result} change={change} onClear={clearFilters} onSuggest={suggest} />
+          {offer && <OfferBar key={offer.word} offer={offer} listed={found} chosen={chosen} onAnswered={answered} />}
+          <NearBar search={search} starts={result.starts} change={change} onSwitch={near} />
+          {group.line}
+          {result.sound === 'unmeasured' ? (
+            <Unmeasured text="Musicky did not measure the sound of this song yet." />
+          ) : result.sound === 'loading' ? null : listed.length ? (
             <Results
               found={listed}
-              fits={result.fits}
+              why={result.why}
+              stats={sort === 'stars' || sort === 'plays'}
               notesUnplaced={!mapIsEmpty}
               selected={selected}
               onChoose={toggleChoice}
@@ -224,10 +251,10 @@ export function Explore() {
               <div><button onClick={clearFilters}>{result.hidden && search.text ? `Show ${count(result.hidden, 'track')} from all music` : 'Show all tracks'}</button></div>
             </div>
           )}
-          {!search.pad && <SelectionBar chosen={chosen} tags={result.tags.map((t) => t.tag)} only={onlyChosen} onOnly={setOnlyChosen} onAdd={addChosen} onClear={clearChoice} />}
+          {!search.pad && <SelectionBar chosen={chosen} tags={result.tags.map((t) => t.tag)} only={onlyChosen} onOnly={setOnlyChosen} onAdd={addChosen} onClear={clearChoice} main={!offer} />}
         </section>
       </div>
-      {search.pad && <Pad listed={listed} chosen={chosen} only={onlyChosen} onOnly={setOnlyChosen} onAdd={addChosen} onClear={clearChoice} onClose={togglePad} />}
+      {search.pad && <Pad listed={listed} chosen={chosen} only={onlyChosen} onOnly={setOnlyChosen} onAdd={addChosen} onClear={clearChoice} onClose={togglePad} main={!offer} />}
     </div>
   );
 }
