@@ -14,8 +14,8 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 
 ## Data
 
-- The analysis files are the source for beats and sections. QLC+ reads the same folder.
-- The analysis also owns the stems. It takes them from the stem file of VirtualDJ when this file has the whole track, else it separates the track itself. It keeps only their curves, in `waves/<id>.bin`. The job `waves` makes the curves that are missing. A track that the person opens comes before all others.
+- The analysis files are the source for beats and sections. QLC+ reads the same folder. `song-data.md` says what other programs can read.
+- The analysis also owns the stems. It takes them from the stem file of VirtualDJ when this file has the whole track, else it separates the track itself. It keeps only their curves, in `waves/<id>.bin`. The job `waves` makes the curves that are missing. A track for which the person presses "Make the full waveform" comes before all others.
 - `app/server/grids.ts` puts the beats of the analysis on the kicks: the beat model is 12 ms late. The curves say the exact time for each track. The beats of VirtualDJ need no correction. The result files stay as they are, because QLC+ reads them.
 - An analysis works only on what the person chose. `app/core/folderChoice.ts` has the rule: a chosen folder means all in it, and a folder inside it can be out again. The server looks for the new files in the choice, and the job `analyze` gets only the folders where they are. `app/server/newFiles.ts` knows which files are new.
 - `analysis/src/edm_analysis/repair.py` has the one rule for an old analysis with errors: a bar has no level, more than 10 seconds of sound have no bars, or the beat grid does not fit the beats that the model heard. When the list `old.json` is missing, the server asks for it one time. The library reads it, and it becomes shorter with each new analysis.
