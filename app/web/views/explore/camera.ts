@@ -15,8 +15,8 @@ export interface Size {
 
 export const WHOLE: Camera = { x: 0.5, y: 0.5, zoom: 1 };
 const MAX_ZOOM = 40;
-/** Free space around the full map. The buttons are at the top. */
-const MARGIN = { side: 30, top: 66, bottom: 30 };
+/** Free space around the full map, for half a cover at each side. The buttons are at the top. */
+const MARGIN = { side: 30, top: 88, bottom: 30 };
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 

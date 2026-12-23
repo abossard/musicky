@@ -1,16 +1,17 @@
 import type { JobName } from '../core/types';
+import { count } from '../core/session';
 import { goTo, useStore, VIEWS, type State, type View } from './store';
 
 const JOBS: Record<JobName, string> = { analyze: 'new music', waves: 'waveforms', map: 'map', dropdetector: 'drops', allin1: 'sections', tune: 'learning', round: 'questions' };
 
 function collectStatus({ job, tracks }: State): string {
-  if (!job?.running || !job.job) return `${tracks.length} tracks`;
+  if (!job?.running || !job.job) return count(tracks.length, 'track');
   return job.progress == null ? JOBS[job.job] : `${JOBS[job.job]} ${Math.round(job.progress * 100)}%`;
 }
 
 const STAGES: Record<View, { name: string; status: (s: State) => string }> = {
   collect: { name: 'Collect', status: collectStatus },
-  explore: { name: 'Explore', status: (s) => `${s.groups.length} groups` },
+  explore: { name: 'Explore', status: (s) => count(s.groups.length, 'group') },
   check: { name: 'Check', status: (s) => `${s.library.coverage.withAnswers} checked` },
   build: { name: 'Build', status: (s) => `${s.session.state.set.length} in set` },
   export: { name: 'Export', status: () => 'MP3, VirtualDJ' },

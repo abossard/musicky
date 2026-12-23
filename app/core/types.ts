@@ -357,7 +357,8 @@ export interface ExportPlan {
   list: string;
   /** Name of the second list, with the songs that are aside. Null when there are none. */
   more: string | null;
-  virtualDjOpen: boolean;
+  /** Absent: there is no collection of VirtualDJ on this computer, so only the MP3 files change. */
+  virtualDj: 'closed' | 'open' | 'absent';
 }
 
 /** Stands in `failed` for the files of VirtualDJ, which belong to no track. */

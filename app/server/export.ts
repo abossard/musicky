@@ -19,7 +19,7 @@ import { previewMp3, type Mp3Change } from './mp3';
 import { sectionCues } from './sectionCues';
 import type { Sessions } from './sessions';
 import { UserError } from './userError';
-import { isVirtualDjOpen, planVirtualDj, withoutExport, type OwnSongs, type OwnWork, type SongWish, type VirtualDjPlan } from './virtualdj';
+import { hasVirtualDj, isVirtualDjOpen, planVirtualDj, withoutExport, type OwnSongs, type OwnWork, type SongWish, type VirtualDjPlan } from './virtualdj';
 
 /** Writes the set of a session to the MP3 files and to VirtualDJ, and can take each write back. */
 export interface Exporter {
@@ -226,7 +226,7 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
       describeTrack({ track: item.track, aside: item.aside, blocked: item.blocked, mp3: item.ready?.news ?? null, virtualDj: virtualDj.songs[ready.indexOf(item)], cues: item.ready?.song.cues.length ?? 0 }),
     );
     const { route: main, more } = virtualDj;
-    return { plan: { changes, list: main.name, more: more.songs.length ? more.name : null, virtualDjOpen: await isVirtualDjOpen() }, targets, items, virtualDj };
+    return { plan: { changes, list: main.name, more: more.songs.length ? more.name : null, virtualDj: !hasVirtualDj(config.virtualDjDir) ? 'absent' : (await isVirtualDjOpen()) ? 'open' : 'closed' }, targets, items, virtualDj };
   }
 
   async function writeTrack(folder: string, { track: { id }, blocked, ready }: Item): Promise<void> {
@@ -313,7 +313,7 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
         const at = new Date();
         const prepared = await prepare(session, at);
         const { plan, targets } = prepared;
-        if (plan.virtualDjOpen && (targets.cues || targets.list || targets.grids)) throw new UserError('VirtualDJ is open. Close it, or write only to the MP3 files.', 409);
+        if (plan.virtualDj === 'open' && (targets.cues || targets.list || targets.grids)) throw new UserError('VirtualDJ is open. Close it, or write only to the MP3 files.', 409);
         if (plan.changes.every((c) => c.upToDate)) throw new UserError(plan.changes.length ? 'All files are up to date.' : 'The set has no tracks.', 409);
         return write(session, at, prepared);
       }),

@@ -7,9 +7,10 @@ import { useStore } from '../../store';
 import { inReadingOrder } from './changes';
 
 /** All changes that a write makes, one line for each track. A click on a track plays it. */
-export function PlanTable({ plan: { changes, more } }: { plan: ExportPlan }) {
+export function PlanTable({ plan: { changes, more, virtualDj } }: { plan: ExportPlan }) {
   const byId = useStore((s) => s.byId);
   const current = useStore((s) => s.current);
+  const hasVirtualDj = virtualDj !== 'absent';
   const route = inReadingOrder(changes.filter((c) => !c.aside));
   const aside = inReadingOrder(changes.filter((c) => c.aside));
   const rows = [...route, ...aside];
@@ -44,10 +45,10 @@ export function PlanTable({ plan: { changes, more } }: { plan: ExportPlan }) {
         {state === 'ready' ? (
           <>
             <Words words={change.mp3} />
-            <Words words={change.virtualDj} stays={change.gridStays} />
+            {hasVirtualDj && <Words words={change.virtualDj} stays={change.gridStays} />}
           </>
         ) : (
-          <td colSpan={2}>
+          <td colSpan={hasVirtualDj ? 2 : 1}>
             {state === 'blocked' ? <IconAlertTriangle size={16} stroke={2} aria-hidden /> : <IconCheck size={16} stroke={2} aria-hidden />} {change.blocked ?? 'Up to date'}
           </td>
         )}
@@ -61,14 +62,14 @@ export function PlanTable({ plan: { changes, more } }: { plan: ExportPlan }) {
         <tr>
           <th scope="col">Track</th>
           <th scope="col">MP3 file</th>
-          <th scope="col">VirtualDJ</th>
+          {hasVirtualDj && <th scope="col">VirtualDJ</th>}
         </tr>
       </thead>
       <tbody>{route.map(line)}</tbody>
       {aside.length > 0 && (
         <tbody>
           <tr className="plan-aside">
-            <th scope="rowgroup" colSpan={3}>Aside{more && <small>second list, “{more}”</small>}</th>
+            <th scope="rowgroup" colSpan={hasVirtualDj ? 3 : 2}>Aside{more && <small>second list, “{more}”</small>}</th>
           </tr>
           {aside.map(line)}
         </tbody>

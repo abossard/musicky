@@ -9,14 +9,16 @@ const TARGETS: { target: keyof ExportTargets; name: string; text: (list: string)
   { target: 'list', name: 'Set list in VirtualDJ', text: (list) => `The route becomes a list with the name “${list}”, in play order. Songs that are aside go to a second list.` },
 ];
 
-export function Targets({ disabled }: { disabled: boolean }) {
+const IN_VIRTUALDJ: (keyof ExportTargets)[] = ['cues', 'list', 'grids'];
+
+export function Targets({ disabled, hasVirtualDj }: { disabled: boolean; hasVirtualDj: boolean }) {
   const targets = useStore((s) => s.session.state.targets);
   const name = useStore((s) => s.session.name);
   const grids = useStore((s) => s.session.state.set.filter(({ id }) => s.person.edits[id]?.grid).length);
   const shown = [
-    ...TARGETS,
+    ...TARGETS.filter(({ target }) => hasVirtualDj || !IN_VIRTUALDJ.includes(target)),
     // Without a beat grid of the person, there is nothing to decide.
-    ...(grids || targets.grids ? [{ target: 'grids' as const, name: 'Your beat grids in VirtualDJ', text: () => `You decided the beat grid of ${count(grids, 'song')} in your set. VirtualDJ then uses the same tempo and the same bar 1.` }] : []),
+    ...(hasVirtualDj && (grids || targets.grids) ? [{ target: 'grids' as const, name: 'Your beat grids in VirtualDJ', text: () => `You decided the beat grid of ${count(grids, 'song')} in your set. VirtualDJ then uses the same tempo and the same bar 1.` }] : []),
   ];
   return (
     <fieldset className="targets" disabled={disabled}>
@@ -35,6 +37,7 @@ export function Targets({ disabled }: { disabled: boolean }) {
           </span>
         </label>
       ))}
+      {!hasVirtualDj && <small>Musicky did not find VirtualDJ on this computer, so it writes only to the MP3 files.</small>}
     </fieldset>
   );
 }

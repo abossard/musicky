@@ -93,7 +93,7 @@ async function hidePrivateData(page: Page) {
     return { ...library, tracks: library.tracks.map((t) => invent(t, folders.get(t.folder)!)) };
   });
   await change<TrackDetail>(/\/api\/tracks\/[^/]+$/, (t) => ({ ...t, path: `/Music/${fileOf(t.id)}` }));
-  await change<ExportPlan>(/\/api\/sessions\/\d+\/export$/, (plan) => ('changes' in plan ? { ...plan, virtualDjOpen: false, changes: plan.changes.map((c) => ({ ...c, file: fileOf(c.id) })) } : plan));
+  await change<ExportPlan>(/\/api\/sessions\/\d+\/export$/, (plan) => ('changes' in plan ? { ...plan, virtualDj: 'closed', changes: plan.changes.map((c) => ({ ...c, file: fileOf(c.id) })) } : plan));
   await change<ExportRun[]>('**/api/export-runs', () => []);
   await change<SessionInfo[]>(/\/api\/sessions$/, (sessions) => (Array.isArray(sessions) ? sessions.map((s, i) => ({ ...s, name: ['Friday club', 'Lake festival', 'Warm-up'][i] ?? s.name })) : sessions));
   await change<Round | null>('**/api/check/round', (round) => round && { ...round, probes: round.probes.map((p, i) => ({ ...p, title: `${artistOf(p.track)} - ${titleOf(p.track)}`, answer: i < ANSWERED ? (p.answer ?? 'yes') : null })) });

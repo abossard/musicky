@@ -43,7 +43,7 @@ export function WritePanel({ summary, state }: WritePanelProps) {
         <button className="go" disabled={!ready || waitsForVirtualDj} onClick={() => setAsking(true)}>{label}</button>
       )}
       {'last' in state && state.last?.state.is === 'done' ? (
-        <Result run={state.last} />
+        <Result run={state.last} hasVirtualDj={summary.hasVirtualDj} />
       ) : (
         <small>{ready ? 'Musicky makes a backup before each write.' : blocked ? 'Musicky cannot write the blocked tracks. The table shows why.' : 'Your files already have all changes.'}</small>
       )}
@@ -64,11 +64,11 @@ export function WritePanel({ summary, state }: WritePanelProps) {
 }
 
 /** How the last write ended, and what to do now. */
-function Result({ run: { state, list, more } }: { run: ExportRun }) {
+function Result({ run: { state, list, more }, hasVirtualDj }: { run: ExportRun; hasVirtualDj: boolean }) {
   const writesList = useStore((s) => s.session.state.targets.list);
   if (state.is !== 'done') return null;
   const { written, failed } = state;
-  const isListed = writesList && !failed.some(({ id }) => id === VIRTUALDJ);
+  const isListed = hasVirtualDj && writesList && !failed.some(({ id }) => id === VIRTUALDJ);
   return (
     <p className="write-result" role="status">
       {failed.length ? <IconAlertTriangle size={18} stroke={1.75} aria-hidden /> : <IconCheck size={18} stroke={2} aria-hidden />}

@@ -67,7 +67,7 @@ test.skipIf(noRealMusic())('the first import knows all about the tracks', async 
   const track = tracks.find((t) => t.release?.album && t.release.label && t.release.isrc && t.cues > 1 && count(t, 'drop') > 1)!;
   const { grid, sections } = await readJson(files.analysisDir, 'final', `${track.id}.json`);
   expect(track).toMatchObject({ key: expect.stringMatching(/^\d+[AB]$/), genres: [expect.any(String)], cover: expect.stringMatching(/^[0-9a-f]{12}$/), missing: false, x: expect.any(Number), group: expect.any(Number) });
-  expect(track.sections.map((s) => [s.label, s.start, s.confidence])).toEqual(sections.map((s: { label: string; start_bar: number; confidence: number }) => [s.label, s.start_bar, s.confidence]));
+  expect(track.sections.map((s) => [s.label, s.start, s.confidence])).toEqual(sections.map((s: { label: string; start_bar: number; confidence: number }) => [s.label, s.start_bar, s.confidence === 50 ? null : s.confidence]));
   expect(track.sections.at(-1)!.end).toBe(track.bars);
   expect(track.grid.bpm).toBe(grid.bpm);
   for (const lane of ['loud', 'vocal', 'instruments', 'bass', 'kick'] as const) expect(track[lane]).toMatch(new RegExp(`^\\d{${track.bars}}$`));

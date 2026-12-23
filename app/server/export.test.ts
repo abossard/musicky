@@ -79,7 +79,7 @@ describe.skipIf(noRealMusic())('with real music', () => {
     const linesBefore = readFileSync(database, 'utf8').split('\r\n');
 
     const plan = await exporter.plan(id);
-    expect(plan).toMatchObject({ list: 'Night one two', virtualDjOpen: false });
+    expect(plan).toMatchObject({ list: 'Night one two', virtualDj: 'closed' });
     expect(plan.changes.map((c) => [c.mp3, c.virtualDj])).toEqual([
       [['analysis', '#peak #deep_house'], ['place 1', newCues(tracks[0])]],
       [['analysis', '#peak'], ['place 2', newCues(tracks[1])]],
@@ -284,7 +284,7 @@ describe.skipIf(noRealMusic())('with real music', () => {
     const { id, act, exporter, virtualDjDir, music } = await start('open');
     const before = look(music, virtualDjDir);
     virtualDj.open = true;
-    expect((await exporter.plan(id)).virtualDjOpen).toBe(true);
+    expect((await exporter.plan(id)).virtualDj).toBe('open');
     await expect(exporter.run(id)).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining('VirtualDJ is open') });
     expect(look(music, virtualDjDir)).toEqual(before);
 

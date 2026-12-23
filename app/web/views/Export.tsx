@@ -40,7 +40,7 @@ export function Export() {
         )}
       </section>
       <aside className="export-side">
-        {!empty && <Targets disabled={isBusy} />}
+        {!empty && <Targets disabled={isBusy} hasVirtualDj={summary?.hasVirtualDj ?? true} />}
         {!empty && summary && <WritePanel summary={summary} state={state} />}
         <History runs={runs} disabled={isBusy || state.is === 'checking'} />
         <HiddenTag runs={runs} />

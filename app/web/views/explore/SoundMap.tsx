@@ -186,8 +186,9 @@ const beatOf = ({ grid }: Track) => {
   return beats - Math.floor(beats);
 };
 
-/** Each group has its name in the middle of its tracks. The chosen group and the large groups come first. */
+/** Each group has its name in the middle of its tracks. The chosen group and the large groups come first. One group alone is the full map, so it needs no name. */
 function groupNames(tracks: PlacedTrack[], groups: SoundGroup[], chosen: GroupId | null): GroupName[] {
+  if (groups.length < 2) return [];
   const sums = new Map<GroupId, { x: number; y: number; count: number }>();
   for (const { group, x, y } of tracks) {
     if (group == null) continue;

@@ -17,6 +17,10 @@ export interface FinalFile {
 
 /** What the own files of a track say. The other fields of Track come from the folders, the map, the answers and VirtualDJ. */
 export type TrackRow = Omit<Track, 'folder' | 'x' | 'y' | 'group' | 'answers' | 'cues' | 'inVirtualDj' | 'sources' | 'missing'>;
+/** The analysis writes 50 % when it has nothing to compare with. That is no information, so nobody sees a number. */
+const UNKNOWN = 50;
+const known = (confidence: number | null | undefined) => (confidence === UNKNOWN ? null : (confidence ?? null));
+
 export type StoredDetail = Omit<TrackDetail, 'id' | 'path' | 'virtualDjCues'>;
 
 const digits = (levels: (number | null)[] = []) => levels.map((x) => Math.round(Math.min(1, Math.max(0, x ?? 0)) * 9)).join('');
@@ -80,7 +84,7 @@ export function importTrack(id: string, file: string, raw: RawFile, final: Final
       start: s.start_bar,
       end: i === final.sections.length - 1 ? lanes.loud.length : s.end_bar,
       energy: s.energy,
-      confidence: s.confidence ?? null,
+      confidence: known(s.confidence),
       nominal: s.nominal ?? false,
     })),
     loud: lanes.loud,
@@ -94,6 +98,6 @@ export function importTrack(id: string, file: string, raw: RawFile, final: Final
     release: cleanRelease(tag?.release),
     cover: tag?.cover ?? undefined,
   };
-  const events = final.events.map((e) => ({ kind: e.kind, bar: e.bar, time: e.time + grid.firstDownbeat - final.grid.first_downbeat, confidence: e.confidence ?? null }));
+  const events = final.events.map((e) => ({ kind: e.kind, bar: e.bar, time: e.time + grid.firstDownbeat - final.grid.first_downbeat, confidence: known(e.confidence) }));
   return { row, detail: { lanes, events, hiddenTag: tag?.hidden ?? null } };
 }

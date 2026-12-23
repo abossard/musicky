@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import type { Grid } from '../core/types';
 import { changeSong, factsOf, findSongs, listOf, newSong, pathsInList, replaceSongs, type BeatGrid, type Cue, type NewSong, type SongFacts, type SongPlace } from './virtualdjXml';
@@ -19,6 +19,8 @@ export function readCollection(dir: string): Map<string, VirtualDjSong> {
   }
   return songs;
 }
+
+export const hasVirtualDj = (dir: string) => existsSync(join(dir, DATABASE));
 
 /** Is the VirtualDJ app open? It writes its database when it closes, so Musicky must not write while it is open. */
 export function isVirtualDjOpen(): Promise<boolean> {

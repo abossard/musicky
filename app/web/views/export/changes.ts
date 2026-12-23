@@ -19,6 +19,7 @@ export interface Summary {
   files: number;
   /** The write changes the VirtualDJ collection. */
   virtualDj: boolean;
+  hasVirtualDj: boolean;
   /** VirtualDJ is open, and the person wants to write to it. */
   waitsForVirtualDj: boolean;
 }
@@ -32,7 +33,8 @@ export function summarize(plan: ExportPlan, targets: ExportTargets): Summary {
     current: howMany('current'),
     files: ready.filter((c) => c.mp3.length).length,
     virtualDj: ready.some((c) => c.virtualDj.length),
-    waitsForVirtualDj: plan.virtualDjOpen && (targets.cues || targets.list || targets.grids === true) && ready.length > 0,
+    hasVirtualDj: plan.virtualDj !== 'absent',
+    waitsForVirtualDj: plan.virtualDj === 'open' && (targets.cues || targets.list || targets.grids === true) && ready.length > 0,
   };
 }
 

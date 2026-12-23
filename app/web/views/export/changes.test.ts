@@ -5,7 +5,7 @@ import { describePlan, describeWrite, inReadingOrder, summarize } from './change
 const ALL: ExportTargets = { hidden: true, visible: true, cues: true, list: true };
 const change = (id: string, part: Partial<TrackChange>): TrackChange => ({ id, file: `${id}.mp3`, mp3: ['#peak'], virtualDj: ['place 1'], blocked: null, upToDate: false, ...part });
 const DONE = { mp3: [], virtualDj: [], upToDate: true };
-const plan = (changes: TrackChange[], virtualDjOpen = false): ExportPlan => ({ changes, list: 'Friday', more: null, virtualDjOpen });
+const plan = (changes: TrackChange[], virtualDj: ExportPlan['virtualDj'] = 'closed'): ExportPlan => ({ changes, list: 'Friday', more: null, virtualDj });
 
 it('shows the problems first, with the place in the set', () => {
   const rows = inReadingOrder([change('done', DONE), change('ready', {}), change('gone', { blocked: 'The file is not at its place.' })]);
@@ -23,10 +23,11 @@ it.each([
 });
 
 it.each([
-  ['the cues are on', { cues: true, list: false }, [change('a', {})], true],
-  ['only the beat grids are on', { cues: false, list: false, grids: true }, [change('a', {})], true],
-  ['only the MP3 files are on', { cues: false, list: false }, [change('a', {})], false],
-  ['there is nothing to write', { cues: true, list: true }, [change('a', DONE)], false],
-])('waits for an open VirtualDJ when %s: %#', (_, targets, changes, waits) => {
-  expect(summarize(plan(changes, true), { ...ALL, ...targets }).waitsForVirtualDj).toBe(waits);
+  ['the cues are on', { cues: true, list: false }, [change('a', {})], 'open', true],
+  ['only the beat grids are on', { cues: false, list: false, grids: true }, [change('a', {})], 'open', true],
+  ['only the MP3 files are on', { cues: false, list: false }, [change('a', {})], 'open', false],
+  ['there is nothing to write', { cues: true, list: true }, [change('a', DONE)], 'open', false],
+  ['it is not on this computer', { cues: true, list: true }, [change('a', {})], 'absent', false],
+] as const)('waits for an open VirtualDJ when %s: %#', (_, targets, changes, virtualDj, waits) => {
+  expect(summarize(plan([...changes], virtualDj), { ...ALL, ...targets }).waitsForVirtualDj).toBe(waits);
 });
