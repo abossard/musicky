@@ -59,6 +59,7 @@ export const api = {
   accuracy: () => get<T.Accuracy>('/check/accuracy'),
 
   startJob: (job: T.JobName, folders?: string[]) => post<T.JobStatus>('/jobs', { job, folders }),
+  makeWave: (id: T.TrackId) => post<void>(`/tracks/${id}/wave`),
   stopJob: () => post<T.JobStatus>('/jobs/stop'),
   newFiles: () => get<T.NewFiles>('/folders/new'),
   folders: (path?: string) => get<T.FolderListing>(`/folders${path ? `?path=${encodeURIComponent(path)}` : ''}`),
@@ -66,7 +67,7 @@ export const api = {
 
 /**
  * The fine curves of the stems, for `createWave`. `version` is Track.wave.
- * Null: there are none yet. Then Musicky makes them now, and a new library with Track.wave says that they are ready.
+ * Null: there are none yet. `api.makeWave` makes them, and a new library with Track.wave says that they are ready.
  */
 export async function fetchCurves(id: T.TrackId, version?: string): Promise<ArrayBuffer | null> {
   const answer = await fetch(`/api/tracks/${id}/wave${version ? `?v=${version}` : ''}`).catch(() => null);

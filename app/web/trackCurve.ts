@@ -18,14 +18,14 @@ function curveOf(id: TrackId, version: string | undefined): Promise<ArrayBuffer 
   return curve;
 }
 
-/** The fine levels of the stems of one track, for the pictures in `wave`. Null until they are here. When the track has none, the server makes them, and they come some seconds later. */
+/** The fine levels of the stems of one track, for the pictures in `wave`. Null until they are here. A track has none until the person wants them: see `waveWish.ts`. */
 export function useCurve(id: TrackId): ArrayBuffer | null {
   const version = useStore((s) => s.byId.get(id)?.wave);
   const [loaded, setLoaded] = useState<{ id: TrackId; curve: ArrayBuffer } | null>(null);
   useEffect(() => {
     let wanted = true;
     const get = () => void curveOf(id, version).then((curve) => wanted && curve && setLoaded({ id, curve }));
-    const onReady = (event: Event) => (event as CustomEvent<TrackId>).detail === id && get();
+    const onReady = (event: Event) => (event as CustomEvent<{ id: TrackId }>).detail.id === id && get();
     get();
     addEventListener('musicky:wave', onReady);
     return () => {

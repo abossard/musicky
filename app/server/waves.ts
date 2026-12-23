@@ -74,7 +74,7 @@ export function next(making: Making, event: MakingEvent): Making {
 
 const DAMAGED = 422;
 
-/** A track without curves gets them when a window asks for them. */
+/** The curves of a track, and the wish to make them. Reading never starts an analysis: only the person does. */
 export function registerWaves(server: FastifyInstance, library: LibraryStore, analysis: Pick<Analysis, 'makeWave'>, events: Events, config: Config) {
   let making: Making = { now: null, waiting: [], failed: {} };
 
@@ -89,27 +89,34 @@ export function registerWaves(server: FastifyInstance, library: LibraryStore, an
       await analysis.makeWave(id);
       // The curves also say how exact the beats are, so the library reads the track again.
       await library.refresh();
-      events.send({ type: 'wave', id });
       dispatch({ type: 'end', id });
+      events.send({ type: 'wave', id });
     } catch (error) {
       // Only a damaged file stays damaged. For all other errors, the next look at the track tries again.
       const isLasting = error instanceof UserError && error.statusCode === DAMAGED;
       dispatch({ type: 'end', id, reason: isLasting ? error.message : undefined });
+      events.send({ type: 'wave', id, problem: error instanceof UserError ? error.message : 'Musicky cannot make this waveform now. Try again.' });
     }
   }
 
   /** With `v`, which is `Track.wave`, the browser keeps the answer for ever. */
   server.get<{ Params: { id: TrackId }; Querystring: { v?: string } }>('/api/tracks/:id/wave', async (request, reply) => {
     const { id } = request.params;
-    const path = library.pathOf(id);
     const track = library.read().tracks.find((t) => t.id === id);
     const file = waveFile(config.analysisDir, id);
     if (!(await readHead(file))) {
       reply.header('cache-control', 'no-store');
-      if (track?.missing) throw new UserError(`The file "${basename(path)}" is not at its known place.`, 404);
-      dispatch({ type: 'want', id });
-      throw new UserError(making.failed[id] ?? 'Musicky makes the waveform of this track now. It is ready in some seconds.', 404);
+      throw new UserError('This track has no full waveform yet.', 404);
     }
     return sendFile(request, reply, file, 'application/octet-stream', request.query.v != null && request.query.v === track?.wave);
+  });
+
+  server.post<{ Params: { id: TrackId } }>('/api/tracks/:id/wave', async (request, reply) => {
+    const { id } = request.params;
+    const path = library.pathOf(id);
+    if (library.read().tracks.find((t) => t.id === id)?.missing) throw new UserError(`The file "${basename(path)}" is not at its known place.`, 404);
+    if (making.failed[id]) throw new UserError(making.failed[id], DAMAGED);
+    if (!(await readHead(waveFile(config.analysisDir, id)))) dispatch({ type: 'want', id });
+    return reply.code(202).send();
   });
 }

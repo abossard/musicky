@@ -176,7 +176,7 @@ export function createSurface({ box, canvas, back }: Parts): Surface {
   }
 
   const stopGestures = watchGestures(box, {
-    mayDrag: (event) => !(event.target as Element).closest('button'),
+    mayDrag: (event) => !(event.target as Element).closest('button, label'),
     grab,
     onTap: tap,
     onDoubleTap: (at) => wave.at(at).part === 'detail' && zoom(DOUBLE_TAP_ZOOM, at),
@@ -198,7 +198,7 @@ export function createSurface({ box, canvas, back }: Parts): Surface {
   /* The mouse shows what a press would take */
 
   const onHover = (event: PointerEvent) => {
-    mouse = event.pointerType === 'mouse' && !event.buttons && !(event.target as Element).closest('button') ? { x: event.clientX - box.getBoundingClientRect().left, y: event.clientY - box.getBoundingClientRect().top } : null;
+    mouse = event.pointerType === 'mouse' && !event.buttons && !(event.target as Element).closest('button, label') ? { x: event.clientX - box.getBoundingClientRect().left, y: event.clientY - box.getBoundingClientRect().top } : null;
     if (event.buttons || !picture) return;
     const spot = mouse && wave.at(mouse, REACH.mouse);
     const cursor = !spot ? '' : work === 'grid' && spot.part === 'detail' ? 'grab' : spot.border != null ? 'ew-resize' : 'pointer';

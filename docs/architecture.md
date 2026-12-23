@@ -76,7 +76,8 @@ It runs on one computer, for one person. The words are in `glossary.md`.
 | `GET /api/library` | `Library` |
 | `GET /api/tracks/:id` | `TrackDetail` |
 | `GET /api/tracks/:id/audio` | MP3, with ranges |
-| `GET /api/tracks/:id/wave?v` | the curves of the five stems, 150 values for each second. `analysis/src/edm_analysis/waves.py` describes the bytes. With `v`, which is `Track.wave`, the browser keeps them. 404 when there are none yet: then Musicky makes them now, and the event `wave` says when they are ready |
+| `GET /api/tracks/:id/wave?v` | the curves of the five stems, 150 values for each second. `analysis/src/edm_analysis/waves.py` describes the bytes. With `v`, which is `Track.wave`, the browser keeps them. 404 when there are none yet |
+| `POST /api/tracks/:id/wave` | starts the analysis for these curves. A `wave` event says that they are ready, or what the problem is |
 | `GET /api/tracks/:id/clip?from&to&clicks&shift` | exact excerpt as WAV. `clicks=1` adds a click on each beat, `shift` moves the strong click by this number of beats |
 | `GET /api/tracks/:id/cover?size&v` | picture, or an empty answer (204) when there is none. `size` is 96, 192 or 384 pixels, without it the picture has its full size. With `v`, which is `Track.cover` or the picture in the file, the browser keeps it |
 | `GET /api/artists/:name`, `GET /api/artists/:name/picture?size&v` | `ArtistInfo`: what Deezer and Wikipedia say, and the picture |

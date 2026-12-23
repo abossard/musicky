@@ -61,6 +61,7 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 
 ## Few steps
 
+- An analysis starts only after a click of the person, and the person chooses the folders. Each analysis shows its progress and has a stop button. The person can allow one exception: the full waveform of each track that they open.
 - One main action for each step. White is only for this action and for the present step. Something chosen has a frame.
 - From the start to the first sound: one click. From a sound to the set: one click or one key.
 - After a click on a button, Space and Enter are for the sound and the set again. They are for the button only when the Tab key went there.

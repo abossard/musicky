@@ -3,6 +3,7 @@ import { count } from '../core/session';
 import { Artists } from './artist';
 import { Deck } from './Deck';
 import { Header } from './Header';
+import { NoMusic } from './NoMusic';
 import { useNotice } from './notice';
 import { Safe } from './Safe';
 import { useStore, type View } from './store';
@@ -17,13 +18,14 @@ const CONTENT: Record<View, ComponentType> = { collect: Collect, explore: Explor
 export function App() {
   const status = useStore((s) => s.status);
   const view = useStore((s) => s.view);
+  const isEmpty = useStore((s) => s.status === 'ready' && !s.library.tracks.length);
   const Content = CONTENT[view];
   return (
     <div className="app">
       {status === 'ready' ? (
         <>
           <Header />
-          <main><Safe key={view}><Content /></Safe></main>
+          <main><Safe key={view}>{isEmpty && view !== 'collect' ? <NoMusic step={view} /> : <Content />}</Safe></main>
           <Safe><Artists /></Safe>
           <Safe><Deck /></Safe>
         </>

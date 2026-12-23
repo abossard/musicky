@@ -1,5 +1,4 @@
 .view.explore { overflow: hidden; grid-template-rows: minmax(0, 1fr); }
-.explore-start { display: grid; gap: 14px; place-content: center; justify-items: start; }
 
 /* The map */
 .explore-map { display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }

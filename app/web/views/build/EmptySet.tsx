@@ -1,25 +1,15 @@
 import { useEffect, useRef } from 'react';
 import { focusIsFree } from '../../focus';
-import { goTo, useStore } from '../../store';
+import { goTo } from '../../store';
 import { DraftForm } from './DraftForm';
 import './EmptySet.css';
 
 /** The start of a set. */
 export function EmptySet() {
   const box = useRef<HTMLDivElement>(null);
-  const noTracks = useStore((s) => !s.tracks.length);
   useEffect(() => {
     if (focusIsFree()) box.current?.querySelector<HTMLElement>('.go')?.focus();
   }, []);
-  if (noTracks) {
-    return (
-      <div className="view empty-set">
-        <h2>There are no tracks yet</h2>
-        <p>Choose a music folder in Collect. Then build your set here.</p>
-        <button className="go" onClick={() => goTo('collect')}>Go to Collect</button>
-      </div>
-    );
-  }
   return (
     <div className="view empty-set" ref={box}>
       <h2>Start your set</h2>

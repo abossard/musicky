@@ -50,21 +50,27 @@ afterEach(async () => {
 });
 
 const ask = (id: TrackId, v = wave) => server.inject(`/api/tracks/${id}/wave?v=${v}`);
+const make = (id: TrackId) => server.inject({ method: 'POST', url: `/api/tracks/${id}/wave` });
 
-test.skipIf(noRealMusic())('the first question starts the work, a message says that it is ready, and the browser keeps the answer', async () => {
-  const early = await ask('good');
-  expect([early.statusCode, early.json().message, early.headers['cache-control']]).toEqual([404, 'Musicky makes the waveform of this track now. It is ready in some seconds.', 'no-store']);
+test.skipIf(noRealMusic())('only a wish starts the work, a message says that it is ready, and the browser keeps the answer', async () => {
+  for (let i = 0; i < 2; i++) {
+    const early = await ask('good');
+    expect([early.statusCode, early.json().message, early.headers['cache-control']]).toEqual([404, 'This track has no full waveform yet.', 'no-store']);
+  }
+  expect(sent).toEqual([]);
+  expect((await make('good')).statusCode).toBe(202);
   await expect.poll(() => sent).toEqual([{ type: 'wave', id: 'good' }]);
   const ready = await ask('good');
   expect([ready.statusCode, ready.rawPayload.length, ready.headers['cache-control']]).toEqual([200, statSync(await realCurve()).size, 'private, max-age=31536000, immutable']);
   expect((await ask('good', 'v1')).headers['cache-control']).toBe('no-cache');
 });
 
-test.each([
-  ['damaged', 'Musicky cannot draw this waveform.'],
-  ['gone', 'The file "gone.mp3" is not at its known place.'],
-])('a %s file has no waveform, and the answer says why', async (id, message) => {
-  await ask(id);
-  await expect.poll(async () => (await ask(id)).json().message).toBe(message);
-  expect(sent).toEqual([]);
+test('a damaged file has no waveform, and the message says why, also the second time', async () => {
+  await make('damaged');
+  await expect.poll(() => sent).toEqual([{ type: 'wave', id: 'damaged', problem: 'Musicky cannot draw this waveform.' }]);
+  expect((await make('damaged')).json().message).toBe('Musicky cannot draw this waveform.');
+});
+
+test('a file that is gone has no waveform', async () => {
+  expect((await make('gone')).json().message).toBe('The file "gone.mp3" is not at its known place.');
 });

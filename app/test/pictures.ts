@@ -150,6 +150,7 @@ const withVoice = (tracks: Track[]) => tracks.toSorted((a, b) => (b.vocals ?? 0)
 /** The page waits for the curves of the first picture of a track, so the server makes them before. */
 async function makeCurves(ids: string[]) {
   for (const id of ids) {
+    await fetch(`${url}/api/tracks/${id}/wave`, { method: 'POST' });
     for (let i = 0; i < CURVE_TRIES && !(await fetch(`${url}/api/tracks/${id}/wave`)).ok; i++) await new Promise((done) => setTimeout(done, 1000));
   }
 }

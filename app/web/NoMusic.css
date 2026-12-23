@@ -1,0 +1,2 @@
+.no-music { display: grid; gap: 14px; place-content: center; justify-items: center; text-align: center; }
+.no-music p { text-wrap: balance; }

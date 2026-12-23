@@ -32,6 +32,11 @@
 .wave-back[data-side='left'] { left: 62px; flex-direction: row-reverse; }
 .wave-back[data-side='left'] svg { transform: rotate(180deg); }
 .wave-back[data-side='right'] { right: 4px; }
+.full-wave { position: absolute; right: 6px; top: 28px; display: flex; align-items: center; gap: 4px 12px; padding: 4px 10px 4px 4px; border-radius: var(--radius); background: var(--bg); color: var(--dim); font-size: 14px; cursor: default; }
+.full-wave[data-is='making'] { padding-left: 10px; }
+.full-wave button { min-height: 32px; padding: 2px 10px; }
+.full-wave .check { min-height: 32px; gap: 6px; }
+.full-wave input { width: 16px; height: 16px; }
 
 /* What is open: one row above the picture, so the picture stays under the pointer */
 .deck-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px var(--gutter); background: var(--panel); border-bottom: 1px solid var(--line); }

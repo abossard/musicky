@@ -6,7 +6,7 @@ import { isForView } from '../focus';
 import { registerKeys } from '../Help';
 import { ArtistHits } from '../artist';
 import { player, usePlaying } from '../player';
-import { goTo, useStore } from '../store';
+import { useStore } from '../store';
 import './Explore.css';
 import { addTracks, play, playDrops, press } from './explore/actions';
 import { Filters } from './explore/Filters';
@@ -93,15 +93,6 @@ export function Explore() {
   }, []);
 
   const { view, panel } = useListScroll(JSON.stringify([search.text, search.tags, group, sort, result.folders, onlyChosen]));
-
-  if (!tracks.length)
-    return (
-      <div className="view explore-start">
-        <h2>There is no music here yet</h2>
-        <p>Choose a music folder. Musicky listens to the tracks and puts similar tracks near each other.</p>
-        <button className="go" onClick={() => goTo('collect')}>Choose a folder</button>
-      </div>
-    );
 
   return (
     <div ref={view} className="view two explore">

@@ -160,7 +160,7 @@ export async function start() {
     const known = sessions.find((s) => s.id === wanted) ?? sessions[0];
     await saving.open(() => (known ? api.session(known.id) : api.createSession('First session')));
     const last = library.tracks.find((t) => t.id === localStorage.getItem(TRACK_KEY));
-    update({ library, sessions: known ? sessions : await api.sessions(), status: 'ready', current: last?.id ?? state.session.state.set[0]?.id ?? library.tracks[0]?.id ?? null });
+    update({ library, sessions: known ? sessions : await api.sessions(), status: 'ready', ...(!library.tracks.length && { view: 'collect' as const }), current: last?.id ?? state.session.state.set[0]?.id ?? library.tracks[0]?.id ?? null });
     listen();
   } catch (error) {
     update({ status: 'failed' });
@@ -184,7 +184,7 @@ function listen() {
       case 'online':
         return update({ online: event });
       case 'wave':
-        return void dispatchEvent(new CustomEvent('musicky:wave', { detail: event.id }));
+        return void dispatchEvent(new CustomEvent('musicky:wave', { detail: event }));
       case 'library':
         if (event.version !== state.library.version) void attempt(async () => update({ library: await api.library() }));
     }

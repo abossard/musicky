@@ -3,7 +3,7 @@ import { api } from '../api';
 import { registerKeys } from '../Help';
 import { player } from '../player';
 import { attempt } from '../notice';
-import { goTo as goToStep, useStore } from '../store';
+import { useStore } from '../store';
 import { Accuracy } from './check/Accuracy';
 import { Question } from './check/Question';
 import { countAnswers } from './check/probe';
@@ -67,14 +67,11 @@ export function Check() {
 
 function NoRound() {
   const job = useStore((s) => s.job);
-  const empty = useStore((s) => !s.library.tracks.length);
   return (
     <div className="view check-start">
       <h2>Help Musicky to hear like you</h2>
       <p>Musicky plays short parts of your tracks and asks a question about each. Your answers show how often it is right, and they make it better.</p>
-      {empty ? (
-        <button className="go" onClick={() => goToStep('collect')}>Add music first</button>
-      ) : job?.job === 'round' && job.running ? (
+      {job?.job === 'round' && job.running ? (
         <JobProgress job={job} title="Musicky makes the first round" />
       ) : (
         <button className="go" disabled={job?.running} onClick={() => void attempt(() => api.startJob('round'))}>Make the first round</button>

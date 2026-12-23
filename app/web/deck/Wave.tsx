@@ -5,6 +5,7 @@ import { sourceOf } from '../store';
 import { useCurve } from '../trackCurve';
 import { useTrackDetail } from '../trackDetail';
 import { useOpen } from './editing';
+import { FullWave } from './FullWave';
 import { usePosition } from './position';
 import { createSurface, type Surface } from './surface';
 
@@ -33,6 +34,7 @@ export function Wave({ track }: { track: Track }) {
       <button ref={back} className="wave-back" data-side="" tabIndex={-1} onClick={() => surface.current!.back()}>
         Playhead <IconArrowRight size={16} stroke={2} />
       </button>
+      {!curve && <FullWave track={track} />}
     </div>
   );
 }

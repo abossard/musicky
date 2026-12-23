@@ -442,4 +442,5 @@ export type ServerEvent =
   | ({ type: 'person' } & PersonNews)
   | ({ type: 'online' } & OnlineState)
   /** The fine curves of this track are ready. */
-  | { type: 'wave'; id: TrackId };
+  /** The full waveform of a track is ready, or there is a problem. */
+  | { type: 'wave'; id: TrackId; problem?: string };
