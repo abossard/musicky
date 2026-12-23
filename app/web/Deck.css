@@ -91,7 +91,7 @@
   .deck-facts { grid-area: 2 / 1 / auto / 3; gap: 0 7px; }
   .deck-actions:not(.deck-more) :is(button, .go), .deck-in-set { width: 44px; min-height: 44px; padding: 6px; }
   .deck-in-set { justify-content: center; }
-  .deck-actions .word, .grid-original .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .deck-actions .word, .grid-original .word, .deck-changed > .cut { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .deck-more { grid-area: 2 / 3; }
   .wave { height: 156px; margin-inline: calc(-1 * var(--gutter)); }
   .section-names { flex: 1 0 100%; }
