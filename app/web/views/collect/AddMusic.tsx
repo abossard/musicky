@@ -1,5 +1,5 @@
 import { IconArrowUp, IconChevronRight, IconFolder, IconX } from '@tabler/icons-react';
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { choose, markOf, takenOut, type Mark } from '../../../core/folderChoice';
 import { count } from '../../../core/session';
 import type { FolderChoice, FolderCount, FolderListing } from '../../../core/types';
@@ -81,9 +81,9 @@ export function AddMusic({ start, onClose }: { start: FolderChoice; onClose: () 
             </div>
           )}
         </div>
-        <FolderList key={here?.path} here={here} from={from} isOpening={isOpening} choice={choice} onChoose={(path, isIn) => setChoice(choose(choice, path, isIn))} onOpen={(path) => void open(path)} />
+        <FolderList key={here?.path} here={here} from={from} isOpening={isOpening} choice={choice} onChoose={(path, isIn) => setChoice((now) => choose(now, path, isIn))} onOpen={(path) => void open(path)} />
         {error && <p className="add-error" role="alert">{error}</p>}
-        <Chosen choice={choice} counts={counts} onRemove={(path) => setChoice(choose(choice, path, false))} />
+        <Chosen choice={choice} counts={counts} onRemove={(path) => setChoice((now) => choose(now, path, false))} />
         <p className="dim" role="status"><Forecast choice={choice} fresh={fresh} /></p>
         <div className="row">
           <button className="go" disabled={!fresh || starting} onClick={() => void analyze()}>
@@ -208,7 +208,10 @@ interface FolderProps {
   onOpen?: () => void;
 }
 
-function Folder({ folder, mark, isOut, isActive, onFocus, onChoose, onOpen }: FolderProps) {
+/** The functions do the same work in each render, so a key in a list of 500 folders draws only the lines that change. */
+const isSame = (a: FolderProps, b: FolderProps) => a.folder === b.folder && a.mark === b.mark && a.isOut === b.isOut && a.isActive === b.isActive;
+
+const Folder = memo(function Folder({ folder, mark, isOut, isActive, onFocus, onChoose, onOpen }: FolderProps) {
   const { name, closed, fresh } = folder;
   const text = (
     <>
@@ -245,7 +248,7 @@ function Folder({ folder, mark, isOut, isActive, onFocus, onChoose, onOpen }: Fo
       )}
     </li>
   );
-}
+}, isSame);
 
 interface ChosenProps {
   choice: FolderChoice;

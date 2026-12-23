@@ -23,7 +23,7 @@ export function OldAnalyses() {
         <summary>
           <span>
             {count(old.length, 'track has', 'tracks have')} an old analysis with errors
-            <small>{chosen.length > 0 && `New ones take ${analysisTime(chosen.length, seconds)}. `}QLC+ reads the same files.</small>
+            <small>{chosen.length > 0 && `${analysisTime(chosen.length, seconds)}. `}QLC+ reads the same files.</small>
           </span>
         </summary>
         <p className="dim">The beats or the bars of these tracks are wrong. A new analysis repairs them. You can stop it and go on later. Musicky keeps a copy of each old analysis, and your answers and changes stay.</p>

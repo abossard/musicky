@@ -4,6 +4,7 @@
 .old summary { align-items: start; padding: 8px 184px 8px 0; line-height: 1.3; }
 .old summary::before { margin-top: 6px; }
 .old summary small { display: block; font-weight: 400; }
+.old summary small::first-letter { text-transform: uppercase; }
 .old > button { grid-area: 1 / 2; align-self: start; margin-top: 8px; }
 .old .problem > ul { gap: 0; }
 .old .problem label > .cut { flex: 1; }

@@ -7,6 +7,7 @@ import pytest
 from edm_analysis import analyze, audio, waves
 from edm_analysis.analyze import filename_tags
 from edm_analysis.cli import main
+from edm_analysis.pipeline import collect
 
 
 @pytest.mark.parametrize("name,expected", [
@@ -19,6 +20,14 @@ from edm_analysis.cli import main
 ])
 def test_filename_tags(name, expected):
     assert filename_tags(name) == expected
+
+
+@pytest.mark.parametrize("inside,expected", [(True, ["a.mp3", "b.MP3", "out/c.mp3"]), (False, ["a.mp3", "b.MP3"])])
+def test_the_files_of_a_folder_with_and_without_the_folders_inside_it(tmp_path, inside, expected):
+    (tmp_path / "out").mkdir()
+    for name in ("a.mp3", "b.MP3", "._a.mp3", "cover.jpg", "out/c.mp3"):
+        (tmp_path / name).touch()
+    assert [str(f.relative_to(tmp_path)) for f in collect([tmp_path], inside)] == expected
 
 
 def _analysed_copy(track, folder, name):
