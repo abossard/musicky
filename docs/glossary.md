@@ -5,32 +5,32 @@ Each concept has the word that the screen shows. `words.md` has the rules for th
 **Track**: one MP3 file with its analysis. The code also says song.
 **New file**: an MP3 file that has no analysis yet. A second copy of a track is not new.
 **Selected folder**: a folder that the person adds. It includes its files and all its subfolders, but not the excluded ones. The code says chosen folder.
-**Faulty old analysis**: an analysis that an older version made with errors. A new analysis repairs it, and the old one stays in the archive.
+**Incorrect old analysis**: an analysis with errors from an older version. A new analysis corrects it, and Musicky saves the old one in the archive.
 **Section**: a part of a track: intro, buildup, drop, breakdown, or outro.
 **Phase**: a part of the set, such as starter or peak. A phase is not a part of a track.
 **Set**: the tracks that you play, in their order. The code uses the older name `route` for this order, and its set also contains the crate.
-**Crate**: the tracks that you bring for this set, but that are not in its order. A track in the crate keeps its phase and its position. The code uses the older name `aside`.
-**Flow**: the picture of the set in Build. The phases go from left to right, and energy goes up. The links are curves, and the set is one strong line. On a phone, time goes down. The code uses the older name `river`.
-**Next tracks**: the tracks that can follow a track, with or without a link. The number between two phases counts the links that go across. The code uses the older name `way`.
+**Crate**: the tracks that you bring for this set, but that are not in its order. The phase and the position of a track do not change when it moves to the crate. The code uses the older name `aside`.
+**Flow**: the picture of the set in Build. The phases are in order from left to right, and tracks with more energy are higher. The links are curves, and the set is one strong line. On a phone, the phases are in order from top to bottom. The code uses the older name `river`.
+**Next tracks**: the tracks that mix well after a track, with or without a link. The number between two phases counts the links between them. The code uses the older name `way`.
 **No next track**: a track of the set without a link to a following one. It has a red wall when most tracks of the set have a next track. The tracks of the last phase need no link. The code uses the older name `deadEnd`.
 **Reason**: one of the five parts of a match: key, tempo, timbre, energy, vocals. It is good, possible, or weak. The code uses the older names `sound` and `voices`.
 **Link**: "this track mixes well into that one". The person makes it, for all sessions. It has a rating, and it can have a mix out point and a mix in point.
 **Transition**: one track mixes into the next one. Both tracks play for some bars. Musicky selects the bars, and the person can move them. The code uses the older name `change`.
-**Transition to preview**: a transition of the set without a link. A button in Build goes through all of them.
+**Transition to preview**: a transition of the set without a link. A button in Build previews them one after the other.
 **Preview**: play a short part to judge it.
 **Play live**: the set plays without a break. The person can select a different next track at the next phrase.
-**Played tracks**: the tracks that played live, in their order. The person can keep them as the set. The code uses the older name `trail`.
-**Energy curve**: the energy that you want during the set, from the calmest track of the set to the strongest one. It uses the order of the tracks, because most energy tags are 6 or 7. The code uses the older name energy line.
+**Played tracks**: the tracks that played live, in their order. The person can save them as the set. The code uses the older name `trail`.
+**Energy curve**: the planned energy during the set, from the calmest track of the set to the strongest one. It uses the order of the tracks, because most energy tags are 6 or 7. The code uses the older name energy line.
 **Plan set**: find an order for a length and an energy curve. The code uses the older name `wish` for these two values.
 **Strength**: how much energy a track has, from its tag and from its measured power.
-**Edit**: what the person did to a track, a tag or a set. An edit of the beat grid or of the sections leaves the original, and one action restores it. The code also says correction.
-**Layer**: one of three places for data, one on top of the other. The source is the analysis, the MP3 tags and VirtualDJ. The layer of the person holds edits, links and tags, for all sessions. The session is the work on one set.
+**Edit**: what the person changed in the beat grid or the sections of a track. The original does not change, and one action restores it. The code also says correction.
+**Layer**: one of three places for data, one on top of the other. The source is the analysis, the MP3 tags and VirtualDJ. The layer of the person has the edits, links and tags, for all sessions. The session is the work on one set.
 **Correction track**: all edits of the person for one track that they made in one program. Each program writes only its own one.
-**Source**: what gives data about the beat grid and the sections of a track: Musicky, a different program, the analysis, or VirtualDJ.
+**Source**: an origin of data about the beat grid and the sections of a track: Musicky, a different program, the analysis, or VirtualDJ.
 **Priority**: which source counts first. The person sets it for one track or for all tracks. The code uses the older name order of the sources.
-**Confirmed**: the person edited this section or said that it is correct. A track is confirmed when all its sections are. The code uses the older name `checked`.
-**Export**: the action that puts your work into MP3 files and VirtualDJ.
-**Session**: the work on one set: folders, set, phases, length and energy curve. Musicky saves each edit.
+**Confirmed**: the person edited this section or marked it as correct. A track is confirmed when all its sections are. The code uses the older name `checked`.
+**Export**: the action that writes your work to MP3 files and VirtualDJ.
+**Session**: the work on one set: folders, set, phases, length and energy curve. Musicky saves each change.
 **Snapshot**: a named state of a session. The person can compare it and restore it.
 **Sound map**: a picture where similar tracks are near each other.
 **Timbre**: the color of the sound. The code also says tone.
@@ -39,7 +39,7 @@ Each concept has the word that the screen shows. `words.md` has the rules for th
 **Row**: tags that answer one question, such as "Vocals". A row has five slots, each with a fixed key.
 **Slot**: one place for a tag in a row. The code uses the older name place.
 **Tag pad**: the strip in Explore with the three rows. It adds tags to the selected tracks, or to the line with the frame.
-**Highlight**: the bar where a preview gets interesting. This is the first drop.
+**Highlight**: the bar where a preview starts to be interesting: the first drop.
 **Hidden tag**: the analysis, the edits and the links inside the MP3 file, in a frame that players do not show. A different library can read them.
 **Crate list**: the list in VirtualDJ with the tracks of the crate. Its name is the name of the session and the word "crate".
 **Stem**: one part of the sound of a track: vocals, melody, bass, kick, or hats.
@@ -53,7 +53,7 @@ Each concept has the word that the screen shows. `words.md` has the rules for th
 **Remixer**: the artist who made this version of a track.
 **Artwork**: the picture of a track. Musicky shows the artwork from Deezer when the file has only a logo or no picture.
 **Photo**: the picture of an artist.
-**Logo**: the picture of a shop. It is on tracks of many different artists, so it gives no data about the track.
+**Logo**: the picture of a shop. It is on tracks of many different artists, so it is not the artwork of the track.
 **Deck**: the part at the bottom of the screen that shows and plays one track.
 
 The words below come from the analysis.

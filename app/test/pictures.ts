@@ -202,7 +202,7 @@ try {
   const draft = await open(1440, 900);
   await goTo(draft, 'Build');
   await draft.getByText(/^\d+ tracks, /).waitFor();
-  await draft.getByRole('button', { name: 'Draft set' }).click();
+  await draft.getByRole('button', { name: 'Create set' }).click();
   while (!(await present()).state.set.length) await settle(draft, 300);
   await draft.context().close();
   takeAway = await workOnSet(tracks);

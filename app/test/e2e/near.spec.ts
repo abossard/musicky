@@ -67,7 +67,7 @@ test('a word from VirtualDJ is an offer until the person keeps it', async ({ pag
     await chip.click();
     await expect(rows(page)).toHaveCount(offered);
     await page.getByRole('textbox', { name: 'Tag name' }).fill(`${word} kept`);
-    await page.getByRole('button', { name: /^Keep on \d+ tracks?$/ }).click();
+    await page.getByRole('button', { name: /^Add to \d+ tracks?$/ }).click();
     await expect(rows(page).first()).toBeVisible();
     await expect(chip).toHaveCount(0);
     await expect.poll(async () => Object.values((await personOf(request)).tags).filter((tags) => tags.includes(`${word} kept`)).length).toBe(offered);

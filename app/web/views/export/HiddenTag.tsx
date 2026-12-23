@@ -39,7 +39,7 @@ function Content({ track, runs }: { track: Track; runs: ExportRun[] }) {
 }
 
 const FROM = { analysis: m.export_from_analysis, virtualdj: m.export_from_virtualdj, person: m.export_from_you };
-const RATING = { 1: m.export_rating_works, 2: m.export_rating_good, 3: m.export_rating_magic };
+const RATING = { 1: m.export_rating_works, 2: m.export_rating_good, 3: m.export_rating_great };
 
 function Readable({ tag }: { tag: Tag }) {
   const byId = useStore((s) => s.byId);

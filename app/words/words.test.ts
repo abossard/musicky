@@ -26,3 +26,10 @@ test('each text has the name of its file, and the code uses it', () => {
   const used = new Set(code.match(/\b[a-z]+(?:_[a-z0-9]+)+\b/g));
   expect(files.flatMap((file) => Object.keys(JSON.parse(readFileSync(join(HERE, 'en', file), 'utf8')) as Texts).filter((key) => !key.startsWith(file.replace('.json', '_')) || !used.has(key)))).toEqual([]);
 });
+
+/** Verbs for hands, ears and people. The program shows, saves, adds and exports. The table is in docs/words.md. */
+const NOT_FOR_A_PROGRAM = /\b(hears?|heard|listen(s|ing)?|grabs?|sits?|lives? in|stays?|kept|keeps|wants?|knows?|learns?|says?|tells?|speaks?|thinks?|gives?|gave|gets?|got|puts?|picks?|brings?|carr(y|ies)|holds|lands?|rides?|come(s)? from|goes|follows|survives?|remembers?|fits?|magic|seamless(ly)?|effortless(ly)?|powerful|unlock|dive|journey|craft)\b/i;
+
+test('no English text has a verb of a hand or of a person for something that the program does', () => {
+  expect(Object.entries(english).filter(([, text]) => NOT_FOR_A_PROGRAM.test(text))).toEqual([]);
+});

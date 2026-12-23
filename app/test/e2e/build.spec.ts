@@ -23,7 +23,7 @@ test('draft a set, link songs, move the bars of a change, find a route, and take
 
   // The draft follows the length and the energy line before the person takes it.
   await page.getByRole('slider', { name: 'Length' }).fill('30');
-  await page.getByRole('button', { name: 'Draft set' }).click();
+  await page.getByRole('button', { name: 'Create set' }).click();
   await page.getByRole('button', { name: 'List', exact: true }).click();
   await expect(rows(page).nth(4)).toBeVisible();
   const drafted = await order(page);
@@ -120,7 +120,7 @@ test('play live: the route plays by itself, a way out comes at the next phrase, 
   await step(page, 'Build').click();
   await expect(live.getByRole('listitem')).toHaveCount(2, { timeout: 60_000 });
   await live.getByRole('button', { name: 'Stop' }).click();
-  await live.getByRole('button', { name: 'Keep as set' }).click();
+  await live.getByRole('button', { name: 'Save as set' }).click();
   await expect.poll(async () => (await routeIds(request, id)).map(titleOf)).toEqual([titleOf(ids[0]), wanted]);
 });
 

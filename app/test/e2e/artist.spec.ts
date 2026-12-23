@@ -97,7 +97,7 @@ test('pictures and texts come after a yes, and the picture of the file can come 
   await expect(artist).toContainText('Photos and texts are off.');
   await artist.getByRole('button', { name: 'Turn on' }).click();
   await expect(artist).toContainText('It sends only the names of artists and tracks');
-  await artist.getByRole('button', { name: 'Yes, get them' }).click();
+  await artist.getByRole('button', { name: 'Download' }).click();
   await expect(artist).toContainText('DJ and producer, born in 1990');
   await expect(artist.getByRole('link', { name: 'Wikipedia' })).toBeVisible();
   const portrait = artist.getByRole('img', { name });

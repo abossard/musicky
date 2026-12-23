@@ -58,7 +58,7 @@ function SnapshotLine({ snapshot, onCompare }: { snapshot: Snapshot; onCompare: 
     return (
       <li className="snapshot">
         <span className="cut">{m.app_delete_question({ name: snapshot.name })}</span>
-        <button autoFocus onClick={() => setAsks(false)}>{m.app_keep()}</button>
+        <button autoFocus onClick={() => setAsks(false)}>{m.app_cancel()}</button>
         <button className="danger" onClick={() => void sessions.deleteSnapshot(snapshot.id)}>{m.app_delete()}</button>
       </li>
     );

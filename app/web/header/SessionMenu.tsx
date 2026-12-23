@@ -46,7 +46,7 @@ function SessionPanel({ close }: { close: () => void }) {
         <h3>{m.app_delete_question({ name: session.name })}</h3>
         <p>{lost(session.state.set.length, session.snapshots.length)} {m.app_delete_forever()}</p>
         <div className="row">
-          <button autoFocus onClick={close}>{m.app_keep()}</button>
+          <button autoFocus onClick={close}>{m.app_cancel()}</button>
           <button className="danger" onClick={() => void run(sessions.delete(session.id))}>{m.app_delete_session()}</button>
         </div>
       </div>

@@ -163,20 +163,20 @@ test('go through the beat grids that are different in VirtualDJ: take one, keep 
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: `Use VirtualDJ for all ${otherBar1} with a different bar 1` }).click();
-  await expect(rows.filter({ hasText: 'Keep Musicky' })).toHaveCount(all - otherBar1);
+  await expect(rows.filter({ hasText: 'Use Musicky' })).toHaveCount(all - otherBar1);
   await expect.poll(async () => Object.values(await editsOf(page)).filter((edit) => edit.grid?.source === 'virtualdj').length).toBe(otherBar1);
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(rows.filter({ hasText: 'Keep Musicky' })).toHaveCount(all);
+  await expect(rows.filter({ hasText: 'Use Musicky' })).toHaveCount(all);
 
   // After each decision, the next track in the list comes. The strongest difference is first.
   const next = now[now.findIndex(({ track }) => track.id === first.id) + 1].track;
   await row(first).getByRole('button', { name: /^Preview/ }).click();
   await expect(row(first)).toHaveAttribute('aria-current', 'true');
   await page.keyboard.press('v');
-  await expect(row(first).getByRole('button', { name: 'Keep Musicky' })).toHaveCount(0);
+  await expect(row(first).getByRole('button', { name: 'Use Musicky' })).toHaveCount(0);
   await expect(row(next)).toHaveAttribute('aria-current', 'true');
   await page.keyboard.press('k');
-  await expect(row(next).getByRole('button', { name: 'Keep Musicky' })).toHaveCount(0);
+  await expect(row(next).getByRole('button', { name: 'Use Musicky' })).toHaveCount(0);
   await expect(changed(page)).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: 'to decide' })).toHaveText(`${all - 2} of ${all} tracks to decide`);
 

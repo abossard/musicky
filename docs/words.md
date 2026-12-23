@@ -26,6 +26,7 @@ A person who selects music for a dance floor reads these texts. So use the words
 
 - **A verb fits its subject.** A hand drags, taps and holds. A track plays, starts and stops. The program reads, finds, saves, shows and exports. The program does not listen, hear, know, learn, say, understand or want.
 - **No physical verb for a thing that is not physical.** A set does not "go through" a track, and nobody "takes a track off" a route. Tracks are added, moved and removed.
+- **Say what the program does, with the verb of the action.** Data does not sit, live, stay, come or go. The table of verbs below has the words to use, and a test finds the others.
 - **A word of the trade is not a metaphor.** Crate, drop, mix in, mix out and beat grid are the names of these things.
 - **One word for one thing, and one thing for one word.**
 - Simplified Technical English: active, short, no contractions, at most 20 words in an instruction.
@@ -56,7 +57,26 @@ A person who selects music for a dance floor reads these texts. So use the words
 | export | the action that puts your work into MP3 files and VirtualDJ | write |
 | artwork, photo | the picture of a track, the picture of an artist | picture, cover |
 | sort | the order of a list | order |
-| edit | what you did to a track, a tag or a set | change |
+| edit | what you did to the sections or the beat grid of a track | |
+| change | each other difference: settings, tags, the set | |
+
+| Verb to use | Not |
+|---|---|
+| play, preview | hear, listen to |
+| find, analyze, measure | hear, look at, learn, know |
+| show, appear | say, tell, speak |
+| set, assign, add | give, put, drop in, attach |
+| select, use | take, pick, grab, want, keep |
+| save | keep, hold, remember |
+| does not change, is not deleted | stays, survives |
+| is in, is from | sits in, lives in, comes from |
+| download, read, load | get, fetch, bring |
+| export, copy, move | go to, land in, carry |
+| create, calculate | make, build, craft (except "build your set") |
+| match | fit, go well with |
+| update, order | follow |
+
+A gesture is physical, so a hand drags, taps, holds and releases. "Take a minute" and "go to the next section" are usual on screens. They stay in use.
 
 The names of phases belong to the person, because they are also hashtags in the files.
 

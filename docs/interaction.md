@@ -18,29 +18,29 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 | Click on the artwork in the deck | show it large, with the album, the label and the year | nothing |
 
 - "Waveform" means the detail in the deck and the picture in Check. A tap plays from this place. In Check, a tap answers with this bar.
-- The detail follows the playhead. After the person moves it, it stays, until the playhead jumps or leaves it.
+- The detail follows the playhead. After the person moves it, its position does not change until the playhead jumps or is out of view.
 - The overview in the deck always shows the full track, so it does not move or zoom. A drag moves the playhead, also with a finger.
 - The deck shows the track that plays. While a track plays, the arrow keys also play the next one.
 - In the set, the line between two tracks previews the transition. The key Enter does the same.
-- While two tracks are in focus, the deck shows the transition between them. The person drags a track in the transition, or an end of the transition. It goes in steps of 4 bars, and with Shift in steps of 1 bar.
-- While a track is in focus, the keys 1 to 9 preview the transition into a next track. Enter links it and goes on. Shift and a number does both.
-- When all tracks are in one phase, "Arrange set" puts them across all phases, in an order that fits.
+- While two tracks are in focus, the deck shows the transition between them. The person drags a track in the transition, or an end of the transition. It moves in steps of 4 bars, and with Shift in steps of 1 bar.
+- While a track is in focus, the keys 1 to 9 preview the transition into a next track. Enter links it and continues with that track. Shift and a number does both.
+- When all tracks are in one phase, "Arrange set" assigns them to all phases and orders them.
 - The white button in Build is the next work: preview the transitions without a link, one after the other, and then play live.
-- The points of the energy curve in the panel "Length and energy" go up and down. The set follows during the drag, and the end of the drag is one step with undo.
-- In the flow, a drag of a track or of the set line moves this thing, not the view. A finger holds the track first: after a short rest, the track follows the finger.
-  - A track on a track makes a link. The track below pulls the pointer in, and the match shows before the release. The tracks that match well stay bright.
-  - A track on a free spot moves in time: to a different phase, or to a different position in the set. Its height stays, because the height is its energy.
-  - The set line on a track puts this track into the set. Shift and a drag on a free spot select many tracks.
-  - A tap on a track puts it in focus. A tap on a next track previews the transition, and one more tap goes on into it. A tap on a free spot shows all tracks again.
+- The points of the energy curve in the panel "Length and energy" go up and down. The order of the set updates during the drag, and the end of the drag is one step with undo.
+- In the flow, a drag of a track or of the set line moves this thing, not the view. A finger holds the track first. After a short time, the track moves with the finger.
+  - A track on a track creates a link. The track below pulls the pointer in, and the match shows before the release. The tracks that do not match well are dark.
+  - A track on a free spot moves in time: to a different phase, or to a different position in the set. Its height does not change, because the height is its energy.
+  - The set line on a track adds this track to the set. Shift and a drag on a free spot select many tracks.
+  - A tap on a track puts it in focus. A tap on a next track previews the transition, and one more tap selects this track. A tap on a free spot shows all tracks again.
 - `app/web/gestures.ts` reads all gestures. No view reads `wheel` or touch events itself.
 - The browser must never zoom the page, go back in history, or bounce because of a gesture inside the app.
-- A gesture never waits for React. It changes a canvas or a transform directly. React hears about the result after the gesture.
+- A gesture never waits for React. It changes a canvas or a transform directly. React receives the result after the gesture.
 - One change for each frame. No layout reads during a gesture.
 - Touch targets are at least 44 px on a touch screen. What appears on hover is also visible on a touch screen or opens with a long press.
 
 ## Tag pad
 
-`T` or the button "Tag" opens the tag pad in Explore. It adds tags to the selected tracks, or else to the line with the frame. It never takes the track in the deck.
+`T` or the button "Tag" opens the tag pad in Explore. It adds tags to the selected tracks, or else to the line with the frame. It never adds a tag to the track in the deck.
 
 | Key or gesture | What it does |
 |---|---|
@@ -52,7 +52,7 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 | Option and click or hold on a tag in the filters | Show the tracks without the tag |
 
 - The keys count by their position on the keyboard. The pad shows the letter that the keyboard has there.
-- The list keeps its tracks and its order while the pad is open, until a filter changes.
+- The tracks and the order of the list do not change while the pad is open, until a filter changes.
 - When a part of the deck is open, such as a section or the beat grid, its keys go first.
 - On a phone, the map and the large waveform wait while the pad is open.
 
@@ -78,10 +78,10 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 | Edit the beat grid | Press G or the button with the dots. The person judges the grid with the clicks on the beats. A drag in the detail moves all beats, and so do the keys Left and Right. Many presses are one step with undo |
 | Use the beat grid of VirtualDJ | The same row shows the difference between the two grids. Collect has a list of all tracks with a difference |
 
-- What has a frame or an open row takes the keys first. A press outside the deck or the key Escape ends it. So 1 to 5 label a section only while a section has a frame, and at all other moments they go to a step.
+- What has a frame or an open row receives the keys first. A press outside the deck or the key Escape ends it. So 1 to 5 label a section only while a section has a frame, and at all other moments they go to a step.
 - An edited value shows "edited by you". One button restores the original of the section, of the beat grid, or of the full track.
 - When a different program has priority for a track and the person edits something in Musicky, Musicky copies what the person sees, and then it has priority for this track. This is one step with undo.
-- A decision for the beat grid of Musicky against VirtualDJ stays. The track does not come back into the list.
+- A decision for the beat grid of Musicky against VirtualDJ is saved. The track does not appear in the list again.
 - Each edit is one step with undo, also an edit of many tracks.
 
 ## Select the music
@@ -98,12 +98,12 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 | Enter, Right | open this folder |
 | Left, Backspace | go to the folder above |
 
-- When an older version made an analysis with errors, Collect has one line for these tracks. The person starts the new analysis, and can take single tracks out.
+- When an older version made an analysis with errors, Collect has one line for these tracks. The person starts the new analysis, and can exclude single tracks.
 
 ## Speed goals
 
 - 60 frames per second in each gesture: 95 of 100 frames take less than 16.7 ms on the computer of the person, with 10,000 tracks.
-- An action shows its result in less than 100 ms. The server answer can come later.
+- An action shows its result in less than 100 ms. The server answer can arrive later.
 - A sound starts in less than 150 ms.
 - Typing in the search never waits.
 
@@ -114,5 +114,5 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 - From the start to the first sound: one click. From a preview to the set: one click or one key.
 - After a click on a button, Space and Enter are for playback and the set again. They are for the button only when the Tab key went there.
 - The app asks only before it exports, undoes an export, or deletes. All other actions have undo.
-- The app remembers the step, the session, the open parts, and the search.
+- The app saves the step, the session, the open parts, and the search.
 - Each view explains itself with its labels. Help text appears only where a person can go wrong.

@@ -71,7 +71,7 @@ function Song({ track, text }: { track: Track; text: string }) {
   );
 }
 
-const RATINGS = [[1, m.build_rating_works], [2, m.build_rating_good], [3, m.build_rating_magic]] as const;
+const RATINGS = [[1, m.build_rating_works], [2, m.build_rating_good], [3, m.build_rating_great]] as const;
 
 /** The reasons, the opinion of the person, and what comes next. */
 function Verdict({ from, to, link }: { from: Track; to: Track; link: Link | undefined }) {

@@ -22,7 +22,7 @@ test('a song gets its full waveform after a click, not before', async ({ page, r
   await page.getByRole('searchbox', { name: 'Search' }).fill(title);
   await page.locator('.result').filter({ hasText: title }).first().click();
   await expect(page.getByRole('region', { name: 'Deck' }).getByRole('heading')).toContainText(title);
-  const wish = page.getByRole('button', { name: 'Make full waveform' });
+  const wish = page.getByRole('button', { name: 'Create full waveform' });
   await expect(wish).toBeVisible();
   expect(answers).toEqual([404]);
   await wish.click();

@@ -9,7 +9,7 @@ test('draft a set and move a track with a key, also on a small screen, and the o
   await openStep(page, id, 'build');
   await page.getByRole('slider', { name: 'Length' }).fill('30');
   await expect(page.getByText(/\d+ tracks, \d+:\d\d, from \d+ tracks/)).toBeVisible();
-  await page.getByRole('button', { name: 'Draft set' }).click();
+  await page.getByRole('button', { name: 'Create set' }).click();
   await page.getByRole('button', { name: 'List', exact: true }).click();
   await expect(rows(page).nth(4)).toBeVisible();
 
