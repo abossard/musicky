@@ -1,51 +1,59 @@
 # Glossary
 
-**Track**: one MP3 file with its analysis.
+Each concept has the word that the screen shows. `words.md` has the rules for the words.
+
+**Track**: one MP3 file with its analysis. The code also says song.
 **New file**: an MP3 file that has no analysis yet. A second copy of a track is not new.
-**Chosen folder**: a folder that the person adds. It means its files and all folders inside it, but not the ones that the person took out.
-**Old analysis**: an analysis that an older version made with errors. A new analysis repairs it, and the old one stays in the archive.
+**Selected folder**: a folder that the person adds. It includes its files and all its subfolders, but not the excluded ones. The code says chosen folder.
+**Faulty old analysis**: an analysis that an older version made with errors. A new analysis repairs it, and the old one stays in the archive.
 **Section**: a part of a track: intro, buildup, drop, breakdown, or outro.
-**Phase**: a place in the set, such as starter or peak. A phase is not a part of a track.
-**Set**: the songs of the evening, in phases. It contains the route and the songs that are aside.
-**Route**: the songs of the set that play, in this order. A set can have many ways, and the route is one of them.
-**Aside**: in the set, but not on the route. The song keeps its phase and its place, and it can come back.
-**River**: the picture of the set in Build. The phases go from left to right, and the energy goes up. The links are curves, and the route is one strong line. On a phone, time goes down.
-**Way**: a song and a song that can come after it, with a link or without one. The number between two phases counts the links that go across.
-**Dead end**: a song in the set without a link to a different song of the set. It has a red wall when most songs of the set have a way out. The songs of the last phase need no link.
-**Reason**: one of the five parts of a match: key, tempo, sound, energy, voices. It is good, possible, or weak.
-**Link**: "this song goes well into that song". The person makes it, for all sessions. It has a rating, and it can say where the first song goes out and where the second one starts.
-**Change**: the moment when one song goes into the next one. Both songs play for some bars. Musicky chooses the bars, and the person can move them.
-**Change to hear**: a step of the route without a link. Nobody heard it yet. A button in Build goes through all of them.
-**Live**: Musicky plays the route by itself, song after song. The person can take any way at the next phrase.
-**Trail**: the songs that played in the live mode, in their order. The person can keep it as the route.
-**Wish**: what the person wants from the route: its length and its energy line.
-**Energy line**: the wished energy over the evening, from the calmest song of the set to the strongest one. It uses the order of the songs, because most energy tags are 6 or 7.
-**Strength**: how much energy a song has, from its tag and from its measured power.
-**Edit**: what the person corrected about the beat grid or the sections of a track in Musicky. A correction is a change, or a yes to a section that is right. The original stays, and one action brings it back.
+**Phase**: a part of the set, such as starter or peak. A phase is not a part of a track.
+**Set**: the tracks that you play, in their order. The code uses the older name `route` for this order, and its set also contains the crate.
+**Crate**: the tracks that you bring for this set, but that are not in its order. A track in the crate keeps its phase and its position. The code uses the older name `aside`.
+**Flow**: the picture of the set in Build. The phases go from left to right, and energy goes up. The links are curves, and the set is one strong line. On a phone, time goes down. The code uses the older name `river`.
+**Next tracks**: the tracks that can follow a track, with or without a link. The number between two phases counts the links that go across. The code uses the older name `way`.
+**No next track**: a track of the set without a link to a following one. It has a red wall when most tracks of the set have a next track. The tracks of the last phase need no link. The code uses the older name `deadEnd`.
+**Reason**: one of the five parts of a match: key, tempo, timbre, energy, vocals. It is good, possible, or weak. The code uses the older names `sound` and `voices`.
+**Link**: "this track mixes well into that one". The person makes it, for all sessions. It has a rating, and it can have a mix out point and a mix in point.
+**Transition**: one track mixes into the next one. Both tracks play for some bars. Musicky selects the bars, and the person can move them. The code uses the older name `change`.
+**Transition to preview**: a transition of the set without a link. A button in Build goes through all of them.
+**Preview**: play a short part to judge it.
+**Play live**: the set plays without a break. The person can select a different next track at the next phrase.
+**Played tracks**: the tracks that played live, in their order. The person can keep them as the set. The code uses the older name `trail`.
+**Energy curve**: the energy that you want during the set, from the calmest track of the set to the strongest one. It uses the order of the tracks, because most energy tags are 6 or 7. The code uses the older name energy line.
+**Plan set**: find an order for a length and an energy curve. The code uses the older name `wish` for these two values.
+**Strength**: how much energy a track has, from its tag and from its measured power.
+**Edit**: what the person did to a track, a tag or a set. An edit of the beat grid or of the sections leaves the original, and one action restores it. The code also says correction.
 **Layer**: one of three places for data, one on top of the other. The source is the analysis, the MP3 tags and VirtualDJ. The layer of the person holds edits, links and tags, for all sessions. The session is the work on one set.
-**Correction track**: all corrections of the person for one song that they made in one program. Each program writes only its own one.
-**Source**: who says something about the beat grid and the sections of a song: Musicky, a different program, the analysis, or VirtualDJ.
-**Order of the sources**: which source counts first. The person sets it for one song or for all songs.
-**Checked**: the person changed this section or said yes to it. A song is checked when all its sections are.
-**Session**: the work on one set: folders, set, phases, wish. Musicky saves each change.
-**Snapshot**: a named state of a session. The person can compare it and return to it.
+**Correction track**: all edits of the person for one track that they made in one program. Each program writes only its own one.
+**Source**: what gives data about the beat grid and the sections of a track: Musicky, a different program, the analysis, or VirtualDJ.
+**Priority**: which source counts first. The person sets it for one track or for all tracks. The code uses the older name order of the sources.
+**Confirmed**: the person edited this section or said that it is correct. A track is confirmed when all its sections are. The code uses the older name `checked`.
+**Export**: the action that puts your work into MP3 files and VirtualDJ.
+**Session**: the work on one set: folders, set, phases, length and energy curve. Musicky saves each edit.
+**Snapshot**: a named state of a session. The person can compare it and restore it.
 **Sound map**: a picture where similar tracks are near each other.
-**Tag**: a word that the person gave to a song. It is the only kind of group.
-**Row**: tags that answer one question, such as "Voice". A row has five places, each with a fixed key.
-**Pad**: the strip in Explore with the three rows. It gives words to the chosen tracks, or to the line with the frame.
+**Timbre**: the color of the sound. The code also says tone.
+**Selection**: the tracks that you marked in a list or on the map.
+**Tag**: a word for a track. It is the only kind of group. The code also says word.
+**Row**: tags that answer one question, such as "Vocals". A row has five slots, each with a fixed key.
+**Slot**: one place for a tag in a row. The code uses the older name place.
+**Tag pad**: the strip in Explore with the three rows. It adds tags to the selected tracks, or to the line with the frame.
 **Highlight**: the bar where a preview gets interesting. This is the first drop.
 **Hidden tag**: the analysis, the edits and the links inside the MP3 file, in a frame that players do not show. A different library can read them.
-**Second list**: the list in VirtualDJ with the songs that are aside. Its name is the name of the session and the word "more".
-**Stem**: one part of the sound of a track: voice, melody, bass, kick, or hats.
+**Crate list**: the list in VirtualDJ with the tracks of the crate. Its name is the name of the session and the word "crate".
+**Stem**: one part of the sound of a track: vocals, melody, bass, kick, or hats.
 **Curve**: how loud each stem is, 150 times in each second. Without it, a picture shows one step for each bar.
-**Voice phrase**: a part of a track where a voice sings without a pause of two beats or more. Quiet rests of other sounds are not a voice phrase.
+**Vocals**: the voice in a track. A vocal phrase is a part where a voice sings without a pause of two beats or more. Quiet rests of other sounds are not a vocal phrase.
+**Vocal clash**: the vocals of two tracks at the same time.
 **Detail**: the large picture of some bars. It moves and zooms.
 **Overview**: the small picture of the full track below the detail.
-**Clicks**: a short tone on each beat of the beat grid while a track plays, higher on bar 1. The person hears if the grid is correct.
-**Guest**: an artist after "ft" in the names of a song.
-**Remixer**: the artist who made this version of a song.
-**Artwork**: the real picture of a song, from Deezer. Musicky shows it when the file has only a logo or no picture.
-**Logo**: the picture of a shop. It is on songs of many different artists, so it says nothing about the song.
+**Clicks**: a short tone on each beat of the beat grid while a track plays, higher on the first beat of each bar. With it, the person judges the grid.
+**Guest**: an artist after "ft" in the names of a track.
+**Remixer**: the artist who made this version of a track.
+**Artwork**: the picture of a track. Musicky shows the artwork from Deezer when the file has only a logo or no picture.
+**Photo**: the picture of an artist.
+**Logo**: the picture of a shop. It is on tracks of many different artists, so it gives no data about the track.
 **Deck**: the part at the bottom of the screen that shows and plays one track.
 
 The words below come from the analysis.
@@ -79,7 +87,7 @@ A stated guess about where the analysis is right or wrong for some kind of track
 _Avoid_: hypothesis, finding
 
 **Probe**:
-One short, targeted question to the reviewer about a single Claim, played as an excerpt around it. Never a full-song mapping.
+One short, targeted question to the reviewer about a single Claim, played as an excerpt around it. Never a full-track mapping.
 _Avoid_: rating, review task
 
 **Review round**:
@@ -119,7 +127,7 @@ An existence Claim: "a buildup exists before this drop". Its start is nominal (8
 _Avoid_: buildup start
 
 **Label**:
-One of intro, buildup, drop, breakdown, outro. There is no groove: a steady beat part is named by where it sits (intro before the first breakdown, buildup or drop; part of the drop it follows; buildup or breakdown before a drop; outro as the last section). Intro only opens a track, outro only closes it, and the last section is outro only where the beat is still running or the song fades out (else breakdown). An old answer "is:groove" still counts: it means "not the asked label, a steady beat part".
+One of intro, buildup, drop, breakdown, outro. There is no groove: a steady beat part is named by where it sits (intro before the first breakdown, buildup or drop; part of the drop it follows; buildup or breakdown before a drop; outro as the last section). Intro only opens a track, outro only closes it, and the last section is outro only where the beat is still running or the track fades out (else breakdown). An old answer "is:groove" still counts: it means "not the asked label, a steady beat part".
 _Avoid_: groove, part type
 
 **Energy**:

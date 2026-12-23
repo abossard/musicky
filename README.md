@@ -1,6 +1,6 @@
 # Musicky
 
-**From a music folder to a finished DJ set.** Musicky listens to your tracks, shows them as a map of sound, helps you build a set, and writes the result into your MP3 files and into VirtualDJ. It runs on your own computer.
+**From a music folder to a finished DJ set.** Musicky analyzes your tracks, shows them on a sound map, helps you build a set, and exports it to your MP3 files and to VirtualDJ. It runs on your own computer.
 
 ![The sound map: similar tracks are near each other. The blue line is the set.](docs/pictures/explore.jpg)
 
@@ -8,72 +8,72 @@
 
 ### 1. Collect
 
-Choose your music folders, also in different places, and take out what you do not want. You see how many tracks are new and how long the analysis takes. It starts only when you press the button, and you can stop it. Musicky finds the beats, the stems, and the sections of each track: intro, buildup, drop, breakdown, and outro.
+Select your music folders, also in different places, and exclude what you do not want. You see how many tracks are new and how long the analysis takes. It starts only when you press the button, and you can stop it. Musicky finds the beats, the stems, and the sections of each track: intro, buildup, drop, breakdown, and outro.
 
-![Folders, and what Musicky knows about the tracks](docs/pictures/collect.jpg)
+![Folders and the analysis of the library](docs/pictures/collect.jpg)
 
 ### 2. Explore
 
-Similar tracks are near each other on the map. Click a dot, and you hear its drop. Press **Play the drops** and listen to the tracks, one drop after the other, on the beat. Draw a line around the tracks that you like, and add them to your set.
+Similar tracks are near each other on the map. Click a dot to preview its drop. Press **Play drops** to preview the tracks, one drop after the other, on the beat. Lasso the tracks that you like, and add them to your set.
 
-You sort the music, not Musicky. Press **T** and give the tracks your own words: fifteen words are on fixed keys in three rows. The arrow keys go to the next track, and you hear its drop. The filters use the words too, such as "peak or release, and female voice".
+You organize the music, not Musicky. Press **T** to open the tag pad and give the tracks your own tags: 15 tags are on fixed keys in three rows. The arrow keys go to the next track and play its drop. The filters use the tags too.
 
-![The tag pad: fifteen words on keys, and the words on each track](docs/pictures/tags.jpg)
+![The tag pad: 15 tags on keys, and the tags on each track](docs/pictures/tags.jpg)
 
-- **Sounds like** shows tracks with a similar sound, and **What fits** shows tracks that can play next. Each line says why.
-- **Suggest a group** chooses tracks that sound alike. Musicky saves nothing until you give them a word.
-- You have words, stars or play counts in VirtualDJ? Musicky offers your words, and you say yes to the ones that you want.
+- **Sounds like** shows tracks with a similar sound, and **Next tracks** shows tracks that can follow. Each line gives the reasons.
+- **Suggest a group** selects similar tracks without a tag. Musicky saves nothing until you add a tag.
+- Do you have tags, stars or play counts in VirtualDJ? Musicky shows your tags, and you keep the ones that you want.
 
 ### 3. Check
 
-Musicky asks short questions about places where it is not sure. You listen, and you answer with one key. Your answers make the analysis better, and Musicky shows you how often it is right.
+Musicky shows short questions about results with low confidence. You preview each one and answer with one key. Your answers improve the analysis, and Musicky shows how often it is right.
 
-![A question about a drop, with the sound picture and the accuracy](docs/pictures/check.jpg)
+![A question about a drop, with the waveform and the accuracy](docs/pictures/check.jpg)
 
 ### 4. Build
 
-A set does not have to be one straight list. Musicky shows it as a river: the phases go from left to right, and the energy goes up. Each cover is a song.
+A set does not have to be one straight list. Musicky shows it as a flow: the phases go from left to right, and energy goes up. Each artwork is a track.
 
-- You collected songs without an order? One click puts them into all phases, in an order that fits.
-- **Link** two songs that go well together: drag one cover onto the other. The link stays for all your sets.
-- **Changes to hear** goes through all steps of the set that have no link yet. You hear each change, move its bars, give it stars, and go on with one key.
-- The strong line is the **route**: the songs that you play, in this order. Drag the line to a different song, and the route goes there. The other songs stay aside, and they can come back.
-- For each song, a list shows the **ways on**: your links first, then other songs that fit, with the reasons (key, tempo, sound, energy, voices).
-- Press **Find a route** and draw the energy of the evening. The route follows your line.
-- Dead ends and thin places show in the picture, so you see where you need one more song.
-- Press **Play live** and listen to the set. At each phrase, you can take a different way out.
+- Are all tracks in one phase? **Arrange set** puts them across all phases, in an order that fits.
+- **Link** two tracks that mix well: drag one track onto the other. The link stays for all your sets.
+- **Transitions to preview** goes through all transitions of the set without a link. You preview each one, move its bars, rate it, and link it with one key.
+- The strong line is the **set**: the tracks that you play, in this order. Drag the line to a different track to put it into the order. The other tracks stay in the **crate**.
+- For each track, a list shows the **next tracks**: your links first, then other tracks that fit, with the reasons (key, tempo, timbre, energy, vocals).
+- Press **Plan set** and draw the energy curve. The order of the set follows it.
+- The flow shows where a track has no next track, so you see where you need one more track.
+- Press **Play live**. At each phrase, you can select a different next track.
 
-![The set as a river, with the links and the route](docs/pictures/build.jpg)
+![The flow, with the links and the set](docs/pictures/build.jpg)
 
 ### 5. Export
 
-You see each change before Musicky writes it, also what you changed yourself. VirtualDJ gets a cue for each important section, a list with your route, and a second list with the songs that are aside. When you corrected a beat grid, Musicky can write it to VirtualDJ too. Changed tags of songs that are not in your set go into their files as well.
+You see each change before the export, also your own edits. VirtualDJ gets a cue for each section, a list with your set, and a second list with the crate. Musicky can also export your edited beat grids to VirtualDJ. Edited tags of tracks outside your set go into their files too.
 
 The analysis, your edits and your links go into a hidden tag in each MP3 file. So they stay with the file, and Musicky on a different computer can read them.
 
-![The list of all changes, before the write](docs/pictures/export.jpg)
+![The list of all changes, before the export](docs/pictures/export.jpg)
 
-## See the song
+## See the track
 
-One picture shows all parts of a track. The upper half is the song: the voice is in front of the melody. The lower half is the beat: hats, bass and kick. The colour of the ground is the section. So you see at once where somebody sings, where the bass goes out, and where the drop starts.
+One picture shows all stems of a track. The upper half has the vocals in front of the melody. The lower half has the beat: hats, bass and kick. The background color is the section. So you see where the vocals are, where the bass stops, and where the drop starts.
 
-The detail moves with the sound, and the full track is always in view below it.
+The detail moves with the playhead, and the full track is always in view below it.
 
-A track without this picture shows one value for each bar. Press **Make the full waveform** in the deck, or select **Always** and Musicky makes it for each track that you open.
+A track without this picture shows one value for each bar. Press **Make full waveform** in the deck, or select **Always** to make it for each track that you open.
 
 ![The deck with the detail, the full track and the sections](docs/pictures/deck.jpg)
 
-## Change what is wrong
+## Edit the analysis
 
-- Drag the border of a section, or give the section a different name.
-- Move bar 1, or take the beat grid of VirtualDJ. Clicks on each beat let you hear which one is correct.
-- Is a section right? Press Y, and go to the next one. Musicky shows how much of a song is checked, and a new analysis does not change these parts.
-- A different program, such as a light desk, can correct the same songs. You see who says what, and you decide who counts first.
-- Nothing gets lost. Your changes are a layer on top of the analysis, and one click brings the original back. Each change has undo, also after a restart.
+- Drag the start of a section, or give the section a different label.
+- Move bar 1, or use the VirtualDJ beat grid. Clicks on each beat help you select the correct one.
+- Is a section correct? Press Y to confirm it and go to the next one. A new analysis does not change confirmed sections.
+- A different program, such as a light desk, can edit the same tracks. You set the source priority.
+- Your edits are a layer on top of the analysis, and one click restores the original. Each edit has undo, also after a restart.
 
 ## Know the artist
 
-Click a name in the deck, and you see all tracks of this artist in your library, the usual tempo and keys, and who works together. When you permit it, Musicky gets pictures and a short text from Deezer and Wikipedia. It sends only the names of artists and songs, and the public number of a recording.
+Click an artist name in the deck to see all tracks of this artist in your library, the usual tempo and keys, and the collaborations. With your permission, Musicky gets photos, artwork and a short text from Deezer and Wikipedia. It sends only the names of artists and tracks, and the public number of a recording.
 
 ![The page of an artist](docs/pictures/artist.jpg)
 
@@ -81,12 +81,12 @@ Click a name in the deck, and you see all tracks of this artist in your library,
 
 | Gesture | What it does |
 |---|---|
-| Two fingers | move the map, the river or the waveform |
+| Two fingers | move the map, the flow or the waveform |
 | Pinch | zoom around your fingers |
-| Click or tap | play the drop |
+| Click or tap on a track | play its drop |
 | Space | play or stop |
 | Enter | add the track to the set |
-| 1 to 5 | change the step |
+| 1 to 5 | go to a step |
 | Cmd Z | undo |
 | ? | show all keys |
 
@@ -110,19 +110,20 @@ npm start                # http://localhost:3000
 
 ## Your files are safe
 
-- Musicky changes your MP3 files and VirtualDJ only when you press **Write**.
-- It makes a backup first. **Undo this write** puts the old bytes back.
-- It changes only its own hidden tag and the hashtags in the comment. The sound, the cover, and all other tags stay the same, byte for byte.
-- VirtualDJ must be closed during a write. Your own cues and lists stay. Musicky writes a beat grid only when you select it.
+- Musicky changes your MP3 files and VirtualDJ only when you export.
+- It makes a backup first. **Undo export** restores the old bytes.
+- It changes only its own hidden tag and the hashtags in the comment. The sound, the artwork, and all other tags stay the same, byte for byte.
+- VirtualDJ must be closed during an export. Your own cues and lists stay. Musicky exports a beat grid only when you select it.
 - Musicky asks other computers only after you permit it.
 
 ## Under the hood
 
 - **Web app**: React and WebGL, without a UI library. The map draws 10,000 tracks at 60 frames per second.
 - **Server**: Fastify and SQLite, on this computer only.
-- **Analysis**: Python with [Beat This!](https://github.com/CPJKU/beat_this), stem levels, a drop detector, and a confidence model that learns from your answers. [QLC+](https://www.qlcplus.org) can read the same results for light shows.
+- **Analysis**: Python with [Beat This!](https://github.com/CPJKU/beat_this), stem levels, a drop detector, and a confidence model that your answers train. [QLC+](https://www.qlcplus.org) can read the same results for light shows.
+- **Languages**: all texts are in `app/words`, and [the words on the screen](docs/words.md) says how to add a language.
 
-Read more: [how it is built](docs/architecture.md), [how it must feel](docs/interaction.md), [glossary](docs/glossary.md).
+Read more: [how it is built](docs/architecture.md), [how it must feel](docs/interaction.md), [glossary](docs/glossary.md), [the words on the screen](docs/words.md).
 
 ```sh
 npm run dev              # start with live reload

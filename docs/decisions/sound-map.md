@@ -2,7 +2,7 @@
 
 Decision type: decided with options. We built each option and measured it on 931 tracks (December 2026).
 
-**Decision:** features from the bar data and a t-SNE layout. Musicky makes no groups: the person sorts the library ([curation](curation.md)).
+**Decision:** features from the bar data and a t-SNE layout. Musicky makes no groups: the person organizes the library with tags ([curation](curation.md)).
 
 ## The numbers
 
@@ -46,8 +46,8 @@ A map without a start position moves tracks 0.03 (2 % added) to 0.14 (30 % added
 | **Sounds, direct distance** | **0.366** | **0.236** |
 | The same, numbers not rounded | 0.374 | 0.234 |
 | All weights 1, not rounded | 0.374 | 0.233 |
-| Half weight for the change of the tone, not rounded | 0.358 | 0.232 |
-| More weight for the loud tone and the stems, not rounded | 0.358 | 0.234 |
+| Half weight for the change of the timbre, not rounded | 0.358 | 0.232 |
+| More weight for the loud timbre and the stems, not rounded | 0.358 | 0.234 |
 | With tempo, not rounded | 0.366 | 0.279 |
 
 - The direct distance finds another version of a song more often than the picture does.
