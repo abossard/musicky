@@ -103,7 +103,7 @@ function Facts({ track }: { track: Track }) {
   const changed = useStore(() => changedOf(track.id)).filter((part) => part === 'grid' || part === 'sections');
   return (
     <div className="deck-facts">
-      <span>{bpmText(track)} BPM</span>
+      <span>{bpmText(track)}<span className="deck-unit"> BPM</span></span>
       <span>{track.key ?? 'key unknown'}</span>
       <span>{track.energy == null ? 'energy unknown' : `energy ${track.energy}`}</span>
       <span className="deck-time">

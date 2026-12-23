@@ -77,9 +77,9 @@
 }
 @media (max-width: 700px) {
   .deck-main { gap: 4px; padding-bottom: 0; }
-  .deck-release { display: none; }
+  .deck-release, .deck-unit { display: none; }
   .deck-info { grid-template-columns: 48px minmax(0, 1fr) auto; }
-  .deck-facts { grid-area: 2 / 1 / auto / 3; }
+  .deck-facts { grid-area: 2 / 1 / auto / 3; gap: 0 7px; }
   .deck-actions:not(.deck-more) :is(button, .go), .deck-in-set { width: 44px; min-height: 44px; padding: 6px; }
   .deck-in-set { justify-content: center; }
   .deck-actions .word, .grid-original .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
