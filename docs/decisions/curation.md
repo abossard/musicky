@@ -2,7 +2,7 @@
 
 The owner, 2026-12-23: "I don't want songs to be autolinked or grouped by you or Musicky. This should happen more through the user that curates the library, but it might offer tools to find similarities or matching songs."
 
-**State:** done. The section "Steps" lists the work.
+**State:** built. How well "Sounds like" finds songs needs the ear of the owner: `sound-map.md` has the measured values.
 
 ## The rule
 

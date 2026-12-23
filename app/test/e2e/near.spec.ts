@@ -44,6 +44,7 @@ test('the sound is measured when the person asks, then songs that sound alike co
   // "More like these" starts from the songs with a word, and shows only songs without it.
   const [{ id }] = (await libraryOf(page.request)).tracks;
   await act(page.request, session, { type: 'tag', ids: [id], tag: 'test sound', on: true, before: { [id]: [] } });
+  await page.getByRole('button', { name: 'Filter' }).click();
   await page.locator('.tag-filter [data-word="test sound"]').click();
   await page.getByRole('button', { name: 'More like these' }).click();
   await expect(page.getByRole('group', { name: 'Near list' })).toContainText('like the songs with test sound');

@@ -16,7 +16,13 @@ Choose your music folders, also in different places, and take out what you do no
 
 Similar tracks are near each other on the map. Click a dot, and you hear its drop. Press **Play the drops** and listen to the tracks, one drop after the other, on the beat. Draw a line around the tracks that you like, and add them to your set.
 
-Press **T** to give the tracks your own words. Fifteen words sit on fixed keys in three rows, and you go to the next song with the arrow keys and hear its drop. The list and the filters show the words.
+You sort the music, not Musicky. Press **T** and give the tracks your own words: fifteen words are on fixed keys in three rows. The arrow keys go to the next track, and you hear its drop. The filters use the words too, such as "peak or release, and female voice".
+
+![The tag pad: fifteen words on keys, and the words on each track](docs/pictures/tags.jpg)
+
+- **Sounds like** shows tracks with a similar sound, and **What fits** shows tracks that can play next. Each line says why.
+- **Suggest a group** chooses tracks that sound alike. Musicky saves nothing until you give them a word.
+- You have words, stars or play counts in VirtualDJ? Musicky offers your words, and you say yes to the ones that you want.
 
 ### 3. Check
 

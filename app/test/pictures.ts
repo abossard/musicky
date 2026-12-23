@@ -4,7 +4,7 @@ import { changeGrid, changeSections } from '../core/edits';
 import { fit } from '../core/fit';
 import { linkId, newLink } from '../core/graph';
 import { routeOf } from '../core/session';
-import type { Action, ArtistInfo, Changed, ExportPlan, ExportRun, Library, OnlineState, Round, Session, SessionInfo, Track, TrackDetail } from '../core/types';
+import { PAD_PLACES, type Action, type ArtistInfo, type Changed, type ExportPlan, type ExportRun, type Library, type OnlineState, type Round, type Session, type SessionInfo, type Track, type TrackDetail } from '../core/types';
 
 /**
  * Makes the pictures of the README from a running Musicky: npx tsx app/test/pictures.ts http://localhost:3000
@@ -44,7 +44,7 @@ function foldersOf(tracks: Track[]): Map<string, string> {
   return new Map(names.map((name, i) => [name, `${2026 - Math.floor((i + 2) / 12)}-${String(12 - ((i + 2) % 12)).padStart(2, '0')}`]));
 }
 const invent = (t: Track, folder: string): Track => ({
-  ...t, folder, artist: artistOf(t.id), title: titleOf(t.id), file: fileOf(t.id), cover: 'drawn', artwork: undefined,
+  ...t, folder, artist: artistOf(t.id), title: titleOf(t.id), file: fileOf(t.id), cover: 'drawn', artwork: undefined, tags: [], virtualDj: undefined,
   release: { album: titleOf(t.id).replace(/ \(.*/, ''), label: word(t.id, 33, LABELS), year: 2022 + pick(t.id, 34, 5) },
 });
 
@@ -93,7 +93,7 @@ async function hidePrivateData(page: Page) {
     return { ...library, tracks: library.tracks.map((t) => invent(t, folders.get(t.folder)!)) };
   });
   await change<TrackDetail>(/\/api\/tracks\/[^/]+$/, (t) => ({ ...t, path: `/Music/${fileOf(t.id)}` }));
-  await change<ExportPlan>(/\/api\/sessions\/\d+\/export$/, (plan) => ('changes' in plan ? { ...plan, virtualDj: 'closed', changes: plan.changes.map((c) => ({ ...c, file: fileOf(c.id) })) } : plan));
+  await change<ExportPlan>(/\/api\/sessions\/\d+\/export$/, (plan) => ('changes' in plan ? { ...plan, virtualDj: 'closed', changes: plan.changes.map((c) => ({ ...c, file: fileOf(c.id) })), outside: plan.outside.map((c) => ({ ...c, file: fileOf(c.id) })) } : plan));
   await change<ExportRun[]>('**/api/export-runs', () => []);
   await change<SessionInfo[]>(/\/api\/sessions$/, (sessions) => (Array.isArray(sessions) ? sessions.map((s, i) => ({ ...s, name: ['Friday club', 'Lake festival', 'Warm-up'][i] ?? s.name })) : sessions));
   await change<Round | null>('**/api/check/round', (round) => round && { ...round, probes: round.probes.map((p, i) => ({ ...p, title: `${artistOf(p.track)} - ${titleOf(p.track)}`, answer: i < ANSWERED ? (p.answer ?? 'yes') : null })) });
@@ -128,6 +128,7 @@ const settleOn = async (page: Page, step: string) => {
     await page.getByRole('region', { name: 'Question' }).waitFor({ timeout: 90_000 });
     await page.getByText('Musicky compares your answers').waitFor({ state: 'detached', timeout: 90_000 });
   }
+  if (step === 'Export') await page.locator('.plan').waitFor();
   await settle(page, step === 'Check' ? 1800 : 1000);
 };
 const save = (page: Page, name: string) => page.screenshot({ path: join(folder, `${name}.jpg`), type: 'jpeg', quality: 88 });
@@ -176,6 +177,24 @@ async function workOnSet(tracks: Track[]): Promise<Action[]> {
   return [...links.map(({ from, to }): Action => ({ type: 'unlink', from, to })), { type: 'edit', edits: { [first.id]: null, [second.id]: null } }];
 }
 
+/** The words on the pad, with the chance that a song has them, from 0 to 9. */
+const PAD: { name: string; words: [string, number][] }[] = [
+  { name: 'In the set', words: [['starter', 1], ['buildup', 3], ['peak', 3], ['release', 2], ['closer', 1]] },
+  { name: 'Sound', words: [['dark', 3], ['melodic', 4], ['heavy bass', 3], ['driving', 2], ['warm', 2]] },
+  { name: 'Voice', words: [['female voice', 3], ['male voice', 2], ['no voice', 3]] },
+];
+
+/** Words on most songs. It returns the actions that take them away again. */
+async function giveWords(tracks: Track[]): Promise<Action[]> {
+  const before = Object.fromEntries(tracks.map((t) => [t.id, []]));
+  const row = ({ name, words }: (typeof PAD)[number], filled: boolean) => ({ name, words: Array.from({ length: PAD_PLACES }, (_, i) => (filled ? (words[i]?.[0] ?? null) : null)) });
+  for (const [i, { name, words }] of PAD.entries()) {
+    await act({ type: 'padRow', row: i, to: row({ name, words }, true) });
+    for (const [w, [tag, chance]] of words.entries()) await act({ type: 'tag', ids: tracks.filter((t) => pick(t.id, 60 + i * 5 + w, 10) < chance).map((t) => t.id), tag, on: true, before });
+  }
+  return [{ type: 'resetTags', ids: tracks.map((t) => t.id) }, ...PAD.map((r, i): Action => ({ type: 'padRow', row: i, to: row(r, false) }))];
+}
+
 let takeAway: Action[] = [];
 try {
   const { tracks } = await ask<Library>('/library');
@@ -186,6 +205,7 @@ try {
   while (!(await present()).state.set.length) await settle(draft, 300);
   await draft.context().close();
   takeAway = await workOnSet(tracks);
+  takeAway.push(...(await giveWords(tracks)));
 
   const route = (await routeNow(tracks)).map((s) => s.track);
   const star = withVoice(route);
@@ -218,6 +238,15 @@ try {
   await page.mouse.move(map.x + map.width * 0.4, map.y + map.height * 0.58, { steps: 6 });
   await settle(page, 1500);
   await save(page, 'explore');
+
+  await page.mouse.move(330, 60);
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press('t');
+  await settle(page, 1500);
+  await page.keyboard.press('Space');
+  await settle(page);
+  await save(page, 'tags');
+  await page.keyboard.press('Escape');
 
   const songs = Map.groupBy(tracks, (t) => oneArtist(t.id, 1));
   const [[artist]] = [...songs].sort(([, a], [, b]) => b.length - a.length);
