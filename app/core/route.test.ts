@@ -52,6 +52,10 @@ describe('findRoute', () => {
   const placesOf = (route: Track[]) => route.map((t) => places.get(t.id)!);
   const mean = (values: number[]) => values.reduce((sum, x) => sum + x, 0) / values.length;
 
+  test.each([60, 180])('a small library is on the route with all its songs when the person wants %i minutes', (wanted) => {
+    expect(findRoute(pool, none, { length: minutes(wanted), energy: LINE }).map((t) => t.id).sort()).toEqual(['A', 'B', 'C', 'D', 'E']);
+  });
+
   test('the length is right, and no song comes two times', () => {
     const route = findRoute(many, none, { length: minutes(60), energy: LINE });
     expect(new Set(route).size).toBe(route.length);

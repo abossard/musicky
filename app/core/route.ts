@@ -164,9 +164,11 @@ export function findRoute(pool: Track[], graph: Graph, wish: RouteWish): Track[]
 }
 
 /** `seen`: how many times each song was on a route that the person saw. */
-function search(pool: Track[], graph: Graph, { length, energy, start, phaseOf, onlyLinks = false }: RouteWish, seen: ReadonlyMap<TrackId, number>): Track[] {
+function search(pool: Track[], graph: Graph, { length: wanted, energy, start, phaseOf, onlyLinks = false }: RouteWish, seen: ReadonlyMap<TrackId, number>): Track[] {
   const prepared = prepare(pool, graph);
   const { songs, names, places } = prepared;
+  // A few songs cannot play for an hour. With such a goal, one more song is worth almost nothing.
+  const length = Math.min(wanted, songs.reduce((sum, t) => sum + t.bars * barLength(t.grid), 0));
   const phase = songs.map((t) => phaseOf?.get(t.id) ?? 0);
   // A phase gets the same part of the route as it has of the songs.
   const partOf = (count: (p: number) => boolean) => phase.filter(count).length / phase.length;
