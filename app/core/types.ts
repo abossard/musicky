@@ -125,6 +125,8 @@ export interface Track {
   sources: string[];
   /** The file is not at its known place. */
   missing: boolean;
+  /** An older version made the analysis, and it has errors. A new analysis repairs them. */
+  old?: boolean;
 }
 
 export interface TrackDetail {
@@ -160,6 +162,8 @@ export interface Library {
   tracks: Track[];
   groups: SoundGroup[];
   coverage: Coverage;
+  /** How long the last analysis on this computer needed for one track. Null when there was none yet. */
+  secondsForTrack: number | null;
   /** Changes when the library changes. */
   version: string;
 }
@@ -408,7 +412,12 @@ export interface Accuracy {
   rounds: { round: number; answered: number; total: number; exact: Record<string, number | null> }[];
 }
 
-export type JobName = 'analyze' | 'waves' | 'map' | 'dropdetector' | 'allin1' | 'tune' | 'round';
+export type JobName = 'analyze' | 'repair' | 'waves' | 'map' | 'dropdetector' | 'allin1' | 'tune' | 'round';
+
+/** What a job works on: `analyze` needs folders, `repair` needs tracks, and all others take the full library. */
+export interface JobWork extends Partial<FolderChoice> {
+  tracks?: TrackId[];
+}
 
 export interface JobStatus {
   /** Null when no job ran since the start. */
@@ -421,12 +430,28 @@ export interface JobStatus {
   log: string[];
 }
 
-/** One folder on the disk, for the choice of a music folder. */
-export interface FolderListing {
+/** The folders that the person chose, and the ones inside them that are out again. `folderChoice.ts` has the rule. */
+export interface FolderChoice {
+  folders: string[];
+  without: string[];
+}
+
+/** The MP3 files in a folder and in all folders inside it. */
+export interface FolderCount {
   path: string;
-  parent: string | null;
   mp3s: number;
-  folders: { name: string; path: string; mp3s: number }[];
+  /** The files that Musicky does not know yet. */
+  fresh: number;
+  /** False when there was no time to look into all folders. Then there can be more files. */
+  all: boolean;
+  /** The person cannot choose this folder: Musicky has no permission to read it, or it belongs to the programs. */
+  closed?: 'permission' | 'programs';
+}
+
+/** One folder on the disk, for the choice of the music. */
+export interface FolderListing extends FolderCount {
+  parent: string | null;
+  folders: (FolderCount & { name: string })[];
 }
 
 /** MP3 files beside the known tracks that Musicky does not know yet. */

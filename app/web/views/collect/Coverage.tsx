@@ -31,7 +31,7 @@ export function Coverage() {
     <>
       <dl className="meter knows">{parts.map((part) => <Row key={part.name} part={part} all={coverage.tracks} busy={busy} />)}</dl>
       {parts.some(({ job, tracks: known }) => job && known < coverage.tracks) && (
-        <p className="dim">To add this for many tracks can take hours. You can stop it and continue later. A track that you open gets its waveform first.</p>
+        <p className="dim">To add this for many tracks can take hours. You can stop it and continue later.</p>
       )}
       <p className="dim">Key and energy come from the tags of Mixed In Key.</p>
     </>

@@ -1,14 +1,14 @@
 import { stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import type { Grid, Track, TrackId } from '../core/types';
+import type { FolderChoice, Grid, Track, TrackId } from '../core/types';
 import { createClips } from './clips';
 import type { Config } from './config';
 import type { ArtworkStore } from './artwork';
 import { COVER_SIZES, type Covers } from './covers';
 import { isOnlyInCloud } from './files';
 import { listFolder } from './folders';
-import { findNewFiles, mainFolder } from './newFiles';
+import { findNewFiles, mainFolder, newFilesIn } from './newFiles';
 import type { LibraryStore } from './library';
 import { readCover } from './mp3';
 import { sendFile } from './sendFile';
@@ -20,6 +20,9 @@ interface OneTrack {
 
 /** The type in an MP3 tag can be anything, also a type that a browser runs. */
 const PICTURES = new Set(['image/png', 'image/gif', 'image/webp', 'image/bmp']);
+
+const PATHS = { type: 'array', items: { type: 'string' } };
+const CHOICE_BODY = { type: 'object', required: ['folders', 'without'], properties: { folders: PATHS, without: PATHS } };
 
 /** Sound and pictures: the whole track with ranges, exact excerpts, and covers. `prepareCovers` makes the pictures of the lists before the person scrolls. */
 export function registerMedia(server: FastifyInstance, library: LibraryStore, config: Config, covers: Covers, artwork: ArtworkStore) {
@@ -77,8 +80,15 @@ export function registerMedia(server: FastifyInstance, library: LibraryStore, co
     return reply.type(PICTURES.has(picture.mime) ? picture.mime : 'image/jpeg').send(picture.data);
   });
 
-  server.get<{ Querystring: { path?: string } }>('/api/folders', async (request) => listFolder(request.query.path ?? (await mainFolder(config.analysisDir))));
+  server.get<{ Querystring: { path?: string } }>('/api/folders', async (request) => listFolder(config.analysisDir, request.query.path ?? (await mainFolder(config.analysisDir))));
   server.get('/api/folders/new', () => findNewFiles(config.analysisDir));
+  /** A large choice needs time. When the person changes the choice before the answer, the page asks again, and the count of the old choice stops. */
+  server.post<{ Body: FolderChoice }>('/api/folders/count', { schema: { body: CHOICE_BODY } }, async ({ body }, reply) => {
+    const gone = new AbortController();
+    reply.raw.on('close', () => gone.abort());
+    const found = await newFilesIn(config.analysisDir, body, gone.signal);
+    return Object.fromEntries(found.map(({ chosen, places }) => [chosen, places.reduce((sum, { files }) => sum + files, 0)]));
+  });
 
   /** One at a time, so that the computer stays free for the person. */
   async function prepareCovers() {

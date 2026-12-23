@@ -1,0 +1,24 @@
+/* The list takes the space that is left, so the dialog keeps its size when the person chooses more folders. */
+.add-music { display: grid; grid-template-rows: auto minmax(120px, 1fr); gap: 12px; height: min(660px, calc(86dvh - 90px)); }
+.add-place { display: flex; align-items: center; gap: 12px; min-height: 44px; line-height: 1.25; }
+.add-place .icon { flex: none; }
+/* The end of a long path is the important part. */
+.add-path { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+
+.add-list > li { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: stretch; border-bottom: 1px solid var(--line); content-visibility: auto; contain-intrinsic-size: auto 45px; }
+.add-list > :is([data-mark='chosen'], [data-mark='partly']) { background: var(--raised); }
+@media (hover: hover) { .add-list > [data-mark]:hover { background: var(--raised); } }
+.add-check { display: grid; place-items: center; cursor: pointer; }
+.add-check input[aria-disabled] { opacity: 0.3; }
+.add-open { justify-content: start; gap: 10px; min-height: 44px; padding: 6px 12px 6px 0; border: 0; border-radius: 0; background: none; text-align: left; }
+.add-open:active:not(:disabled) { transform: none; }
+.add-open > svg { flex: none; color: var(--dim); }
+.add-count { margin-left: auto; }
+.add-count[data-new] { color: var(--ink); font-weight: 600; }
+.add-list > .add-empty { display: block; padding: 14px; border: 0; }
+.add-error { color: var(--bad); }
+
+.add-chosen { display: flex; flex-wrap: wrap; gap: 6px; max-height: 98px; }
+.add-chosen button { max-width: 100%; padding: 4px 8px 4px 12px; background: var(--line); }
+.add-chosen button > svg { flex: none; }
+.add-chosen li { max-width: 100%; }

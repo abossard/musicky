@@ -1,12 +1,13 @@
 import { readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, normalize } from 'node:path';
-import type { FolderListing } from '../core/types';
+import type { FolderCount, FolderListing } from '../core/types';
+import { isLarge, knownFiles, lookThrough, PROGRAMS } from './newFiles';
 import { UserError } from './userError';
 
 const inOrder = new Intl.Collator('en', { numeric: true });
-const isHidden = (name: string) => name.startsWith('.');
-const countMp3s = (names: string[]) => names.filter((name) => !isHidden(name) && /\.mp3$/i.test(name)).length;
+/** The person sees the folders after this time, in milliseconds, also when Musicky did not count all files. */
+const TIME_TO_COUNT = 400;
 
 function explain(error: NodeJS.ErrnoException, path: string): Error {
   const name = basename(path) || path;
@@ -18,24 +19,33 @@ function explain(error: NodeJS.ErrnoException, path: string): Error {
   return error;
 }
 
-/** The folders inside a folder, and the number of MP3 files directly inside each. This only lists. It does not open a file. */
-export async function listFolder(wanted = join(homedir(), 'Music')): Promise<FolderListing> {
+type Count = Pick<FolderCount, 'mp3s' | 'fresh' | 'all'>;
+const sum = (counts: Count[]): Count => ({
+  mp3s: counts.reduce((all, { mp3s }) => all + mp3s, 0),
+  fresh: counts.reduce((all, { fresh }) => all + fresh, 0),
+  all: counts.every(({ all }) => all),
+});
+
+const closedFor = (path: string) => (path === PROGRAMS ? ('programs' as const) : undefined);
+
+/** The folders inside a folder, with the number of MP3 files in each. In a large folder, Musicky counts only the files directly in each. This only lists. It does not open a file. */
+export async function listFolder(analysisDir: string, wanted = join(homedir(), 'Music')): Promise<FolderListing> {
   if (!isAbsolute(wanted)) throw new UserError('Give the full path of the folder.');
   const path = normalize(join(wanted, '.'));
   const entries = await readdir(path, { withFileTypes: true }).catch((error) => {
     throw explain(error, path);
   });
+  const isKnown = await knownFiles(analysisDir);
+  const signal = isLarge(path) ? AbortSignal.abort() : AbortSignal.timeout(TIME_TO_COUNT);
   const inside = await Promise.all(
-    entries.filter((entry) => !isHidden(entry.name)).map(async ({ name }) => {
-      const folder = join(path, name);
-      const isFolder = await stat(folder).then((s) => s.isDirectory(), () => false);
-      return isFolder ? [{ name, path: folder, mp3s: countMp3s(await readdir(folder).catch(() => [])) }] : [];
+    entries.filter(({ name }) => !name.startsWith('.')).map(async (entry) => {
+      const folder = join(path, entry.name);
+      if (!entry.isDirectory() && !(entry.isSymbolicLink() && (await stat(folder).catch(() => null))?.isDirectory())) return [];
+      const { folders, all } = await lookThrough(folder, isKnown, signal);
+      return [{ name: entry.name, path: folder, closed: folders[0].isLocked ? ('permission' as const) : closedFor(folder), ...sum(folders.map((found) => ({ ...found, all }))) }];
     }),
   );
-  return {
-    path,
-    parent: dirname(path) === path ? null : dirname(path),
-    mp3s: countMp3s(entries.map((entry) => entry.name)),
-    folders: inside.flat().sort((a, b) => inOrder.compare(a.name, b.name)),
-  };
+  const folders = inside.flat().sort((a, b) => inOrder.compare(a.name, b.name));
+  const { folders: [own] } = await lookThrough(path, isKnown, AbortSignal.abort());
+  return { path, parent: dirname(path) === path ? null : dirname(path), closed: closedFor(path), ...sum([{ ...own, all: true }, ...folders]), folders };
 }

@@ -185,21 +185,36 @@ describe.skipIf(noRealMusic())('with real music', () => {
     for (const name of ['Ålesund.mp3', 'copy.mp3', 'cover.jpg', '._x.mp3']) await writeFile(join(month, name), '');
     await writeFile(join(files.analysisDir, 'files.json'), JSON.stringify({ [join(month, 'copy.mp3')]: [0, 0, `${track.id}00`], [join(month, 'Ålesund.mp3')]: [0, 0, 'no analysis yet'] }));
     expect(await found()).toEqual({ files: 1, folders: [{ name: '2026-03/Club', path: month, files: 1 }] });
-    expect((await (await ask(url('/api/folders'))).json()).path).toBe(files.music);
+    const start = await (await ask(url('/api/folders'))).json();
+    expect([start.path, start.fresh, start.all]).toEqual([files.music, 1, true]);
+
+    const old = join(files.music, '2026-03/Old');
+    await mkdir(join(old, 'Best'), { recursive: true });
+    for (const name of ['a.mp3', 'b.mp3', 'Best/c.mp3']) await writeFile(join(old, name), '');
+    const count = async (folders: string[], without: string[]) => (await ask(url('/api/folders/count'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ folders, without }) })).json();
+    expect(await count([files.music], [])).toEqual({ [files.music]: 4 });
+    expect(await count([files.music], [old])).toEqual({ [files.music]: 1 });
+    expect(await count([files.music, join(old, 'Best')], [old])).toEqual({ [files.music]: 1, [join(old, 'Best')]: 1 });
+    await rm(join(files.music, '2026-03'), { recursive: true });
   });
 
   test('the folder browser lists folders and explains problems', async () => {
     const root = join(FOLDER, 'browse');
     for (const name of ['Club 10', 'Club 9', '.hidden', 'Locked']) await mkdir(join(root, name), { recursive: true });
-    for (const name of ['a.mp3', 'Club 9/b.MP3', 'Club 9/._b.mp3', 'Club 9/c.wav']) await writeFile(join(root, name), '');
+    await mkdir(join(root, 'Club 9', 'Inside'));
+    for (const name of ['a.mp3', 'Club 9/b.MP3', 'Club 9/._b.mp3', 'Club 9/c.wav', 'Club 9/Inside/d.mp3']) await writeFile(join(root, name), '');
     await symlink(files.music, join(root, 'Link'));
     await chmod(join(root, 'Locked'), 0o000);
     const list = async (path: string) => (await ask(url(`/api/folders?path=${encodeURIComponent(path)}`))).json();
+    const known = library.read().tracks.filter((t) => !t.missing).length;
+    const folder = (name: string, mp3s: number, fresh = mp3s) => ({ name, path: join(root, name), mp3s, fresh, all: true });
     expect(await list(`${root}/`)).toEqual({
       path: root,
       parent: FOLDER,
-      mp3s: 1,
-      folders: [['Club 9', 1], ['Club 10', 0], ['Link', 0], ['Locked', 0]].map(([name, mp3s]) => ({ name, path: join(root, String(name)), mp3s })),
+      mp3s: known + 3,
+      fresh: 3,
+      all: true,
+      folders: [folder('Club 9', 2), folder('Club 10', 0), folder('Link', known, 0), { ...folder('Locked', 0), closed: 'permission' }],
     });
     expect((await list('/')).parent).toBeNull();
     expect((await list(join(root, 'none'))).message).toBe('The folder "none" does not exist.');

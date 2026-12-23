@@ -27,6 +27,7 @@ const EMPTY: Library = {
   tracks: [],
   groups: [],
   coverage: { tracks: 0, missing: 0, candidates: {}, withKey: 0, withEnergy: 0, inVirtualDj: 0, withAnswers: 0, withWave: 0 },
+  secondsForTrack: null,
   version: '',
 };
 

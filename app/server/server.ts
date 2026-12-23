@@ -62,6 +62,8 @@ export async function buildServer(config: Config): Promise<FastifyInstance> {
   server.addHook('onListen', async () => {
     void imported.then(artists.search, () => {});
     void imported.then(media.prepareCovers, () => {});
+    // Without the Python part there is no list, and Collect says nothing about old analyses.
+    void imported.then(analysis.findOld).catch(() => {});
   });
   return server;
 }

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -12,7 +12,7 @@ let server: FastifyInstance;
 let sent: JobStatus[];
 let refreshed: number;
 
-const service = () => JSON.parse(readFileSync(join(folder, 'state.json'), 'utf8')) as { starts: number; pid: number };
+const service = () => JSON.parse(readFileSync(join(folder, 'state.json'), 'utf8')) as { starts: number; pid: number; asked: object };
 const isAlive = (pid: number) => {
   try {
     return process.kill(pid, 0);
@@ -23,7 +23,7 @@ const isAlive = (pid: number) => {
 
 function start(command = [process.execPath, join(import.meta.dirname, 'analysis.fake.ts'), join(folder, 'state.json')]) {
   const events = { send: (event: ServerEvent) => void (event.type === 'job' && sent.push(event.job)) };
-  const analysis = createAnalysis(readConfig({}), events, async () => void refreshed++, command);
+  const analysis = createAnalysis(readConfig({ MUSICKY_ANALYSIS_DIR: folder }), events, async () => void refreshed++, command);
   server = Fastify();
   registerAnalysis(server, analysis);
   server.addHook('onClose', () => analysis.close());
@@ -36,6 +36,8 @@ async function call(method: 'GET' | 'POST', url: string, payload?: object) {
 
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'musicky-analysis-'));
+  for (const name of ['new', 'new/inside', 'out', 'empty']) mkdirSync(join(folder, name));
+  for (const name of ['new/a.mp3', 'new/inside/b.mp3', 'out/c.mp3']) writeFileSync(join(folder, name), '');
   sent = [];
   refreshed = 0;
 });
@@ -60,6 +62,20 @@ test('a round and the accuracy come from the service in the words of Musicky, an
 });
 
 test.each([
+  { work: { job: 'analyze', folders: [''], without: ['out'] }, asked: { job: 'analyze', folders: ['new', 'new/inside'] } },
+  { work: { job: 'analyze', folders: ['new', 'empty'], without: ['new/inside'] }, asked: { job: 'analyze', folders: ['new'] } },
+  { work: { job: 'repair', tracks: ['a1'] }, asked: { job: 'repair', tracks: ['a1'] } },
+])('the analysis gets exactly what the person chose: $work', async ({ work, asked }) => {
+  const inFolder = ({ folders, without, ...rest }: { job: string; folders?: string[]; without?: string[]; tracks?: string[] }) => {
+    const paths = (names?: string[]) => names?.map((name) => join(folder, name));
+    return JSON.parse(JSON.stringify({ ...rest, folders: paths(folders), without: paths(without) })) as object;
+  };
+  start();
+  expect((await call('POST', '/api/jobs', inFolder(work))).status).toBe(200);
+  expect(service().asked).toEqual(inFolder(asked));
+});
+
+test.each([
   { job: 'analyze', stop: false, end: { failed: false, message: 'Ready' } },
   { job: 'tune', stop: false, end: { failed: true, message: 'There are not enough answers.' } },
   { job: 'allin1', stop: true, end: { failed: false, message: 'Stopped' } },
@@ -78,6 +94,7 @@ test.each([
   { body: { job: 'analyze', folders: ['/no/such/folder'] }, message: 'cannot find the folder /no/such/folder' },
   { body: { job: 'analyze', folders: ['test-music'] }, message: 'cannot find the folder test-music' },
   { body: { job: 'analyze' }, message: 'Choose a folder' },
+  { body: { job: 'repair' }, message: 'Choose a track' },
 ])('a job does not start with $body', async ({ body, message }) => {
   start();
   const answer = await call('POST', '/api/jobs', body);

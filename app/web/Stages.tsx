@@ -2,7 +2,7 @@ import type { JobName } from '../core/types';
 import { count } from '../core/session';
 import { goTo, useStore, VIEWS, type State, type View } from './store';
 
-const JOBS: Record<JobName, string> = { analyze: 'new music', waves: 'waveforms', map: 'map', dropdetector: 'drops', allin1: 'sections', tune: 'learning', round: 'questions' };
+const JOBS: Record<JobName, string> = { analyze: 'new music', repair: 'repair', waves: 'waveforms', map: 'map', dropdetector: 'drops', allin1: 'sections', tune: 'learning', round: 'questions' };
 
 function collectStatus({ job, tracks }: State): string {
   if (!job?.running || !job.job) return count(tracks.length, 'track');

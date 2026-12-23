@@ -1,18 +1,19 @@
 import { IconFolderPlus, IconX } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
+import { choose, NO_FOLDERS } from '../../core/folderChoice';
 import { count } from '../../core/session';
-import type { JobStatus, NewFiles } from '../../core/types';
+import type { FolderChoice, JobStatus, NewFiles } from '../../core/types';
 import { api } from '../api';
 import { Online } from '../artist';
 import { GridLine, GridList } from '../deck/GridList';
-import { attempt } from '../notice';
 import { useStore } from '../store';
 import './Collect.css';
+import { AddMusic } from './collect/AddMusic';
 import { Coverage } from './collect/Coverage';
-import { FolderBrowser } from './collect/FolderBrowser';
 import { Folders } from './collect/Folders';
 import { JobProgress } from './collect/JobProgress';
 import { JOB_TITLES } from './collect/jobs';
+import { OldAnalyses } from './collect/OldAnalyses';
 import { Problems } from './collect/Problems';
 
 /** The music of the person: which folders the session uses, what Musicky knows, and what to put in order. */
@@ -20,12 +21,13 @@ export function Collect() {
   const total = useStore((s) => s.library.tracks.length);
   const busy = useStore((s) => s.job?.running ?? false);
   const asks = useStore((s) => s.online.allowed === null);
-  const [adding, setAdding] = useState(false);
+  /** The folders that are chosen already when the dialog opens. Null while there is no dialog. */
+  const [adding, setAdding] = useState<FolderChoice | null>(null);
   const [grids, setGrids] = useState(false);
   const fresh = useNewFiles();
-  const browser = adding && <FolderBrowser onClose={() => setAdding(false)} />;
+  const dialog = adding && <AddMusic start={adding} onClose={() => setAdding(null)} />;
   const add = (text: string, isMain: boolean) => (
-    <button className={isMain ? 'go' : undefined} disabled={busy} onClick={() => setAdding(true)}>
+    <button className={isMain ? 'go' : undefined} disabled={busy} onClick={() => setAdding(NO_FOLDERS)}>
       <IconFolderPlus size={18} stroke={1.75} />
       {text}
     </button>
@@ -51,14 +53,14 @@ export function Collect() {
             </>
           ) : (
             <>
-              <h2>Choose your music folder</h2>
+              <h2>Choose your music</h2>
               <p>Musicky listens to each MP3 file. It finds the beats, the drops, and the tracks that sound similar. Your files do not change.</p>
-              {add('Choose a folder', true)}
+              {add('Choose folders', true)}
             </>
           )}
           <LastJob />
         </div>
-        {browser}
+        {dialog}
       </>
     );
   }
@@ -69,10 +71,10 @@ export function Collect() {
         <div className="row collect-head">
           <h2 id="folders-title">Your music</h2>
           <span className="push" />
-          {add('Add a folder', false)}
+          {add('Add music', false)}
           {fresh && fresh.files > 0 && (
-            <button className="go" disabled={busy} title={fresh.folders.map((folder) => `${folder.name}: ${folder.files}`).join('\n')} onClick={() => void attempt(() => api.startJob('analyze', fresh.folders.map((folder) => folder.path)))}>
-              Analyze {count(fresh.files, 'new file')}
+            <button className="go" disabled={busy} title={fresh.folders.map((folder) => `${folder.name}: ${folder.files}`).join('\n')} onClick={() => setAdding(chooseAll(fresh))}>
+              Add {count(fresh.files, 'new file')}
             </button>
           )}
         </div>
@@ -87,12 +89,13 @@ export function Collect() {
         </section>
         <section className="stack" aria-labelledby="problems-title">
           <h3 id="problems-title">For you to do</h3>
+          <OldAnalyses />
           <Problems />
           <GridLine onOpen={() => setGrids(true)} />
         </section>
         {!asks && internet}
       </div>
-      {browser}
+      {dialog}
     </div>
   );
 }
@@ -111,6 +114,8 @@ function useNewFiles() {
   return fresh;
 }
 
+const chooseAll = ({ folders }: NewFiles) => folders.reduce((choice, { path }) => choose(choice, path, true), NO_FOLDERS);
+
 const NAMED = 3;
 
 function describeNew({ files, folders }: NewFiles): string {
@@ -122,7 +127,7 @@ function describeNew({ files, folders }: NewFiles): string {
 
 const CLOSED = 'musicky.collect.closed';
 /** The end of these jobs tells which files have a problem. The end of the others is only a short message. */
-const hasReport = ({ job, failed }: JobStatus) => failed || job === 'analyze';
+const hasReport = ({ job, failed }: JobStatus) => failed || job === 'analyze' || job === 'repair';
 
 /** The job that runs now, or its report until the person closes it. */
 function LastJob() {

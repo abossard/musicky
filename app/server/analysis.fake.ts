@@ -6,7 +6,8 @@ const [stateFile, mode] = process.argv.slice(2);
 if (mode === 'broken') process.exit(1);
 
 const starts = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, 'utf8')).starts + 1 : 1;
-writeFileSync(stateFile, JSON.stringify({ starts, pid: process.pid }));
+const remember = (asked: object) => writeFileSync(stateFile, JSON.stringify({ starts, pid: process.pid, asked }));
+remember({});
 
 const probe = {
   id: 'r02-p001', track: 'a1', title: 'Artist - Song', theory: 'grid', question: 'ab', prompt: 'Which one has the accent on bar 1?',
@@ -34,7 +35,7 @@ const routes: Partial<Record<string, (body: { answer: string; job: string }) => 
   'GET /round': () => ({ round: 2, theories: [], probes: [probe], progress: { answered: 0, total: 1 } }),
   'GET /report': () => report,
   'GET /job': () => job,
-  'POST /job': (body) => (run(body.job), job),
+  'POST /job': (body) => (remember(body), run(body.job), job),
   'POST /job/stop': () => (job = { ...job, running: false, message: 'Stopped' }),
   'POST /wave': () => null,
   'POST /answers/r02-p001': (body) => void (probe.answer = body.answer),

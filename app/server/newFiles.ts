@@ -1,12 +1,18 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
-import type { NewFiles } from '../core/types';
+import { chosenBy } from '../core/folderChoice';
+import type { FolderChoice, NewFiles } from '../core/types';
 
 const isIn = (path: string, folder: string) => path.startsWith(`${folder}/`);
 /** macOS can write a letter with an accent in two ways. */
 const sameLetters = (path: string) => path.normalize('NFC');
 const readJson = <T>(path: string, instead: T): Promise<T> => readFile(path, 'utf8').then((text) => JSON.parse(text) as T, () => instead);
+
+/** This folder of the home belongs to the programs, and macOS asks the person about most folders in it. The person can choose a folder inside it. */
+export const PROGRAMS = join(homedir(), 'Library');
+/** The home folder, the folders around it, a full disk, and the folder of the programs: too many files to look at all of them without a wish of the person. */
+export const isLarge = (folder: string, home = homedir()) => folder === home || isIn(home, folder) || dirname(folder) === '/' || folder === PROGRAMS;
 
 /**
  * The folders where new music can be: each folder with a track. When two or more folders in one folder have tracks, all of this
@@ -20,8 +26,7 @@ export function musicFolders(tracks: string[], home = homedir()): string[] {
       inside.set(around, (inside.get(around) ?? new Set()).add(folder));
     }
   }
-  const isLarge = (folder: string) => folder === home || isIn(home, folder) || dirname(folder) === '/';
-  const shared = [...inside].filter(([folder, folders]) => folders.size > 1 && !isLarge(folder)).map(([folder]) => folder);
+  const shared = [...inside].filter(([folder, folders]) => folders.size > 1 && !isLarge(folder, home)).map(([folder]) => folder);
   const all = [...new Set([...shared, ...tracks.map(dirname)])];
   return all.filter((folder) => !all.some((other) => isIn(folder, other)));
 }
@@ -34,22 +39,68 @@ const trackPaths = async (analysisDir: string) => {
 /** The folder where the person has the music. The choice of a new folder starts there. */
 export const mainFolder = async (analysisDir: string): Promise<string | undefined> => musicFolders((await trackPaths(analysisDir)).paths)[0];
 
-/** The MP3 files beside the known tracks that have no analysis. A second copy of a track is not new: the analysis left a note about it. This only lists. */
-export async function findNewFiles(analysisDir: string): Promise<NewFiles> {
+type IsKnown = (path: string) => boolean;
+
+/** A track of the library is known, and so is a second copy of it: the analysis left a note about it. */
+export async function knownFiles(analysisDir: string): Promise<IsKnown> {
   const { ids, paths } = await trackPaths(analysisDir);
   const notes = await readJson<Record<string, [size: number, modified: number, sha256: string]>>(join(analysisDir, 'files.json'), {});
   const copies = Object.entries(notes).filter(([, [, , sha256]]) => ids.has(sha256.slice(0, 16))).map(([path]) => path);
   const known = new Set([...paths, ...copies].map(sameLetters));
+  return (path) => known.has(sameLetters(path));
+}
 
-  const found = new Map<string, NewFiles['folders'][number]>();
-  for (const root of musicFolders(paths)) {
-    const entries = await readdir(root, { recursive: true, withFileTypes: true }).catch(() => []);
-    for (const { name, parentPath: path } of entries) {
-      if (!/\.mp3$/i.test(name) || name.startsWith('.') || known.has(sameLetters(join(path, name)))) continue;
-      const folder = found.get(path) ?? { name: relative(root, path) || basename(root), path, files: 0 };
-      folder.files++;
-      found.set(path, folder);
-    }
+/** The MP3 files directly in one folder. */
+interface FolderFiles {
+  path: string;
+  mp3s: number;
+  /** The ones that Musicky does not know yet. */
+  fresh: number;
+  isLocked: boolean;
+}
+
+const AT_ONCE = 64;
+
+/**
+ * Looks into a folder and the folders inside it, the near ones first. This only lists. It opens no file and follows no link.
+ * After the signal it reads no more folders, so `all` is false when some are left. It always reads the first folder.
+ */
+export async function lookThrough(root: string, isKnown: IsKnown, signal?: AbortSignal, enters: (folder: string) => boolean = () => true): Promise<{ folders: FolderFiles[]; all: boolean }> {
+  const place = await realpath(root).catch(() => root);
+  const found: FolderFiles[] = [];
+  async function look(path: string): Promise<string[]> {
+    const entries = await readdir(path, { withFileTypes: true }).catch(() => null);
+    const shown = (entries ?? []).filter(({ name }) => !name.startsWith('.'));
+    const mp3s = shown.filter((entry) => /\.mp3$/i.test(entry.name) && !entry.isDirectory());
+    const fresh = mp3s.filter(({ name }) => !isKnown(join(place, relative(root, path), name)));
+    found.push({ path, mp3s: mp3s.length, fresh: fresh.length, isLocked: !entries });
+    return shown.filter((entry) => entry.isDirectory()).map(({ name }) => join(path, name)).filter((folder) => folder !== PROGRAMS && enters(folder));
   }
-  return { files: [...found.values()].reduce((sum, folder) => sum + folder.files, 0), folders: [...found.values()].sort((a, b) => b.name.localeCompare(a.name, 'en', { numeric: true })) };
+  let open = [root];
+  do {
+    const inside = await Promise.all(open.slice(0, AT_ONCE).map(look));
+    open = [...open.slice(AT_ONCE), ...inside.flat()];
+  } while (open.length && !signal?.aborted);
+  return { folders: found, all: !open.length };
+}
+
+/** The new files beside the known tracks. */
+export async function findNewFiles(analysisDir: string): Promise<NewFiles> {
+  const isKnown = await knownFiles(analysisDir);
+  const roots = musicFolders((await trackPaths(analysisDir)).paths);
+  const found = await Promise.all(roots.map(async (root) => {
+    const { folders } = await lookThrough(root, isKnown);
+    return folders.filter(({ fresh }) => fresh).map(({ path, fresh }) => ({ name: relative(root, path) || basename(root), path, files: fresh }));
+  }));
+  const folders = found.flat().sort((a, b) => b.name.localeCompare(a.name, 'en', { numeric: true }));
+  return { files: folders.reduce((sum, folder) => sum + folder.files, 0), folders };
+}
+
+/** For each folder that the person chose: the folders with new files in it, and how many. What the person took out is not there. */
+export async function newFilesIn(analysisDir: string, choice: FolderChoice, signal?: AbortSignal): Promise<{ chosen: string; places: { path: string; files: number }[] }[]> {
+  const isKnown = await knownFiles(analysisDir);
+  return Promise.all(choice.folders.map(async (chosen) => {
+    const { folders } = await lookThrough(chosen, isKnown, signal, (folder) => chosenBy(choice, folder) === chosen);
+    return { chosen, places: folders.filter(({ fresh }) => fresh).map(({ path, fresh }) => ({ path, files: fresh })) };
+  }));
 }

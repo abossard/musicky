@@ -49,13 +49,16 @@ const count = (track: Track, label: Label) => track.sections.filter((s) => s.lab
 test.skipIf(noRealMusic())('the first import knows all about the tracks', async () => {
   const files = await prepareLibrary(join(FOLDER, 'first'));
   const { library, sent } = open(files);
-  await library.refresh();
-  const { tracks, groups, coverage, version } = library.read();
   const index = Object.keys(await readJson(files.analysisDir, 'index.json'));
+  await writeFile(join(files.analysisDir, 'old.json'), JSON.stringify([index[1]]));
+  await writeFile(join(files.analysisDir, 'speed.json'), JSON.stringify({ seconds: 35.4 }));
+  await library.refresh();
+  const { tracks, groups, coverage, secondsForTrack, version } = library.read();
   const answers = new Set(Object.values<{ track: string }>(await readJson(files.analysisDir, 'rounds/answers.json')).map((a) => a.track));
 
   expect(sent).toEqual([{ type: 'library', version }]);
   expect(tracks.map((t) => t.id).toSorted()).toEqual(index.toSorted());
+  expect([tracks.filter((t) => t.old).map((t) => t.id), secondsForTrack]).toEqual([[index[1]], 35.4]);
   expect(groups).toEqual((await readJson(files.analysisDir, 'map.json')).groups);
   const inVirtualDj = tracks.filter((t) => t.inVirtualDj);
   expect(coverage).toMatchObject({ tracks: index.length, missing: 0, candidates: { allin1: index.length }, withKey: index.length, withEnergy: index.length, inVirtualDj: inVirtualDj.length, withAnswers: answers.size, withWave: index.length });

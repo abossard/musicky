@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile, readdir, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { Grid, TrackId } from '../core/types';
+import { OLD_FILE } from './analysis';
 import { nameFolders, type Surroundings } from './composeLibrary';
 import type { Config } from './config';
 import { isOnlyInCloud } from './files';
@@ -29,7 +30,7 @@ export interface TrackFile {
 
 /** The files that the library comes from. This module only reads. */
 export interface LibrarySources {
-  /** Changes when the index, the map, the answers or the VirtualDJ collection change. */
+  /** Changes when the index, the map, the answers, the list of old analyses or the VirtualDJ collection change. */
   state(): Promise<string>;
   /** The tracks of the index, one for each file. Without a readable index, the `known` tracks stay. */
   files(known: Map<TrackId, { path: string; stamp: string }>): Promise<TrackFile[]>;
@@ -73,6 +74,7 @@ export function createLibrarySources(config: Config, readers = { readMp3Info, re
   const indexFile = inAnalysis('index.json');
   const mapFile = inAnalysis('map.json');
   const answersFile = inAnalysis('rounds', 'answers.json');
+  const oldFile = inAnalysis(OLD_FILE);
   const collectionFile = join(config.virtualDjDir, 'database.xml');
   const rawFile = (id: TrackId) => inAnalysis(`${id}.json`);
   const finalFile = (id: TrackId) => inAnalysis('final', `${id}.json`);
@@ -107,7 +109,7 @@ export function createLibrarySources(config: Config, readers = { readMp3Info, re
   }
 
   return {
-    state: async () => String(await Promise.all([indexFile, mapFile, answersFile, collectionFile].map((file) => stampOf(file)))),
+    state: async () => String(await Promise.all([indexFile, mapFile, answersFile, oldFile, collectionFile].map((file) => stampOf(file)))),
 
     async files(known) {
       const index = await parseFile<Record<TrackId, { path: string }>>(indexFile).catch(() => Object.fromEntries(known));
@@ -156,6 +158,8 @@ export function createLibrarySources(config: Config, readers = { readMp3Info, re
         map: await parseFile<Surroundings['map']>(mapFile).catch(() => ({ tracks: {}, groups: [] })),
         answers: countEach(Object.values(answers).map((a) => a.track)),
         candidates: await candidates(),
+        old: new Set(await parseFile<TrackId[]>(oldFile).catch(() => [])),
+        secondsForTrack: await parseFile<{ seconds: number }>(inAnalysis('speed.json')).then(({ seconds }) => seconds, () => null),
         songs: new Map(files.flatMap((f) => { const song = songs.get(f.realPath); return song ? [[f.id, song]] : []; })),
       };
     },

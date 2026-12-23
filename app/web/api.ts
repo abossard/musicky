@@ -10,11 +10,12 @@ export class ApiError extends Error {
 export const NO_ANSWER = 0;
 export const noAnswer = () => new ApiError(NO_ANSWER, 'Musicky does not answer. Make sure that it runs on this computer.');
 
-async function call<R>(method: string, path: string, body?: unknown): Promise<R> {
+async function call<R>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<R> {
   const [response, text] = await fetch(`/api${path}`, {
     method,
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
   })
     .then(async (answer) => [answer, await answer.text()] as const)
     .catch(() => {
@@ -58,10 +59,12 @@ export const api = {
   answer: (probe: string, answer: string) => post<void>(`/check/answers/${probe}`, { answer }),
   accuracy: () => get<T.Accuracy>('/check/accuracy'),
 
-  startJob: (job: T.JobName, folders?: string[]) => post<T.JobStatus>('/jobs', { job, folders }),
+  startJob: (job: T.JobName, work?: T.JobWork) => post<T.JobStatus>('/jobs', { job, ...work }),
   makeWave: (id: T.TrackId) => post<void>(`/tracks/${id}/wave`),
   stopJob: () => post<T.JobStatus>('/jobs/stop'),
   newFiles: () => get<T.NewFiles>('/folders/new'),
+  /** How many new files each chosen folder has. */
+  countNew: (choice: T.FolderChoice, signal: AbortSignal) => call<Record<string, number>>('POST', '/folders/count', choice, signal),
   folders: (path?: string) => get<T.FolderListing>(`/folders${path ? `?path=${encodeURIComponent(path)}` : ''}`),
 };
 

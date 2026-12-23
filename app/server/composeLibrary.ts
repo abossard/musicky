@@ -14,6 +14,9 @@ export interface Surroundings {
   answers: Map<TrackId, number>;
   /** The tracks that each Candidate analysed. */
   candidates: Map<string, Set<TrackId>>;
+  /** The tracks with an old analysis that has errors. */
+  old: Set<TrackId>;
+  secondsForTrack: number | null;
   songs: Map<TrackId, VirtualDjSong>;
 }
 
@@ -42,12 +45,14 @@ export function composeLibrary(files: KnownFile[], around: Surroundings): Omit<L
       wave,
       sources: [...around.candidates.keys()].filter((name) => around.candidates.get(name)!.has(row.id)),
       missing,
+      old: around.old.has(row.id) || undefined,
     };
   });
   const count = (has: (track: Track) => boolean) => tracks.filter(has).length;
   return {
     tracks,
     groups: around.map.groups,
+    secondsForTrack: around.secondsForTrack,
     coverage: {
       tracks: tracks.length,
       missing: count((t) => t.missing),
