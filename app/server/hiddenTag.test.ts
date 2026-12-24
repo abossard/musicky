@@ -35,6 +35,12 @@ test.each<[string, TrackEdit | undefined, object]>([
   expect(sameKnowledge(make(edit, 'later'), read)).toBe(true);
 });
 
+test('the tag has the sound of the file it is written for, and this alone needs no new write', () => {
+  const tag = makeHiddenTag({ source: { ...TRACK, sound: 'aaaa' }, final: FINAL, events: EVENTS, track: TRACK, edit: undefined, links: LINKS, phase: 'peak' }, 'now');
+  expect(unpackHiddenTag(packHiddenTag(tag))!.sound).toBe('aaaa');
+  expect(sameKnowledge(tag, make())).toBe(true);
+});
+
 test('a tag of version 1 with a sound group stays readable, and it needs no new write', () => {
   const read = unpackHiddenTag(gzipSync(JSON.stringify({ ...make(), musicky: 1, from: undefined, links: undefined, group: 'Dark' })));
   expect(read).toMatchObject({ musicky: 3, links: [], sections: TRACK.sections });

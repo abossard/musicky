@@ -3,6 +3,7 @@ import { readFile, readdir, realpath, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { Grid, TrackId } from '../core/types';
 import { OLD_FILE } from './analysis';
+import { audioHash } from './audioHash';
 import { nameFolders, type Surroundings } from './composeLibrary';
 import type { Config } from './config';
 import { isOnlyInCloud } from './files';
@@ -40,7 +41,7 @@ export interface LibrarySources {
 }
 
 /** Change this number when the import makes different rows from the same files. */
-const IMPORT_RULES = '10';
+const IMPORT_RULES = '11';
 
 /** Python writes NaN for a bar without a value. That is not JSON. The same word in a text, such as a title, stays. */
 const PYTHON_NUMBERS = /"(?:[^"\\]|\\.)*"|(?<=[[:,]\s*)(?:NaN|-?Infinity)(?=\s*[,\]}])/g;
@@ -79,6 +80,16 @@ export function createLibrarySources(config: Config, readers = { readMp3Info, re
   const rawFile = (id: TrackId) => inAnalysis(`${id}.json`);
   const finalFile = (id: TrackId) => inAnalysis('final', `${id}.json`);
   const waves = (id: TrackId) => waveFile(config.analysisDir, id);
+
+  /** The sound needs the whole file, and the files of a library have many gigabytes. So only four are in memory at a time. */
+  const reading: Promise<unknown>[] = Array(4).fill(Promise.resolve());
+  let turn = 0;
+  function soundOf(path: string): Promise<string | undefined> {
+    const at = turn++ % reading.length;
+    const sound = reading[at].then(() => readFile(path)).then((bytes) => audioHash(bytes).slice(0, 16), () => undefined);
+    reading[at] = sound;
+    return sound;
+  }
 
   /** Reading the collection takes time, so it stays in memory until the file changes. While VirtualDJ writes the file, the last good songs stay. */
   let collection = { stamp: null as string | null, songs: new Map<string, VirtualDjSong>() };
@@ -125,7 +136,9 @@ export function createLibrarySources(config: Config, readers = { readMp3Info, re
           const fresh = [IMPORT_RULES, analysis ?? oldAnalysis, mp3 ?? oldMp3].join(' ');
           const isAway = mp3 == null;
           // An import without the MP3 file gets its own stamp, so Musicky reads the tag when the file is there again. Without a new analysis, the last import stays.
-          const stamp = isAway && last && (analysis ?? oldAnalysis) === oldAnalysis ? last : (inCloud || isAway) && fresh !== last ? `${fresh} without-file` : fresh;
+          // It also stays for a file in the cloud that did not change, when only the import rules are new.
+          const isKept = last && (analysis ?? oldAnalysis) === oldAnalysis && (isAway || (inCloud && mp3 === oldMp3));
+          const stamp = isKept ? last : (inCloud || isAway) && fresh !== last ? `${fresh} without-file` : fresh;
           return {
             id,
             path,
@@ -143,9 +156,14 @@ export function createLibrarySources(config: Config, readers = { readMp3Info, re
       const file = basename(path);
       try {
         const [raw, final] = await Promise.all([parseFile<RawFile>(rawFile(id)), parseFile<FinalFile>(finalFile(id))]);
-        const tag = missing || inCloud ? null : await readers.readMp3Info(path).catch(() => null);
+        const isAway = missing || inCloud;
+        const tag = isAway ? null : await readers.readMp3Info(path).catch(() => null);
+        const sound = isAway ? undefined : await soundOf(path);
         const grid = gridOfAnalysis(final.grid, await kicksAfterBeats(waves(id)));
-        return importTrack(id, file, raw, final, grid, await levelsOf(raw, grid, waves(id)), tag);
+        const { row, detail } = importTrack(id, file, raw, final, grid, await levelsOf(raw, grid, waves(id)), tag);
+        // A new edit of a track can have its hidden tag. What is in this tag belongs to the other track.
+        const isOfOtherSound = detail.hiddenTag?.sound != null && detail.hiddenTag.sound !== sound;
+        return { row: { ...row, sound }, detail: isOfOtherSound ? { ...detail, hiddenTag: null } : detail };
       } catch (error) {
         console.warn(`The analysis of "${file}" cannot be read. ${(error as Error).message}`);
         return null;

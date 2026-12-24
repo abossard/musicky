@@ -4,13 +4,13 @@ import type { Track } from '../../../core/types';
 import { playOrStop } from '../../playOrStop';
 import { useStore } from '../../store';
 import { m } from '../../words';
-import { sameSongs, songLine } from './summary';
+import { duplicatesOf, songLine } from './summary';
 
 /** Things that only the person can put in order. */
 export function Problems() {
   const tracks = useStore((s) => s.library.tracks);
   const missing = useMemo(() => tracks.filter((t) => t.missing), [tracks]);
-  const same = useMemo(() => sameSongs(tracks), [tracks]);
+  const same = useMemo(() => duplicatesOf(tracks), [tracks]);
   if (!missing.length && !same.length) return <p className="dim">{m.collect_no_problems()}</p>;
   return (
     <div>

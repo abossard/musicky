@@ -47,7 +47,13 @@ test('the plan says what the person changed, the write puts it into the files an
   answers[0].resolve();
   await expect.poll(() => asked).toBe(2);
   await expect(isChecking).toHaveAttribute('aria-busy', 'true');
+  // The question before the export says that its number is not final.
+  await page.getByRole('button', { name: /^Export \d+ tracks$/ }).click();
+  const confirm = page.getByRole('dialog');
+  await expect(confirm).toContainText('Checking changes');
   answers[1].resolve();
+  await expect(confirm).not.toContainText('Checking changes');
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
   await expect(isChecking).toHaveAttribute('aria-busy', 'false');
   await page.unroute('**/api/sessions/*/export');
 

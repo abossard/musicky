@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Said } from '../core/said';
 import { applyToPerson, difference, replay, type PersonChange } from '../core/person';
 import { said } from '../core/said';
-import { apply, describe, EMPTY_SESSION } from '../core/session';
+import { apply, describe, EMPTY_SESSION, routeOf } from '../core/session';
 import type { Action, Changed, PersonLayer, Session, SessionInfo, SessionState, Snapshot } from '../core/types';
 import { isAction, isConsistent } from './actions';
 import type { Database } from './database';
@@ -46,10 +46,12 @@ interface Step {
  * also not after undo. So an old number always shows that the browser does not know the newest state.
  */
 export function createSessions(db: Database): Sessions {
-  const infos = `SELECT s.id, s.name, s.updated, s.step, json_array_length(p.state, '$.set') AS tracks
+  type Row = Omit<SessionInfo, 'tracks'> & { step: number; state: string };
+  const infos = `SELECT s.id, s.name, s.updated, s.step, p.state
     FROM sessions s JOIN steps p ON p.session = s.id AND p.step = s.step`;
-  const allInfos = db.prepare<[], SessionInfo & { step: number }>(`${infos} ORDER BY s.updated DESC, s.id DESC`);
-  const oneInfo = db.prepare<[number], SessionInfo & { step: number }>(`${infos} WHERE s.id = ?`);
+  const allInfos = db.prepare<[], Row>(`${infos} ORDER BY s.updated DESC, s.id DESC`);
+  const oneInfo = db.prepare<[number], Row>(`${infos} WHERE s.id = ?`);
+  const counted = ({ state, ...row }: Row) => ({ ...row, tracks: routeOf((JSON.parse(state) as SessionState).set).length });
   const stepAt = db.prepare<[number, number], Step>('SELECT step, label, state, person FROM steps WHERE session = ? AND step = ?');
   const stepBefore = db.prepare<[number, number], Step>('SELECT step, label, state, person FROM steps WHERE session = ? AND step < ? ORDER BY step DESC LIMIT 1');
   const stepAfter = db.prepare<[number, number], Step>('SELECT step, label, state, person FROM steps WHERE session = ? AND step > ? ORDER BY step LIMIT 1');
@@ -61,7 +63,7 @@ export function createSessions(db: Database): Sessions {
   function info(id: number) {
     const row = oneInfo.get(id);
     if (!row) throw new UserError(said('server_session_not_found'), 404);
-    return row;
+    return counted(row);
   }
 
   const stateOf = (id: number): SessionState => JSON.parse(stepAt.get(id, info(id).step)!.state);
@@ -106,7 +108,7 @@ export function createSessions(db: Database): Sessions {
   }
 
   return {
-    list: () => allInfos.all().map(({ id, name, tracks, updated }) => ({ id, name, tracks, updated })),
+    list: () => allInfos.all().map(counted).map(({ id, name, tracks, updated }) => ({ id, name, tracks, updated })),
     get,
     create: db.transaction((name: string, copyOf?: number) => {
       const state = copyOf === undefined ? EMPTY_SESSION : stateOf(copyOf);

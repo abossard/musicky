@@ -70,6 +70,34 @@ test('answer the questions with the keys, hear each one, and go back to change a
   await expect(step(page, 'Build')).toHaveAttribute('aria-current', 'true');
 });
 
+test('a different answer that comes fast changes the answer before, and is not lost', async ({ page, request }) => {
+  const { tracks } = await libraryOf(request);
+  const answers = await fakeRound(page, tracks);
+  await page.clock.install({ time: 0 });
+  await page.goto('/#check');
+  const place = page.getByText(/^Question \d of 3$/);
+  await expect(place).toHaveText('Question 1 of 3');
+  await page.clock.pauseAt(3_600_000);
+
+  await page.clock.runFor(400);
+  await page.keyboard.press('y');
+  await page.clock.runFor(450);
+  await expect(place).toHaveText('Question 2 of 3');
+  await page.keyboard.press('n');
+  await expect(place).toHaveText('Question 1 of 3');
+  await expect.poll(() => answers).toEqual(['p0 yes', 'p0 no']);
+  await page.clock.runFor(450);
+  await expect(place).toHaveText('Question 2 of 3');
+
+  // The same, before the screen goes on: the names stay until the person selects one.
+  await page.clock.runFor(400);
+  await page.keyboard.press('y');
+  await page.keyboard.press('n');
+  await page.clock.runFor(1000);
+  await expect(page.getByRole('heading', { name: 'Which section is it?' })).toBeVisible();
+  await expect(place).toHaveText('Question 2 of 3');
+});
+
 test('a question is about the analysis, also when the person changed the beat grid', async ({ page, request }) => {
   const { tracks } = await libraryOf(request);
   const answers = await fakeRound(page, tracks);

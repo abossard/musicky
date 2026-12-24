@@ -73,16 +73,17 @@ export function createLibrary(db: Database, config: Config, events: Events, sour
   /** Copies the changed files into the database. A track that cannot be read keeps its last good row. */
   async function importFiles(files: TrackFile[], known: ReturnType<typeof rowsById>) {
     const changed = files.filter((f) => f.stamp !== known.get(f.id)?.stamp || f.path !== known.get(f.id)?.path);
+    const inIndex = new Set(files.map((f) => f.id));
     for (let i = 0; i < changed.length; i += BATCH) {
       const batch = changed.slice(i, i + BATCH);
       const rows = await Promise.all(batch.map(importFile));
       db.transaction(() => rows.forEach((row) => row && putRow.run(row.values)))();
-      const news = foreignTags.learn(rows.flatMap((row, at) => (row?.tag ? [{ track: batch[at].id, tag: row.tag }] : [])));
+      // A tag that names a different track of this library belongs to that track, also when the sound is the same.
+      const news = foreignTags.learn(rows.flatMap((row, at) => (row?.tag && (row.tag.id === batch[at].id || !inIndex.has(row.tag.id)) ? [{ track: batch[at].id, tag: row.tag }] : [])));
       const tagsBefore = (id: TrackId) => (known.has(id) ? (JSON.parse(known.get(id)!.row) as TrackRow).tags.map(composedWord) : []);
       const words = fileWords.learn(rows.flatMap((row, at) => (row ? [{ track: batch[at].id, tags: row.tags, before: tagsBefore(batch[at].id) }] : [])));
       for (const one of [news, words]) if (one) events.send({ type: 'person', ...one });
     }
-    const inIndex = new Set(files.map((f) => f.id));
     db.transaction(() => [...known.keys()].forEach((id) => inIndex.has(id) || dropRow.run(id)))();
   }
 

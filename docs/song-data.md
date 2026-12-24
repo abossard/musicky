@@ -45,7 +45,7 @@ The raw analysis in `../<id>.json` has more. Its `bars.levels` has one value for
 
 ## The hidden tag
 
-An MP3 file that Export wrote has an ID3 frame `GEOB` with the name `Musicky`. It holds compressed JSON (gzip) with the corrected grid, the corrected sections, the events and the energy. `musicky` is its version, now 2. The type is `HiddenTag` in `app/core/types.ts`.
+An MP3 file that Export wrote has an ID3 frame `GEOB` with the name `Musicky`. It holds compressed JSON (gzip) with the corrected grid, the corrected sections, the events and the energy. `sound` is the start of the `song.audio` number of the file that the tag was written for (see below). A file with a different sound is a different track. `musicky` is its version, now 3. The type is `HiddenTag` in `app/core/types.ts`.
 
 ## Correction tracks
 

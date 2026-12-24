@@ -1,12 +1,14 @@
-import { mkdir, readFile, rename, rm, truncate, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, stat, truncate, utimes, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import Fastify from 'fastify';
 import { afterAll, expect, onTestFinished, test } from 'vitest';
 import type { Label, ServerEvent, Track } from '../core/types';
 import { noRealMusic, prepareLibrary, type TestLibrary } from '../test/fixtures/real-library';
+import { audioHash } from './audioHash';
 import { nameFolders } from './composeLibrary';
 import { openDatabase } from './database';
 import { hashOf } from './files';
+import { makeHiddenTag } from './hiddenTag';
 import { parseTag, tagLength } from './id3';
 import { createLibrary, registerLibrary } from './library';
 import { previewMp3, replaceTag } from './mp3';
@@ -78,6 +80,7 @@ test.skipIf(noRealMusic())('the first import knows all about the tracks', async 
   expect(track.sections.map((s) => [s.label, s.start, s.confidence])).toEqual(sections.map((s: { label: string; start_bar: number; confidence: number }) => [s.label, s.start_bar, s.confidence === 50 ? null : s.confidence]));
   expect(track.sections.at(-1)!.end).toBe(track.bars);
   expect(track.grid.bpm).toBe(grid.bpm);
+  expect(track.sound).toBe(audioHash(await readFile(library.pathOf(track.id))).slice(0, 16));
   for (const lane of ['loud', 'vocal', 'instruments', 'bass', 'kick'] as const) expect(track[lane]).toMatch(new RegExp(`^\\d{${track.bars}}$`));
 
   const detail = library.track(track.id);
@@ -90,11 +93,11 @@ test.skipIf(noRealMusic())('the first import knows all about the tracks', async 
 type Change = (files: TestLibrary, track: Track, path: string) => Promise<unknown>;
 const changeJson = async (path: string, change: (content: never) => unknown) => writeFile(path, JSON.stringify(change((await readJson(path)) as never)));
 const changes: [string, Change, (before: Track) => object | null][] = [
-  ['the MP3 file is gone, and Musicky still knows its tag', (_, __, path) => rm(path), ({ artist, energy, tags }) => ({ missing: true, artist, energy, tags })],
-  ['the MP3 file has no tag, and its name gives the title', async (_, __, path) => {
+  ['the MP3 file is gone, and Musicky still knows its tag', (_, __, path) => rm(path), ({ artist, energy, tags }) => ({ missing: true, artist, energy, tags, sound: undefined })],
+  ['the MP3 file has no tag, its name gives the title, and its sound is the same', async (_, __, path) => {
     const file = await readFile(path);
     await writeFile(path, file.subarray(tagLength(file)));
-  }, ({ file }) => ({ missing: false, energy: null, artist: readFileName(file).artist, title: readFileName(file).title })],
+  }, ({ file, sound }) => ({ missing: false, energy: null, artist: readFileName(file).artist, title: readFileName(file).title, sound })],
   ['the person answers one more question', ({ analysisDir }, { id }) => changeJson(join(analysisDir, 'rounds/answers.json'), (all: Record<string, object>) => ({ ...all, last: { ...Object.values(all)[0], track: id } })), ({ answers }) => ({ answers: answers + 1 })],
   ['the map is gone', ({ analysisDir }) => rm(join(analysisDir, 'map.json')), () => ({ x: null, y: null })],
   ['VirtualDJ is gone', ({ virtualDjDir }) => rm(virtualDjDir, { recursive: true }), () => ({ inVirtualDj: false, cues: 0 })],
@@ -138,7 +141,7 @@ const changes: [string, Change, (before: Track) => object | null][] = [
   ['the MP3 file is only in the cloud, and its name gives the title', async (_, __, path) => {
     await writeFile(path, '');
     await truncate(path, 1_000_000);
-  }, ({ file }) => ({ missing: false, energy: null, title: readFileName(file).title })],
+  }, ({ file }) => ({ missing: false, energy: null, title: readFileName(file).title, sound: undefined })],
   ['the index is gone, and the last known tracks stay', ({ analysisDir }) => rm(join(analysisDir, 'index.json')), ({ bars }) => ({ bars })],
 ];
 
@@ -178,11 +181,63 @@ test.skipIf(noRealMusic())('a new version that starts without the music drive ke
   for (const path of paths) await rename(path, `${path}.away`);
   const second = open(files);
   await second.library.refresh();
-  expect(second.library.read().tracks).toEqual(tracks.map((t) => ({ ...t, missing: true })));
+  expect(second.library.read().tracks).toEqual(tracks.map((t) => ({ ...t, missing: true, sound: undefined })));
   for (const path of paths) await rename(`${path}.away`, path);
   await second.library.refresh();
   expect(second.library.read().tracks).toEqual(tracks);
   expect(second.db.prepare("SELECT count(*) AS old FROM tracks WHERE stamp LIKE '1 %'").get()).toEqual({ old: 0 });
+});
+
+test.skipIf(noRealMusic())('new import rules keep what Musicky knows about a file that is only in the cloud', async () => {
+  const files = await prepareLibrary(join(FOLDER, 'rules-cloud'));
+  const first = open(files);
+  await first.library.refresh();
+  const path = first.library.pathOf(first.library.read().tracks[0].id);
+  await utimes(path, 1000, 1000);
+  await first.library.refresh();
+  const [before] = first.library.read().tracks;
+  first.db.prepare("UPDATE tracks SET stamp = '1' || substr(stamp, instr(stamp, ' '))").run();
+  const { size } = await stat(path);
+  await truncate(path, 0);
+  await truncate(path, size);
+  await utimes(path, 1000, 1000);
+  const second = open(files);
+  await second.library.refresh();
+  expect(second.library.read().tracks[0]).toEqual({ ...before, sound: undefined });
+});
+
+test.skipIf(noRealMusic()).each<[string, boolean]>([
+  ['the same sound', true],
+  ['a different sound', false],
+])('a hidden tag that was written for %s belongs to the track: %s', async (name, isSame) => {
+  const files = await prepareLibrary(join(FOLDER, name.replace(/\W+/g, '-')));
+  const { library } = open(files);
+  await library.refresh();
+  const track = library.read().tracks[0];
+  const path = library.pathOf(track.id);
+  const hidden = makeHiddenTag({ source: { ...track, sound: isSame ? track.sound : 'other' }, final: { bars: { energy: [], ramp: [] } }, events: [], track, edit: undefined, links: [], phase: '' }, 'now');
+  const { before, after } = await previewMp3(path, { hidden });
+  await replaceTag(path, hashOf(before), after);
+  await library.refresh();
+  expect(library.track(track.id).hiddenTag != null).toBe(isSame);
+});
+
+test.skipIf(noRealMusic()).each<[string, boolean]>([
+  ['a different track of this library', false],
+  ['a track of a different library', true],
+])('the links in a hidden tag that names %s are offered: %s', async (name, isOffered) => {
+  const files = await prepareLibrary(join(FOLDER, name.replace(/\W+/g, '-')));
+  const { library, sent } = open(files);
+  await library.refresh();
+  const [track, other, to] = library.read().tracks;
+  const path = library.pathOf(track.id);
+  const link = { from: other.id, to: to.id, out: null, in: null, rating: 2 as const, note: '' };
+  const source = { ...track, id: isOffered ? 'feedfeedfeedfeed' : other.id };
+  const hidden = makeHiddenTag({ source, final: { bars: { energy: [], ramp: [] } }, events: [], track: source, edit: undefined, links: [link], phase: '' }, 'now');
+  const { before, after } = await previewMp3(path, { hidden });
+  await replaceTag(path, hashOf(before), after);
+  await library.refresh();
+  expect(sent.some((event) => event.type === 'person' && 'offers' in event.patch!)).toBe(isOffered);
 });
 
 test.skipIf(noRealMusic())('the library sees that another program changes a file', async () => {

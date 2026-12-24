@@ -1,6 +1,5 @@
 import { expect, test as base, type APIRequestContext, type Page } from '@playwright/test';
 import { said } from '../../core/said';
-import { songName } from '../../core/songs';
 import { padOf } from '../../core/tags';
 import type { Action, Library, OneAction, PersonLayer, Session, Track } from '../../core/types';
 import { noRealMusic } from '../fixtures/real-library';
@@ -38,7 +37,7 @@ export const libraryOf = async (request: APIRequestContext) => (await (await req
 /** Songs that a test can find by their title: no other track has this title or a longer one. */
 export function clearSongs(tracks: Track[]): Track[] {
   const isIn = (title: string, other: Track) => `${other.title} ${other.artist}`.toLowerCase().includes(title.toLowerCase());
-  return tracks.filter((t) => tracks.every((other) => other === t || (!isIn(t.title, other) && songName(other) !== songName(t))));
+  return tracks.filter((t) => tracks.every((other) => other === t || !isIn(t.title, other)));
 }
 /** A text as a pattern. */
 export const exactly = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

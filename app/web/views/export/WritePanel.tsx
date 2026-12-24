@@ -53,6 +53,7 @@ export function WritePanel({ summary, state }: WritePanelProps) {
           <div className="stack">
             <p>{describeWrite(summary)}</p>
             {blocked > 0 && <p className="dim">{m.export_blocked_stay({ count: blocked })}</p>}
+            {state.is === 'checking' && <p className="dim" role="status">{m.export_checking()}</p>}
             <div className="row">
               <button ref={firstInDialog} className="go" disabled={state.is !== 'planned' || !ready} onClick={start}>{label}</button>
               <button onClick={() => setAsking(false)}>{m.app_cancel()}</button>

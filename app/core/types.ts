@@ -92,6 +92,8 @@ export interface Track {
   /** Measured: the mean level over all pitches in the loudest third of the bars, in dB. Tracks with one more step of energy have about 3 dB more. */
   power?: number;
   duration: number;
+  /** The audio of the file without its tags, as one number. Missing when Musicky cannot read it: the file is away or only in the cloud. */
+  sound?: string;
   grid: Grid;
   bars: number;
   sections: Section[];
@@ -174,6 +176,8 @@ export interface HiddenTag {
   id: TrackId;
   analyzer: string | null;
   written: string;
+  /** `Track.sound` of the file that the tag was written for. A file with a different sound is a different track. Missing in an older tag. */
+  sound?: string;
   /** Who decided the beat grid and the sections. */
   from: { grid: 'analysis' | GridEdit['source']; sections: 'analysis' | 'person' };
   grid: Grid;

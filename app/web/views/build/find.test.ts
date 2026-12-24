@@ -3,7 +3,7 @@ import type { Track } from '../../../core/types';
 import { findSongs } from './find';
 
 const track = (id: string, artist: string, title: string, change: Partial<Track> = {}) => ({ id, artist, title, key: '8A', grid: { bpm: 124 }, tags: [], missing: false, ...change }) as unknown as Track;
-const tracks = [track('a', 'RÜFÜS DU SOL', 'Innerbloom'), track('b', 'Bloom', 'Lately'), track('c', 'Nobody', 'Bloom Again', { tags: ['vocal'] }), track('d', 'Gone', 'Bloom', { missing: true }), track('e', 'RÜFÜS DU SOL', 'Innerbloom')];
+const tracks = [track('a', 'RÜFÜS DU SOL', 'Innerbloom', { sound: 'bloom' }), track('b', 'Bloom', 'Lately'), track('c', 'Nobody', 'Bloom Again', { tags: ['vocal'] }), track('d', 'Gone', 'Bloom', { missing: true }), track('e', 'RÜFÜS DU SOL', 'Innerbloom', { sound: 'bloom' })];
 
 test.each([
   ['a title that starts with it goes before a name', 'bloom', '', 'cab'],

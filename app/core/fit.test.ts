@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { suggest } from './draft';
 import { describeFit, fit, keyRelation, tempoChange } from './fit';
 import { newLink } from './graph';
-import { songName, withoutCopies } from './songs';
+import { withoutCopies } from './songs';
 import type { Track } from './types';
 import { said, type Said } from './said';
 
@@ -69,26 +69,19 @@ describe('suggest', () => {
     ['a wrong energy', track('worse', { energy: 9 })],
   ])('%s comes later', (_, worse) => expect(names([worse, best])).toEqual(['best', 'worse']));
 
-  test('never the same song, a used song, or a missing file', () => {
-    const pool = [track('copy', { title: 'NOW!' }), track('gone', { missing: true }), track('used-copy', { title: 'Used' }), best, track('best-copy', { title: 'Best' })];
-    expect(names(pool, [track('used', { title: 'used' })])).toEqual(['best']);
+  test('never a copy of the track or of a used one, or a missing file, but a different version', () => {
+    const copy = (id: string, of: Track) => ({ ...of, id });
+    const [now, used, first] = [from, track('used'), best].map((t) => ({ ...t, sound: t.id }));
+    const pool = [copy('now-copy', now), track('gone', { missing: true }), copy('used-copy', used), first, copy('best-copy', first), track('remix', { title: 'best (Remix)', sound: 'best' })];
+    expect(suggest(now, pool, [used], 6, 9).map((s) => s.track.id)).toEqual(['best', 'remix']);
   });
 
   test('stops at the count', () => expect(names([best, track('second', { bpm: 125 }), track('third', { bpm: 126 })], [], 6, 2)).toEqual(['best', 'second']));
 });
 
-describe('songs and copies', () => {
-  test.each([
-    ['No Bad Vibes (Radio Edit)', 'Jazzy & Kilimanjaro', 'No Bad Vibes (Extended Mix)', 'Jazzy & Kilimanjaro ft Gyakie', true],
-    ['Faded [HNTR Remix]', 'ZHU', 'Faded', 'ZHU', true],
-    ['Faded', 'ZHU', 'Faded', 'Alan Walker', false],
-    ['(Intro)', 'Artist', '(Outro)', 'Artist', false],
-  ])('%s of %s and %s of %s: the same song is %s', (title, artist, otherTitle, otherArtist, same) => {
-    expect(songName(track('a', { title, artist })) === songName(track('b', { title: otherTitle, artist: otherArtist }))).toBe(same);
-  });
-
+describe('copies', () => {
   test('a file copy shows one time, and a track of the set always shows', () => {
-    const copy = { title: 'Dawn', artist: 'Adapt', duration: 300 };
+    const copy = { title: 'Dawn', artist: 'Adapt', duration: 300, sound: 'dawn' };
     const tracks = [track('gone', { ...copy, missing: true }), track('plain', copy), track('known', { ...copy, inVirtualDj: true }), track('long', { ...copy, duration: 420 })];
     const ids = (keep: string[]) => withoutCopies(tracks, new Set(keep)).map((t) => t.id);
     expect(ids([])).toEqual(['known', 'long']);

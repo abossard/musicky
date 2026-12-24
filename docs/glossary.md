@@ -3,6 +3,7 @@
 Each concept has the word that the screen shows. `words.md` has the rules for the words.
 
 **Track**: one MP3 file with its analysis. The code also says song.
+**Copy**: a file of the same track as a different file. The sound is the same, and also the artist, title, length, album, label, year, remixer, genre, key, energy and artwork. Hashtags do not count, and Explore shows the copy with tags. Explore, Build and next tracks show one of the copies, and Collect lists them. Each other file is a different track, also a different version of the same song. A file that Musicky cannot read is not a copy.
 **New file**: an MP3 file that has no analysis yet. A second copy of a track is not new.
 **Selected folder**: a folder that the person adds. It includes its files and all its subfolders, but not the excluded ones. The code says chosen folder.
 **Incorrect old analysis**: an analysis with errors from an older version. A new analysis corrects it, and Musicky saves the old one in the archive.

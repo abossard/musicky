@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { compareSets, otherChanges } from '../../core/session';
+import { compareSets, otherChanges, routeOf } from '../../core/session';
 import type { SetItem, Snapshot, TrackId } from '../../core/types';
 import { Canvas } from '../Canvas';
 import { Dialog } from '../Dialog';
@@ -13,14 +13,29 @@ import { listOf, m, textOf } from '../words';
 export function CompareDialog({ snapshot, onClose }: { snapshot: Snapshot; onClose: () => void }) {
   const now = useStore((s) => s.session.state);
   const before = snapshot.state;
-  const difference = compareSets(before.set, now.set);
-  const { added, removed, phaseChanged, asideChanged } = difference;
+  const all = compareSets(before.set, now.set);
+  const set = compareSets(routeOf(before.set), routeOf(now.set));
+  const item = (items: SetItem[], id: TrackId) => items.find((s) => s.id === id);
+  // A track that moved between the set and the crate is only in the list of the crate.
+  const added = set.added.filter((id) => all.added.includes(id));
+  const removed = set.removed.filter((id) => all.removed.includes(id));
+  const crate = [...all.asideChanged, ...all.added.filter((id) => item(now.set, id)!.aside), ...all.removed.filter((id) => item(before.set, id)!.aside)];
+  const { phaseChanged } = all;
   // A track with a new phase also has a new place. It is in the list one time.
-  const moved = difference.moved.filter((id) => !phaseChanged.includes(id));
+  const moved = set.moved.filter((id) => !phaseChanged.includes(id));
   const others = otherChanges(before, now);
-  const sameSet = !(added.length + removed.length + moved.length + phaseChanged.length + asideChanged.length);
-  const place = (set: SetItem[], id: TrackId) => set.findIndex((s) => s.id === id) + 1;
-  const phase = (set: SetItem[], id: TrackId) => set.find((s) => s.id === id)!.phase;
+  const sameSet = !(added.length + removed.length + moved.length + phaseChanged.length + crate.length);
+  const place = (items: SetItem[], id: TrackId) => routeOf(items).findIndex((s) => s.id === id) + 1;
+  const phase = (items: SetItem[], id: TrackId) => item(items, id)!.phase;
+  const phaseText = (id: TrackId) => {
+    const phases = { from: phase(before.set, id), to: phase(now.set, id) };
+    return item(now.set, id)!.aside ? m.app_from_phase_in_crate(phases) : m.app_from_phase({ ...phases, position: place(now.set, id) });
+  };
+  const crateText = (id: TrackId) => {
+    const present = item(now.set, id);
+    if (!present) return m.app_removed_from_crate();
+    return present.aside ? m.app_now_in_crate() : m.app_now_in_set();
+  };
 
   const also = sameSet ? 'no' : 'yes';
 
@@ -35,7 +50,7 @@ export function CompareDialog({ snapshot, onClose }: { snapshot: Snapshot; onClo
       <div className="stack compare">
         <div className="compare-head">
           <p>
-            {m.app_compare_counts({ when: when(snapshot.created), before: before.set.length, now: now.set.length })}
+            {m.app_compare_counts({ when: when(snapshot.created), before: routeOf(before.set).length, now: routeOf(now.set).length })}
             {sameSet && <> {others.length ? m.app_compare_same_set() : m.app_compare_identical()}</>}
             {others.length > 0 && <> {m.app_compare_edited({ also, list: listOf(others.map(textOf)) })}</>}
           </p>
@@ -45,8 +60,8 @@ export function CompareDialog({ snapshot, onClose }: { snapshot: Snapshot; onClo
           <Part title={m.app_compare_added({ count: added.length })} ids={added} text={(id) => m.app_at_position({ position: place(now.set, id), phase: phase(now.set, id) })} />
           <Part title={m.app_compare_removed({ count: removed.length })} ids={removed} text={(id) => m.app_was_at_position({ position: place(before.set, id), phase: phase(before.set, id) })} />
           <Part title={m.app_compare_moved({ count: moved.length })} ids={moved} text={(id) => m.app_from_position({ from: place(before.set, id), to: place(now.set, id) })} />
-          <Part title={m.app_compare_phase({ count: phaseChanged.length })} ids={phaseChanged} text={(id) => m.app_from_phase({ from: phase(before.set, id), to: phase(now.set, id), position: place(now.set, id) })} />
-          <Part title={m.app_compare_crate({ count: asideChanged.length })} ids={asideChanged} text={(id) => (now.set.find((s) => s.id === id)!.aside ? m.app_now_in_crate() : m.app_now_in_set())} />
+          <Part title={m.app_compare_phase({ count: phaseChanged.length })} ids={phaseChanged} text={phaseText} />
+          <Part title={m.app_compare_crate({ count: crate.length })} ids={crate} text={crateText} />
         </div>
       </div>
     </Dialog>

@@ -16,6 +16,8 @@ class Tags:
     artist: str | None = None
     title: str | None = None
     genre: str | None = None
+    sound: str | None = None     # in the hidden frame: the audio_hash of the file that Musicky wrote it for
+    remixer: str | None = None
 
 
 def _plain(b):
@@ -83,8 +85,8 @@ def _split_text(encoding, data):
     return data[:end], data[end + step:]
 
 
-def _hidden_id(content):
-    """The id from a GEOB frame with the description "Musicky", or None for another object."""
+def _hidden(content):
+    """(id, sound) from a GEOB frame with the description "Musicky", or None for another object."""
     encoding = content[0]
     _mime, rest = _split_text(0, content[1:])
     _filename, rest = _split_text(encoding, rest)
@@ -92,15 +94,18 @@ def _hidden_id(content):
     if _text(bytes([encoding]) + description) != "Musicky":
         return None
     try:
-        found = json.loads(gzip.decompress(data)).get("id")
+        found = json.loads(gzip.decompress(data))
+        track_id, sound = found.get("id"), found.get("sound")
     except (OSError, EOFError, ValueError, AttributeError, zlib.error):
         return None
-    return found if isinstance(found, str) and TRACK_ID.fullmatch(found) else None
+    if not (isinstance(track_id, str) and TRACK_ID.fullmatch(track_id)):
+        return None
+    return track_id, sound if isinstance(sound, str) else None
 
 
 def read_tags(path):
     """The tags of one file. A file without a tag, or with a damaged one, gives empty Tags."""
     frames = _frames(path)
-    text = {name: _text(content) for name, content in reversed(frames) if name in ("TPE1", "TIT2", "TCON")}
-    hidden = next((i for name, content in frames if name == "GEOB" and (i := _hidden_id(content))), None)
-    return Tags(hidden, text.get("TPE1"), text.get("TIT2"), text.get("TCON"))
+    text = {name: _text(content) for name, content in reversed(frames) if name in ("TPE1", "TIT2", "TCON", "TPE4")}
+    track_id, sound = next((i for name, content in frames if name == "GEOB" and (i := _hidden(content))), (None, None))
+    return Tags(track_id, text.get("TPE1"), text.get("TIT2"), text.get("TCON"), sound, text.get("TPE4"))

@@ -66,10 +66,11 @@ describe('sort', () => {
   });
 });
 
-test('the tour plays one version of each song, and each next song is far away on the map', () => {
-  const songs = ['a', 'b', 'c', 'd', 'e', 'f'].flatMap((name, i) => [track(`${name} (Radio Edit)`, { x: i / 10 }), track(`${name} (Remix)`, { x: i / 10 })]);
-  const tour = mixedOrder(songs);
-  expect(tour.map((t) => t.title[0]).join('')).toBe('adbecf');
+test('the tour plays each version one time, a copy of a file not again, and each next track is far away on the map', () => {
+  const songs = ['a', 'b', 'c', 'd', 'e', 'f'].flatMap((name, i) => [track(`${name} (Radio Edit)`, { x: i / 10, sound: name }), track(`${name} (Remix)`, { x: i / 10 })]);
+  const tour = mixedOrder([...songs, { ...songs[0], id: 'copy' }]);
+  expect(tour.map((t) => t.title[0]).join('')).toBe('adadbebecfcf');
+  songs.push({ ...songs[0], id: 'copy' });
   expect(mixedOrder(songs)).toEqual(tour);
 });
 

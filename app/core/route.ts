@@ -3,7 +3,7 @@ import { changeBetween, type Change } from './change';
 import { energyPlaces, goalAt } from './energy';
 import { fit, fitWithoutVoices } from './fit';
 import type { Graph, Link } from './graph';
-import { songName } from './songs';
+import { identityOf } from './songs';
 import type { Track, TrackId } from './types';
 
 /* A route is a walk through the songs of a set. This file finds one, and it knows when each song plays. */
@@ -105,7 +105,7 @@ interface Prepared {
   pool: Track[];
   graph: Graph;
   songs: Track[];
-  names: string[];
+  identities: string[];
   places: number[];
   /** The cost of the step from one song to each song, without the voices. */
   quick: Map<number, { cost: Float32Array; links: Map<number, Link> }>;
@@ -117,7 +117,7 @@ function prepare(pool: Track[], graph: Graph): Prepared {
   if (last?.pool === pool && last.graph === graph) return last;
   const songs = pool.filter((t) => !t.missing && t.bars > 0);
   const places = energyPlaces(songs);
-  return (last = { pool, graph, songs, names: songs.map(songName), places: songs.map((t) => places.get(t.id)!), quick: new Map(), exact: new Map() });
+  return (last = { pool, graph, songs, identities: songs.map(identityOf), places: songs.map((t) => places.get(t.id)!), quick: new Map(), exact: new Map() });
 }
 
 function quickSteps(from: number, { songs, graph, quick }: Prepared) {
@@ -140,8 +140,8 @@ function exactCost(from: number, to: number, link: Link | undefined, { songs, ex
   return known;
 }
 
-const has = (walk: Walk, name: string, names: string[]) => {
-  for (let w: Walk | null = walk; w; w = w.before) if (names[w.song] === name) return true;
+const has = (walk: Walk, identity: string, identities: string[]) => {
+  for (let w: Walk | null = walk; w; w = w.before) if (identities[w.song] === identity) return true;
   return false;
 };
 
@@ -166,7 +166,7 @@ export function findRoute(pool: Track[], graph: Graph, wish: RouteWish): Track[]
 /** `seen`: how many times each song was on a route that the person saw. */
 function search(pool: Track[], graph: Graph, { length: wanted, energy, start, phaseOf, onlyLinks = false }: RouteWish, seen: ReadonlyMap<TrackId, number>): Track[] {
   const prepared = prepare(pool, graph);
-  const { songs, names, places } = prepared;
+  const { songs, identities, places } = prepared;
   // A few songs cannot play for an hour. With such a goal, one more song is worth almost nothing.
   const length = Math.min(wanted, songs.reduce((sum, t) => sum + t.bars * barLength(t.grid), 0));
   const phase = songs.map((t) => phaseOf?.get(t.id) ?? 0);
@@ -192,7 +192,7 @@ function search(pool: Track[], graph: Graph, { length: wanted, energy, start, ph
     for (let song = 0; song < songs.length; song++) {
       if (onlyLinks && !links.has(song)) continue;
       const full = cost[song] + away(song, about, links.has(song) ? 0.7 : 1) + Math.max(0, phase[from] - phase[song]) * COST.back;
-      if ((best.length === LOOKS && full >= best[LOOKS - 1].cost) || has(walk, names[song], names)) continue;
+      if ((best.length === LOOKS && full >= best[LOOKS - 1].cost) || has(walk, identities[song], identities)) continue;
       let at = best.length;
       while (at > 0 && best[at - 1].cost > full) at--;
       best.splice(at, 0, { song, cost: full });

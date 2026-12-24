@@ -60,7 +60,7 @@ export function Check() {
   if (!round?.probes.length) return <NoRound />;
   return (
     <div className="view two check">
-      {index < round.probes.length ? <Question {...open} round={round} /> : <RoundEnd round={round} goTo={goTo} />}
+      {index < round.probes.length ? <Question {...open} round={round} /> : <RoundEnd round={round} goTo={goTo} correct={open.correct} />}
       <Accuracy moment={`${round.number} ${countAnswers(round).open === 0}`} />
     </div>
   );

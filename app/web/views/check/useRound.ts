@@ -3,11 +3,13 @@ import type { Round } from '../../../core/types';
 import { api } from '../../api';
 import { notify } from '../../notice';
 import { m } from '../../words';
-import { nextOpen, withAnswer } from './probe';
+import { lateAnswer, nextOpen, withAnswer } from './probe';
 
 /** The given answer stays on the screen this long, in milliseconds. A named bar is easier to miss, so it stays longer. */
 const STAY = 450;
 const STAY_BAR = 900;
+/** Two quick presses of the same answer must not answer the next question, in milliseconds. */
+export const DOUBLE_PRESS = 300;
 
 /** The last known round and place. They show at once when the person comes back to this step. */
 let known: Round | null | undefined;
@@ -27,6 +29,10 @@ export interface OpenRound {
   /** Show the question with the newest answer, so the person can change it. */
   goBack(): void;
   answer(value: string): void;
+  /** A press just after the next question came. A different answer shows the question before again. False: the press changes nothing. */
+  correct(key: string | null): boolean;
+  /** The answer that `correct` found, for the question that shows now. It comes only one time. */
+  takeLate(): string | null;
   reload(): Promise<void>;
 }
 
@@ -35,6 +41,9 @@ export function useRound(): OpenRound {
   const [index, setIndex] = useState(place);
   const [error, setError] = useState<string | null>(null);
   const timer = useRef(0);
+  /** The question that the screen left because of its answer. Null when the person went to this question. */
+  const left = useRef<{ index: number; at: number } | null>(null);
+  const late = useRef<string | null>(null);
 
   const show = useCallback((next: Round | null) => {
     known = next;
@@ -43,6 +52,7 @@ export function useRound(): OpenRound {
 
   const goTo = useCallback((next: number) => {
     clearTimeout(timer.current);
+    left.current = null;
     place = next;
     setIndex(next);
   }, []);
@@ -82,15 +92,34 @@ export function useRound(): OpenRound {
     if (!round) return;
     const { id, title, answer: before } = round.probes[index];
     const next = withAnswer(round, id, value);
-    answered.push(index);
+    if (answered.at(-1) !== index) answered.push(index);
     show(next);
     saving = saving.then(() => api.answer(id, value)).catch((failure: Error) => {
       if (known) show(withAnswer(known, id, before));
       notify(m.check_answer_not_saved({ title, reason: failure.message }), true);
     });
     clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => goTo(nextOpen(next, index)), value.startsWith('bar:') ? STAY_BAR : STAY);
+    timer.current = window.setTimeout(() => {
+      goTo(nextOpen(next, index));
+      left.current = { index, at: performance.now() };
+    }, value.startsWith('bar:') ? STAY_BAR : STAY);
   };
 
-  return { round, index, error, goTo, goBack, answer, reload };
+  const correct = (key: string | null) => {
+    const before = left.current;
+    if (!round || !before || performance.now() - before.at >= DOUBLE_PRESS) return false;
+    const value = lateAnswer(round.probes[before.index], key);
+    if (value == null) return false;
+    late.current = value;
+    goTo(before.index);
+    return true;
+  };
+
+  const takeLate = () => {
+    const value = late.current;
+    late.current = null;
+    return value;
+  };
+
+  return { round, index, error, goTo, goBack, answer, correct, takeLate, reload };
 }

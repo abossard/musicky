@@ -44,8 +44,12 @@ test.each<[string, number[], string[], string[]]>([
   expect(suggestGroup(tracks, sounds, new Set(seen)).map((t) => t.id).sort()).toEqual([...expected].sort());
 });
 
-test('a group has one version of each song', () => {
+test.each([
+  ['one file of each track', 's0', ['s0', 's2', 's3', 's4', 's5']],
+  ['each version of a song', 's0 (Remix)', ids(0, 6)],
+])('a group has %s', (_, title, expected) => {
   const { tracks, sounds } = library(0, 0, 1, 2, 3, 4);
-  tracks[1] = track('s1', { title: 's0 (Remix)' });
-  expect(suggestGroup(tracks, sounds, new Set()).map((t) => t.id).sort()).toEqual(['s0', 's2', 's3', 's4', 's5']);
+  tracks[0] = track('s0', { sound: 'same' });
+  tracks[1] = track('s1', { sound: 'same', title });
+  expect(suggestGroup(tracks, sounds, new Set()).map((t) => t.id).sort()).toEqual(expected);
 });

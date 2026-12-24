@@ -1,5 +1,5 @@
 import { learnNames, splitArtists, artistKey } from './names';
-import { songName } from './songs';
+import { identityOf } from './songs';
 import type { Track } from './types';
 
 /* Shops put their logo into files as the picture. It says nothing about the song. */
@@ -16,7 +16,7 @@ export function logosIn(tracks: readonly Track[]): Set<string> {
   const known = learnNames(tracks.map((t) => t.artist));
   const isLogo = (songs: Track[]) => {
     const artists = new Set(songs.map((t) => artistKey(splitArtists(t.artist, known).find((part) => part.role)?.text ?? '')));
-    if (artists.size < ARTISTS || new Set(songs.map(songName)).size < ARTISTS) return false;
+    if (artists.size < ARTISTS || new Set(songs.map(identityOf)).size < ARTISTS) return false;
     const [album] = songs.map((t) => t.release?.album);
     return !album || artists.size >= ARTISTS_ON_ALBUM || songs.some((t) => t.release?.album !== album);
   };

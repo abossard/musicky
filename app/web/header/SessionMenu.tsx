@@ -1,6 +1,7 @@
 import { IconChevronDown, IconCopy, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { routeOf } from '../../core/session';
+import type { SetItem } from '../../core/types';
 import { sessions, useStore } from '../store';
 import { NameForm } from './NameForm';
 import { Popover } from './Popover';
@@ -45,7 +46,7 @@ function SessionPanel({ close }: { close: () => void }) {
     return (
       <div className="stack">
         <h3>{m.app_delete_question({ name: session.name })}</h3>
-        <p>{lost(session.state.set.length, session.snapshots.length)} {m.app_delete_forever()}</p>
+        <p>{lost(session.state.set, session.snapshots.length)} {m.app_delete_forever()}</p>
         <div className="row">
           <button autoFocus onClick={close}>{m.app_cancel()}</button>
           <button className="danger" onClick={() => void run(sessions.delete(session.id))}>{m.app_delete_session()}</button>
@@ -87,7 +88,10 @@ function SessionPanel({ close }: { close: () => void }) {
   );
 }
 
-function lost(tracks: number, snapshots: number) {
-  const parts = [tracks > 0 && m.app_delete_set({ count: tracks }), snapshots > 0 && m.app_delete_snapshots({ count: snapshots })].filter((part) => part !== false);
+/** What the question to delete a session names. */
+export function lost(set: SetItem[], snapshots: number) {
+  const tracks = routeOf(set).length;
+  const crate = set.length - tracks;
+  const parts = [tracks > 0 && m.app_delete_set({ count: tracks }), crate > 0 && m.app_delete_crate({ count: crate }), snapshots > 0 && m.app_delete_snapshots({ count: snapshots })].filter((part) => part !== false);
   return parts.length ? m.app_delete_removes({ list: listOf(parts) }) : '';
 }

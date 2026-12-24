@@ -93,8 +93,14 @@ describe('the artists of a library', () => {
       keys: [{ name: '8A', count: 4 }, { name: '4A', count: 1 }],
       labels: [{ name: 'Harbour', count: 2 }],
       albums: [{ name: 'Moons', count: 1 }],
-      together: [{ name: 'Topic', count: 2 }, { name: 'Mara', count: 1 }],
+      together: [{ name: 'Topic', count: 3 }, { name: 'Mara', count: 1 }],
     });
+  });
+
+  test('a copy of a file does not count as one more track with an artist', () => {
+    const files = library.map((t) => ({ ...t, sound: t.id }));
+    const twice = indexArtists([...files, { ...files[1], id: 'copy' }]);
+    expect(summaryOf(twice.find('Nova Lane')!, twice).together).toEqual([{ name: 'Topic', count: 3 }, { name: 'Mara', count: 1 }]);
   });
 
   test.each([

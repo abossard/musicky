@@ -39,6 +39,7 @@ export function makeHiddenTag({ source, final, events, track, edit, links, phase
     id: track.id,
     analyzer: final.analyzer ?? null,
     written,
+    ...(source.sound && { sound: source.sound }),
     from: { grid: gridFrom, sections: track.sections.some((s) => s.by) ? 'person' : 'analysis' },
     grid,
     key: track.key,
@@ -67,8 +68,8 @@ export function unpackHiddenTag(data: Buffer): HiddenTag | null {
   }
 }
 
-/** The time of the write does not count. */
-export const sameKnowledge = (a: HiddenTag, b: HiddenTag | null) => b != null && isDeepStrictEqual({ ...a, written: '' }, { ...b, written: '' });
+/** The time of the write and the sound are not knowledge. */
+export const sameKnowledge = (a: HiddenTag, b: HiddenTag | null) => b != null && isDeepStrictEqual({ ...a, written: '', sound: '' }, { ...b, written: '', sound: '' });
 
 /** What the person decided about this track, as a different library can use it. */
 export function decisionsIn({ from, grid, sections, links }: HiddenTag, id: string): { edit: TrackEdit | null; links: Link[] } {

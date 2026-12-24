@@ -2,12 +2,12 @@ import { phaseAt } from '../../../core/draft';
 import { energyPlaces, goalAt } from '../../../core/energy';
 import { fit } from '../../../core/fit';
 import type { Graph } from '../../../core/graph';
-import { songName } from '../../../core/songs';
+import { identityOf } from '../../../core/songs';
 import type { SessionState, SetItem, Track, TrackId } from '../../../core/types';
 
-/* Against the cost of a change in `fit`: a change that needs a check, two versions of one song in a row, one place away from the energy line. A link of the person costs nothing. */
+/* Against the cost of a change in `fit`: a change that needs a check, two copies of one track in a row, one place away from the energy line. A link of the person costs nothing. */
 const BAD_CHANGE = 3;
-const SAME_SONG = 12;
+const COPY = 12;
 const ENERGY_STEP = 0.9;
 
 /** This many tracks can move together. */
@@ -22,13 +22,13 @@ const LONGEST = 120;
 function arrange(tracks: Track[], energy: number[], graph: Graph): Track[] {
   const count = tracks.length;
   const places = energyPlaces(tracks);
-  const names = tracks.map(songName);
+  const identities = tracks.map(identityOf);
   const away = tracks.map((track) => tracks.map((_, i) => Math.abs(places.get(track.id)! - goalAt(energy, (i + 0.5) / count)) * ENERGY_STEP));
   const change = tracks.map((from, i) =>
     tracks.map((to, j) => {
       if (graph.link(from.id, to.id)) return 0;
       const { cost, good } = fit(from, to);
-      return cost + (good ? 0 : BAD_CHANGE) + (names[i] === names[j] ? SAME_SONG : 0);
+      return cost + (good ? 0 : BAD_CHANGE) + (identities[i] === identities[j] ? COPY : 0);
     }),
   );
   const costAt = (track: number, place: number, before?: number) => away[track][place] + (before === undefined ? 0 : change[before][track]);

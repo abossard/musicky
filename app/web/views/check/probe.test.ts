@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { said } from '../../../core/said';
 import type { Probe, Round, Section, Track } from '../../../core/types';
-import { barAnswer, nextOpen, otherLabels, shownBars, visibleSections } from './probe';
+import { barAnswer, lateAnswer, nextOpen, otherLabels, shownBars, visibleSections } from './probe';
 
 /** 120 BPM: one bar is 2 seconds. Bar 0 starts at 1 second. */
 const at = (bar: number) => 1 + bar * 2;
@@ -62,4 +62,18 @@ test.each([
 ])('after question $after with $answers comes question $next', ({ answers, after, next }) => {
   const round: Round = { number: 1, probes: answers.map((answer) => probe({ answer })) };
   expect(nextOpen(round, after)).toBe(next);
+});
+
+const ab: Partial<Probe> = { question: 'ab', prompt: said('server_question_which_marker'), options: [{ value: 'a', label: 'A' }, { value: 'neither', label: 'Neither' }] };
+
+test.each([
+  { name: 'no after yes corrects the answer', given: probe({ answer: 'yes' }, 22, 26), key: 'N', late: 'none' },
+  { name: 'the same answer again is a double press', given: probe({ answer: 'yes' }), key: 'Y', late: null },
+  { name: 'no after a named no is a double press', given: probe({ question: 'label', answer: 'is:drop', options: [{ value: 'no', label: 'No' }] }), key: 'N', late: null },
+  { name: 'a tapped bar can change to none', given: probe({ ...locate, answer: 'bar:23', options: [{ value: 'none', label: '' }] }), key: 'N', late: 'none' },
+  { name: 'b is no answer for a question with yes and no', given: probe({ answer: 'yes' }), key: 'B', late: null },
+  { name: 'n is neither for two places', given: probe({ ...ab, answer: 'a' }), key: 'N', late: 'neither' },
+  { name: 'a key without an answer changes nothing', given: probe({ answer: 'yes' }), key: null, late: null },
+])('a press just after the next question came: $name', ({ given, key, late }) => {
+  expect(lateAnswer(given, key)).toBe(late);
 });

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -79,13 +79,16 @@ test.each([
 });
 
 test.each([
-  { state: 'is there, so the copy is known', isThere: true, status: 400 },
-  { state: 'is gone, so the copy can take its place', isThere: false, status: 200 },
-])('a second copy of a track, when the first file $state', async ({ isThere, status }) => {
+  { state: 'is there, so the copy is known', isThere: true, isChanged: false, status: 400 },
+  { state: 'is gone, so the copy can take its place', isThere: false, isChanged: false, status: 200 },
+  { state: 'is there, but the copy changed, so it can be a different track', isThere: true, isChanged: true, status: 200 },
+])('a second copy of a track, when the first file $state', async ({ isThere, isChanged, status }) => {
   const id = 'a'.repeat(16);
   const [first, copy] = ['new/a.mp3', 'out/c.mp3'].map((name) => join(realpathSync(folder), name));
   writeFileSync(join(folder, 'index.json'), JSON.stringify({ [id]: { path: first } }));
-  writeFileSync(join(folder, 'files.json'), JSON.stringify({ [copy]: [0, 0, id.repeat(4)] }));
+  const { size, mtimeNs } = statSync(copy, { bigint: true });
+  writeFileSync(join(folder, 'file-notes.json'), JSON.stringify({ [copy]: [Number(size), Number(mtimeNs), id.repeat(4)] }));
+  if (isChanged) writeFileSync(copy, 'a new title');
   if (!isThere) rmSync(first);
   start();
   expect((await call('POST', '/api/jobs', { job: 'analyze', folders: [join(folder, 'out')] })).status).toBe(status);

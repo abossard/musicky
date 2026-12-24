@@ -24,15 +24,18 @@ export interface KnownFile {
   path: string;
   row: TrackRow;
   missing: boolean;
+  inCloud: boolean;
   wave?: string;
 }
 
 export function composeLibrary(files: KnownFile[], around: Surroundings): Omit<Library, 'version'> {
-  const tracks = files.map(({ path, row, missing, wave }): Track => {
+  const tracks = files.map(({ path, row, missing, inCloud, wave }): Track => {
     const song = around.songs.get(row.id);
     const [x, y] = around.map.tracks[row.id] ?? [null, null];
     return {
       ...row,
+      // The sound of the last import is no proof for a file that Musicky cannot read now.
+      sound: missing || inCloud ? undefined : row.sound,
       key: row.key ?? toCamelot(song?.key),
       folder: around.folders[dirname(path)],
       x,

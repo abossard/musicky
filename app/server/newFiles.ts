@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readdir, readFile, realpath } from 'node:fs/promises';
+import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 import { chosenBy } from '../core/folderChoice';
@@ -42,13 +42,19 @@ export const mainFolder = async (analysisDir: string): Promise<string | undefine
 
 type IsKnown = (path: string) => boolean;
 
+/** The note of the analysis is about the file as it is now. A file that changed since then can be a different track. */
+async function isAsNoted(path: string, [size, modified]: [number, number, string]) {
+  const state = await stat(path, { bigint: true }).catch(() => null);
+  return state != null && Number(state.size) === size && Number(state.mtimeNs) === modified;
+}
+
 /** A track of the library is known, and so is a second copy of it: the analysis left a note about it. When the first file is gone, the copy can take its place. */
 export async function knownFiles(analysisDir: string): Promise<IsKnown> {
   const { index, paths } = await trackPaths(analysisDir);
   const isThere = (id: string) => index[id] != null && existsSync(index[id].path);
-  const notes = await readJson<Record<string, [size: number, modified: number, sha256: string]>>(join(analysisDir, 'files.json'), {});
-  const copies = Object.entries(notes).filter(([, [, , sha256]]) => isThere(sha256.slice(0, 16))).map(([path]) => path);
-  const known = new Set([...paths, ...copies].map(sameLetters));
+  const notes = await readJson<Record<string, [size: number, modified: number, sha256: string]>>(join(analysisDir, 'file-notes.json'), {});
+  const copies = await Promise.all(Object.entries(notes).map(async ([path, note]) => (isThere(note[2].slice(0, 16)) && (await isAsNoted(path, note)) ? [path] : [])));
+  const known = new Set([...paths, ...copies.flat()].map(sameLetters));
   return (path) => known.has(sameLetters(path));
 }
 

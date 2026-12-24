@@ -1,7 +1,7 @@
 import { barAt, barTime } from '../../core/bars';
 import { changeGrid, type GridEdit, type TrackEdit } from '../../core/edits';
 import { differenceWords, otherGrids, type GridDifference } from '../../core/gridDifference';
-import { copyName } from '../../core/songs';
+import { identityOf } from '../../core/songs';
 import type { Grid, Person, Track } from '../../core/types';
 
 type Beats = Omit<Grid, 'confidence'>;
@@ -24,7 +24,7 @@ export function gridQuestions(tracks: Track[], edits: Person['edits']): GridQues
   const questions = new Map<string, GridQuestion>();
   for (const { track, difference } of otherGrids(tracks)) {
     if (edits[track.id]?.grid) continue;
-    const name = `${copyName(track)} ${JSON.stringify(differenceWords(track.grid, track.virtualDjGrid!, track.duration))}`;
+    const name = `${identityOf(track)} ${JSON.stringify(differenceWords(track.grid, track.virtualDjGrid!, track.duration))}`;
     const known = questions.get(name);
     if (known) known.copies.push(track);
     else questions.set(name, { track, copies: [], kind: kindOf(difference) });

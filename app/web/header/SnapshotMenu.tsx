@@ -1,5 +1,6 @@
 import { IconCamera, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
+import { routeOf } from '../../core/session';
 import type { Snapshot } from '../../core/types';
 import { sessions, useStore } from '../store';
 import { CompareDialog } from './CompareDialog';
@@ -67,7 +68,7 @@ function SnapshotLine({ snapshot, onCompare }: { snapshot: Snapshot; onCompare: 
     <li className="snapshot">
       <span>
         <span className="cut">{snapshot.name}</span>
-        <small className="cut">{m.app_tracks({ count: snapshot.state.set.length })} · {when(snapshot.created)}</small>
+        <small className="cut">{m.app_tracks({ count: routeOf(snapshot.state.set).length })} · {when(snapshot.created)}</small>
       </span>
       <button aria-label={m.app_compare_label({ name: snapshot.name })} onClick={onCompare}>{m.app_compare()}</button>
       <button className="quiet icon" aria-label={m.app_snapshot_delete({ name: snapshot.name })} title={m.app_delete()} onClick={() => setAsks(true)}>

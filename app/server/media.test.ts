@@ -186,7 +186,8 @@ describe.skipIf(noRealMusic())('with real music', () => {
     const month = join(files.music, '2026-03/Club');
     await mkdir(month, { recursive: true });
     for (const name of ['Ålesund.mp3', 'copy.mp3', 'cover.jpg', '._x.mp3']) await writeFile(join(month, name), '');
-    await writeFile(join(files.analysisDir, 'files.json'), JSON.stringify({ [join(month, 'copy.mp3')]: [0, 0, `${track.id}00`], [join(month, 'Ålesund.mp3')]: [0, 0, 'no analysis yet'] }));
+    const { size, mtimeNs } = statSync(join(month, 'copy.mp3'), { bigint: true });
+    await writeFile(join(files.analysisDir, 'file-notes.json'), JSON.stringify({ [join(month, 'copy.mp3')]: [Number(size), Number(mtimeNs), `${track.id}00`], [join(month, 'Ålesund.mp3')]: [0, 0, 'no analysis yet'] }));
     expect(await found()).toEqual({ files: 1, folders: [{ name: '2026-03/Club', path: month, files: 1 }] });
     const start = await (await ask(url('/api/folders'))).json();
     expect([start.path, start.fresh, start.all]).toEqual([files.music, 1, true]);

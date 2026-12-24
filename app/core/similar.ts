@@ -1,6 +1,6 @@
 import { tempoChange } from './fit';
 import { said, type Said } from './said';
-import { songName } from './songs';
+import { identityOf } from './songs';
 import type { Track, TrackId } from './types';
 
 /* Which songs sound alike. The numbers are the `sounds` of the sound map, see soundmap.py. */
@@ -74,21 +74,21 @@ export function similarTo(starts: Track[], among: Track[], sounds: Sounds): { tr
   return found.sort((a, b) => a.distance - b.distance).map(({ track, near }) => ({ track, near, reasons: reasonsOf(near, track, sounds[near.id], sounds[track.id]) }));
 }
 
-/** Songs that sound alike and that are not in `seen`: the tightest place among them, with one version of each song. */
+/** Songs that sound alike and that are not in `seen`: the tightest place among them, without copies of a file. */
 export function suggestGroup(among: Track[], sounds: Sounds, seen: ReadonlySet<TrackId>): Track[] {
-  const free = among.filter((t) => sounds[t.id] && !seen.has(t.id)).map((track) => ({ track, sound: sounds[track.id], name: songName(track) }));
+  const free = among.filter((t) => sounds[t.id] && !seen.has(t.id)).map((track) => ({ track, sound: sounds[track.id], identity: identityOf(track) }));
   const reach = GROUP_REACH * GROUP_REACH;
   let best: Track[] = [];
   let tightest = Infinity;
   for (const middle of free) {
-    const near: { track: Track; name: string; distance: number }[] = [];
+    const near: { track: Track; identity: string; distance: number }[] = [];
     for (const other of free) {
       const distance = apart(middle.sound, other.sound, reach);
-      if (distance <= reach && other.name !== middle.name) near.push({ track: other.track, name: other.name, distance });
+      if (distance <= reach && other.identity !== middle.identity) near.push({ track: other.track, identity: other.identity, distance });
     }
     if (near.length < GROUP_LEAST - 1) continue;
-    const names = new Set<string>();
-    const group = near.sort((a, b) => a.distance - b.distance).filter(({ name }) => names.size < GROUP_MOST - 1 && !names.has(name) && names.add(name));
+    const taken = new Set<string>();
+    const group = near.sort((a, b) => a.distance - b.distance).filter(({ identity }) => taken.size < GROUP_MOST - 1 && !taken.has(identity) && taken.add(identity));
     if (group.length < GROUP_LEAST - 1) continue;
     // The place is as tight as the smallest group that counts.
     const size = group[GROUP_LEAST - 2].distance;

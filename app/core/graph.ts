@@ -1,6 +1,6 @@
 import { strengthOf } from './energy';
 import { byFit, energyOf, fit, type Fit } from './fit';
-import { firstSongs } from './songs';
+import { firstOfEach } from './songs';
 import type { Track, TrackId } from './types';
 
 /**
@@ -86,8 +86,8 @@ export function waysOn(from: Track, { graph, set, crate = new Set(), library, pl
   const fits = (track: Track) => !track.missing && (!side || (strengthOf(track) - strength) * side >= STEP);
   const best = (pool: Track[]) => byFit(from, pool.filter(fits), energyOf(from) + side);
   // A song of the set has its place already, so it is only a way when it fits well.
-  const near = firstSongs(best(set).filter((s) => s.fit.good), used, FROM_SET);
-  const fresh = firstSongs(best(library.filter((t) => !inSet.has(t.id))), [...used, ...set], NEW);
+  const near = firstOfEach(best(set).filter((s) => s.fit.good), used, FROM_SET);
+  const fresh = firstOfEach(best(library.filter((t) => !inSet.has(t.id))), [...used, ...set], NEW);
   const ways = (found: { track: Track; fit: Fit }[], of: Way['of']): Way[] => found.map((way) => ({ ...way, link: null, of }));
   return [
     ...graph.out(from.id).flatMap((link): Way[] => {

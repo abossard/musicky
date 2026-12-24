@@ -56,9 +56,10 @@ describe('findRoute', () => {
     expect(findRoute(pool, none, { length: minutes(wanted), energy: LINE }).map((t) => t.id).sort()).toEqual(['A', 'B', 'C', 'D', 'E']);
   });
 
-  test('the length is right, and no song comes two times', () => {
-    const route = findRoute(many, none, { length: minutes(60), energy: LINE });
-    expect(new Set(route).size).toBe(route.length);
+  test('the length is right, and no track comes two times, also not as a copy of its file', () => {
+    const files = many.flatMap((t) => [{ ...t, sound: t.id }, { ...t, sound: t.id, id: `${t.id} copy` }]);
+    const route = findRoute(files, none, { length: minutes(60), energy: LINE });
+    expect(new Set(route.map((t) => t.sound)).size).toBe(route.length);
     expect(Math.abs(lengthOf(timesOf(route, none)) - minutes(60))).toBeLessThan(minutes(2.5));
   });
 

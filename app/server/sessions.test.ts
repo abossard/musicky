@@ -197,10 +197,11 @@ test('the list shows the newest work first, and delete removes a session with it
   const first = await create('First');
   const second = await create('Second');
   await new Promise((r) => setTimeout(r, 3));
-  await add(first, 'a');
+  const changed = await act(await add(first, 'a'), { type: 'add', ids: ['b'], aside: true });
   await call('PATCH', `/${first.id}`, { name: 'Renamed' });
   const list = await call<SessionInfo[]>('GET', '');
   expect(list.map((s) => [s.name, s.tracks])).toEqual([['Renamed', 1], ['Second', 0]]);
+  expect(changed.tracks).toBe(1);
   await call('DELETE', `/${second.id}`, undefined, 204);
   await call('GET', `/${second.id}`, undefined, 404);
   expect(db.prepare('SELECT COUNT(*) AS n FROM steps WHERE session = ?').get(second.id)).toEqual({ n: 0 });

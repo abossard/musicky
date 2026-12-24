@@ -1,5 +1,5 @@
 import { artistKey, learnNames, namesInTitle, plain, splitArtists, type KnownNames, type NamePart, type Role } from './names';
-import { songName } from './songs';
+import { identityOf } from './songs';
 import type { Track, TrackId } from './types';
 
 /* What the library knows about each artist. */
@@ -163,9 +163,9 @@ function countEach(values: Iterable<string>): Counted[] {
 }
 
 export function summaryOf(artist: Artist, artists: Artists): ArtistSummary {
-  // The copies and the versions of one song count one time for what belongs to the song.
+  // The copies of a file count one time for what belongs to the track.
   const tracks = artist.songs.map((song) => song.track);
-  const songs = [...new Map(tracks.map((t) => [songName(t), t])).values()];
+  const songs = [...new Map(tracks.map((t) => [identityOf(t), t])).values()];
   const tempos = tracks.map((t) => Math.round(t.grid.bpm)).sort((a, b) => a - b);
   const years = tracks.flatMap((t) => t.release?.year ?? []);
   const others = (t: Track) => artists.creditsOf(t).filter((c) => c.key !== artist.key).map((c) => artists.find(c.name)!.name);

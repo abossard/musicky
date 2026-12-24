@@ -10,10 +10,8 @@ import { m, textOf } from '../../words';
 import { Picture } from './Picture';
 import { answeredLabel, barAnswer, isAboutGrid, keyOf, otherLabels } from './probe';
 import { useChoice } from './useChoice';
-import type { OpenRound } from './useRound';
+import { DOUBLE_PRESS, type OpenRound } from './useRound';
 
-/** Two quick presses of the same answer must not answer the next question, in milliseconds. */
-const DOUBLE_PRESS = 300;
 /** The next question loads when the person stays this long, not while the person goes through many questions, in milliseconds. */
 const REST = 300;
 /** Names of keys on the keyboard. */
@@ -25,7 +23,7 @@ function excerptUrl(probe: Probe, play: Probe['plays'][number], clicks: boolean)
   return play.clickShift ? `${url}&shift=${play.clickShift}` : url;
 }
 
-export function Question({ round, index, goTo, answer }: OpenRound & { round: NonNullable<OpenRound['round']> }) {
+export function Question({ round, index, goTo, answer, correct, takeLate }: OpenRound & { round: NonNullable<OpenRound['round']> }) {
   const probe = round.probes[index];
   // The question is about the analysis, so the edits of the person do not count here.
   const track = useStore(() => sourceOf(probe.track));
@@ -50,12 +48,16 @@ export function Question({ round, index, goTo, answer }: OpenRound & { round: No
   };
   const playAll = () => play(0, second && (() => play(1)));
 
-  const give = (value: string) => {
-    if (performance.now() - shownAt.current < DOUBLE_PRESS) return;
-    if (value === 'no' && names.length && !naming) return setNaming(true);
+  const isNew = () => performance.now() - shownAt.current < DOUBLE_PRESS;
+  const accept = (value: string) => {
+    if (value === 'no' && names.length && !naming) {
+      goTo(index); // The answer before must not go to the next question while the person selects the name.
+      return setNaming(true);
+    }
     setNaming(false);
     answer(value);
   };
+  const give = (value: string) => void (isNew() ? correct(keyOf(value)) : accept(value));
 
   useEffect(() => {
     shownAt.current = performance.now();
@@ -63,6 +65,8 @@ export function Question({ round, index, goTo, answer }: OpenRound & { round: No
     heading.current?.focus({ preventScroll: true });
     // After the person played one question, the next one plays at once.
     if (heard.current) playAll();
+    const late = takeLate();
+    if (late) accept(late);
     const next = round.probes[index + 1];
     const load = setTimeout(() => {
       if (!next) return;
@@ -96,7 +100,7 @@ export function Question({ round, index, goTo, answer }: OpenRound & { round: No
     else if (key === 'Escape' && naming) setNaming(false);
     else if (name) give(`is:${name}`);
     else if (option) give(option.value);
-    else return;
+    else if (!correct(key)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   };
@@ -127,7 +131,7 @@ export function Question({ round, index, goTo, answer }: OpenRound & { round: No
         <small className="cut" title={probe.title}>{probe.title}</small>
       </div>
       {track ? (
-        <Picture key={probe.id} probe={probe} track={track} playing={isPlaying ? wanted : null} onBar={(bar) => give(barAnswer(probe, track.grid, bar))} />
+        <Picture key={probe.id} probe={probe} track={track} playing={isPlaying ? wanted : null} onBar={(bar) => { if (!isNew()) accept(barAnswer(probe, track.grid, bar)); }} />
       ) : (
         <NoTrack />
       )}

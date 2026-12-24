@@ -31,8 +31,9 @@ it('asks only about tracks without a decision, and one time for the copies of a 
   const edits: Person['edits'] = { kept: { grid: keepGrid(grid) }, sections: { sections: [] } };
   const tracks = [track('unknown'), track('same', grid), track('kept', later), track('sections', later), track('open', later)];
   expect(gridQuestions(tracks, edits).map((q) => q.track.id)).toEqual(['sections', 'open']);
-  const copies = [track('one', later), { ...track('two', later), title: 'ONE' }, { ...track('three', changed({ beats: 2 })), title: 'one' }];
-  expect(gridQuestions(copies, {}).map((q) => [q.track.id, ...q.copies.map((t) => t.id)])).toEqual([['three'], ['one', 'two']]);
+  const file = (id: string, change: Partial<Track> = {}, other = later) => ({ ...track(id, other), title: 'one', sound: 'aaaa', ...change });
+  const files = [file('one'), file('copy'), file('other-difference', {}, changed({ beats: 2 })), file('other-sound', { sound: 'bbbb' }), file('other-title', { title: 'one (Remix)' })];
+  expect(gridQuestions(files, {}).map((q) => [q.track.id, ...q.copies.map((t) => t.id)])).toEqual([['other-difference'], ['one', 'copy'], ['other-sound'], ['other-title']]);
 });
 
 it.each([

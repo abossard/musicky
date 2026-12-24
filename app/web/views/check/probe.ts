@@ -78,6 +78,13 @@ export function otherLabels(probe: Probe): Label[] {
 const KEYS: Record<string, string> = { yes: 'Y', no: 'N', none: 'N', neither: 'N', skip: 'S', a: 'A', b: 'B' };
 export const keyOf = (value: string) => KEYS[value] ?? null;
 
+/** A press just after the next question came is for the question before. Null: it does not change that answer, so it is a double press. */
+export function lateAnswer(before: Probe, key: string | null): string | null {
+  const value = before.options.find((option) => keyOf(option.value) === key)?.value;
+  const given = answeredLabel(before.answer) ? 'no' : before.answer;
+  return key && value !== undefined && value !== given ? value : null;
+}
+
 export interface RoundCount {
   given: number;
   open: number;
