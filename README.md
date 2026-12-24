@@ -1,138 +1,123 @@
 # Musicky
 
-**From a music folder to a finished DJ set.** Musicky analyzes your tracks, shows them on a sound map, helps you build a set, and exports it to your MP3 files and to VirtualDJ. It runs on your own computer.
+**Know your music. Build your set. Play it.**
 
-![The sound map: similar tracks are near each other. The blue line is the set.](docs/pictures/explore.jpg)
+Musicky is an app for DJs. It analyzes the MP3 files on your Mac, shows them on a map of sound, and helps you to build a set with transitions that work. Then it exports the set to your files and to VirtualDJ.
 
-## The five steps
+![A set in Musicky: the tracks in their phases, with the links between them](docs/pictures/build.jpg)
 
-### 1. Collect
+- **See the music.** Beats, vocals, bass and drops of a track are in one picture.
+- **Find tracks by their sound.** Similar tracks are near each other on the map.
+- **Test each transition.** Preview how two tracks mix, before the gig.
+- **Your files are safe.** Musicky changes them only when you export, and you can undo each export.
 
-Select your music folders, also in different places, and exclude the ones that you do not need. Musicky shows the number of new tracks and the time for the analysis. It starts only when you press the button, and you can stop it. Musicky finds the beats, the stems, and the sections of each track: intro, buildup, drop, breakdown, and outro.
+## How it works
 
-![Folders and the analysis of the library](docs/pictures/collect.jpg)
+### 1. Add your music
 
-### 2. Explore
+Select your music folders. Musicky finds the beats and the sections of each track: intro, buildup, drop, breakdown and outro. You see first how long it takes, and you can stop at any time.
 
-Similar tracks are near each other on the map. Click a dot to preview its drop. Press **Play drops** to preview the tracks, one drop after the other, on the beat. Lasso the tracks that you like, and add them to your set.
+![The music folders and the state of the analysis](docs/pictures/collect.jpg)
 
-You organize the music, not Musicky. Press **T** to open the tag pad and add your own tags to the tracks: 15 tags are on fixed keys in three rows. The arrow keys go to the next track and play its drop. The filters use the tags too.
+### 2. Explore and tag
 
-![The tag pad: 15 tags on keys, and the tags on each track](docs/pictures/tags.jpg)
+Click a dot on the map to play the drop of a track. Press **Play drops** to go from drop to drop, on the beat.
 
-- **Sounds like** shows tracks with a similar sound, and **Next tracks** shows tracks that mix well after this one. Each line shows the reasons.
-- **Suggest a group** selects similar tracks without a tag. Musicky saves nothing until you add a tag.
-- Do you have tags, stars or play counts in VirtualDJ? Musicky shows these tags, and you select the ones to use.
+Do you like a track? Tag it with one key. You have 15 tags on fixed keys, and you select the words: "dark", "peak", "female vocals". Later, you filter your library with them.
 
-### 3. Check
+![The map of the library and the tag pad](docs/pictures/tags.jpg)
 
-Musicky shows short questions about results with low confidence. You preview each one and answer with one key. Your answers improve the analysis, and Musicky shows how often it is right.
+- **Sounds like** finds tracks with a similar sound.
+- **Next tracks** shows what mixes well after a track, and why.
+- **Suggest a group** selects similar tracks that have no tag yet.
 
-![A question about a drop, with the waveform and the accuracy](docs/pictures/check.jpg)
+Musicky never tags or links a track without you.
 
-### 4. Build
+### 3. Build your set
 
-A set does not have to be one straight list. Musicky shows it as a flow: the phases are in order from left to right, and tracks with more energy are higher. Each artwork is a track.
+Select a length and draw the energy of the night. Musicky suggests a set from your library, and you change what you like. Or start with an empty set and add the tracks yourself.
 
-- Are all tracks in one phase? **Arrange set** assigns them to all phases and orders them by key, tempo and energy.
-- **Link** two tracks that mix well: drag one track onto the other. The link is saved for all your sets.
-- **Transitions to preview** plays each transition of the set that has no link. You preview each one, move its bars, rate it, and link it with one key.
-- The strong line is the **set**: the tracks that you play, in this order. Drag the line onto a different track to add it to the set. The other tracks are in the **crate**.
-- For each track, a list shows the **next tracks**: your links first, then other tracks that match, with the reasons (key, tempo, timbre, energy, vocals).
-- Press **Plan set** and drag the points of the energy curve. Musicky orders the set to match it.
-- The flow shows where a track has no next track, so you see where you need one more track.
-- Press **Play live**. At each phrase, you can select a different next track.
+- Drag one track onto a different one to **link** them. Musicky saves the link for all your sets.
+- **Preview each transition**, and move the point where the next track starts.
+- Red marks show the tracks that have no good next track yet.
+- **Play live** plays the full set. At each phrase, you can select a different next track.
+- The **crate** has the tracks that you bring, but that are not in the set.
 
-![The flow, with the links and the set](docs/pictures/build.jpg)
+### 4. Export
 
-### 5. Export
+You see each change before Musicky writes it.
 
-You see each change before the export, also your own edits. Musicky adds a cue for each section to VirtualDJ, a list with your set, and a second list with the crate. Musicky can also export your edited beat grids to VirtualDJ. It also exports the changed tags of tracks outside your set.
+- **MP3 files:** Musicky adds your tags as hashtags to the comment, such as `#peak`. A hidden tag saves your edits and links, so Musicky on a different Mac finds them.
+- **VirtualDJ:** Musicky adds your set as a list, your crate as a second list, and up to 8 cues for each track.
 
-Musicky saves the analysis, your edits and your links in a hidden tag in each MP3 file. So Musicky on a different computer can read them.
+![The list of all changes before an export](docs/pictures/export.jpg)
 
-![The list of all changes, before the export](docs/pictures/export.jpg)
+No VirtualDJ? Then Musicky exports only to the MP3 files.
 
-## See the track
+## See inside a track
 
-One picture shows all stems of a track. The upper half has the vocals in front of the melody. The lower half has the beat: hats, bass and kick. The background color is the section. So you see where the vocals are, where the bass stops, and where the drop starts.
+![The waveform of a track with its sections](docs/pictures/deck.jpg)
 
-The detail moves with the playhead, and the full track is always in view below it.
+Yellow is the voice, blue is the melody, violet is the bass, and gray is the kick. The colors at the top are the sections. So you see at once where the vocals stop and where the drop starts.
 
-A track without this picture shows one value for each bar. Press **Create full waveform** in the deck, or select **Always** to create it for each track that you open.
+Is a section not correct? Drag its start to the right bar, or select a different name. The original analysis is always one click away.
 
-![The deck with the detail, the full track and the sections](docs/pictures/deck.jpg)
-
-## Edit the analysis
-
-- Drag the start of a section, or select a different label for it.
-- Move bar 1, or use the VirtualDJ beat grid. Clicks on each beat help you select the correct one.
-- Is a section correct? Press Y to confirm it and go to the next one. A new analysis does not change confirmed sections.
-- A different program, such as a light desk, can edit the same tracks. You set the source priority.
-- Your edits are a layer on top of the analysis, and one click restores the original. Each edit has undo, also after a restart.
-
-## See the artist
-
-Click an artist name in the deck to see all tracks of this artist in your library, the main tempo and keys, and the collaborations. With your permission, Musicky downloads photos, artwork and a short text from Deezer and Wikipedia. It sends only the names of artists and tracks, and the public number of a recording.
-
-![The page of an artist](docs/pictures/artist.jpg)
-
-## Made for the touchpad
-
-| Gesture | What it does |
-|---|---|
-| Two fingers | move the map, the flow or the waveform |
-| Pinch | zoom around your fingers |
-| Click or tap on a track | play its drop |
-| Space | play or stop |
-| Enter | add the track to the set |
-| 1 to 5 | go to a step |
-| Cmd Z | undo |
-| ? | show all keys |
-
-It also works on a phone or a tablet screen.
-
-<p>
-  <img src="docs/pictures/phone-explore.jpg" width="250" alt="The map on a phone">
-  <img src="docs/pictures/phone-build.jpg" width="250" alt="The set on a phone">
-  <img src="docs/pictures/phone-check.jpg" width="250" alt="A question on a phone">
-</p>
-
-## Start
-
-You need a Mac, [Node.js](https://nodejs.org) 24 or later, [uv](https://docs.astral.sh/uv/), and [ffmpeg](https://ffmpeg.org).
-
-```sh
-brew install node uv ffmpeg
-git clone https://github.com/abossard/musicky.git && cd musicky
-npm install
-npm run setup:analysis   # downloads Python, its packages and the ML models: about 1.2 GB
-npm start                # http://localhost:3000
-```
+You can also train the analysis: the step **Check** asks you short questions, and it shows how often the analysis is right.
 
 ## Your files are safe
 
-- Musicky changes your MP3 files and VirtualDJ only when you export.
-- It creates a backup first. **Undo export** restores the old bytes.
-- It changes only its own hidden tag and the hashtags in the comment. The sound, the artwork, and all other tags do not change by one byte.
-- VirtualDJ must be closed during an export. Your own cues and lists do not change. Musicky exports a beat grid only when you select it.
-- After the setup, Musicky connects to the internet only when you permit it.
+- Musicky changes a file only when you press **Export**. It creates a backup first.
+- **Undo export** restores each file as it was. If you changed a file after the export, Musicky does not overwrite your change, and it tells you.
+- In an MP3 file, only the hashtags in the comment and the hidden tag change. The sound, the artwork and all other tags do not change.
+- In VirtualDJ, your own cues and lists do not change. Musicky exports only while VirtualDJ is closed.
+- Your music never leaves your Mac. Photos and texts about artists come from Deezer and Wikipedia, but only if you permit it.
 
-## Under the hood
+## Install
 
-- **Web app**: React and WebGL, without a UI library. The map draws 10,000 tracks at 60 frames per second.
-- **Server**: Fastify and SQLite, on this computer only.
-- **Analysis**: Python with [Beat This!](https://github.com/CPJKU/beat_this), stem levels, a drop detector, and a confidence model that your answers train. [QLC+](https://www.qlcplus.org) can read the same results for light shows.
-- **Languages**: all texts are in `app/words`, and [the words on the screen](docs/words.md) shows how to add a language.
-
-Read more: [how it is built](docs/architecture.md), [how it must feel](docs/interaction.md), [glossary](docs/glossary.md), [the words on the screen](docs/words.md).
+You need a Mac with Apple silicon and macOS 14 or later. [Homebrew](https://brew.sh) installs the other programs.
 
 ```sh
-npm run dev              # start with live reload
-npm run check            # types and style
-npm test                 # unit and server tests
-npm run test:e2e         # browser tests
-npm run test:analysis    # Python tests
+brew install node uv ffmpeg
+git clone https://github.com/abossard/musicky.git
+cd musicky
+npm install
+npm run setup:analysis
+npm start
 ```
 
-The pictures show real analysis data. The artists, titles, covers and texts are invented. `npx tsx app/test/pictures.ts` creates them again.
+Then open **http://localhost:3000** in your browser.
+
+The setup downloads the analysis with its models. It needs about 1.2 GB on your disk, and you do it one time. On a Mac with an M1 Max, the analysis of a track takes about 20 to 40 seconds.
+
+## The most important keys
+
+| Key | What it does |
+|---|---|
+| Space | Play or stop |
+| Up, Down | Previous or next track |
+| Enter | Add the track to the set |
+| T | Open the tag pad |
+| 1 to 5 | Go to a step |
+| Cmd Z | Undo |
+| ? | Show all keys |
+
+With a touchpad, move the map with two fingers and pinch to zoom.
+
+## For developers
+
+Musicky is a web app that runs only on your Mac: React and WebGL in the browser, Fastify and SQLite in the server, and Python for the analysis.
+
+```sh
+npm run dev             # start with live reload
+npm run check           # types and style
+npm test                # unit tests
+npm run test:e2e        # browser tests
+npm run test:analysis   # Python tests
+```
+
+- [How it is built](docs/architecture.md)
+- [How each step behaves](docs/interaction.md)
+- [The words on the screen, and how to add a language](docs/words.md)
+- [Glossary](docs/glossary.md)
+
+The pictures show real analysis data. The artists, titles and covers in them are invented.
