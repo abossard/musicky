@@ -6,8 +6,11 @@ import type { Label, ServerEvent, Track } from '../core/types';
 import { noRealMusic, prepareLibrary, type TestLibrary } from '../test/fixtures/real-library';
 import { nameFolders } from './composeLibrary';
 import { openDatabase } from './database';
-import { tagLength } from './id3';
+import { hashOf } from './files';
+import { parseTag, tagLength } from './id3';
 import { createLibrary, registerLibrary } from './library';
+import { previewMp3, replaceTag } from './mp3';
+import { createSessions } from './sessions';
 import { readFileName } from './trackImport';
 import { findSongs } from './virtualdjXml';
 import { said } from '../core/said';
@@ -123,6 +126,15 @@ const changes: [string, Change, (before: Track) => object | null][] = [
   ({ bars, loud }) => ({ bars, loud: expect.stringMatching(new RegExp(`^${loud.slice(0, 20)}\\d{${bars - 20}}$`)) })],
   ['the track is not in the index', ({ analysisDir }, { id }) => changeJson(join(analysisDir, 'index.json'), (index: Record<string, unknown>) => Object.fromEntries(Object.entries(index).filter(([key]) => key !== id))), () => null],
   ['a different program added the same file with a new id', ({ analysisDir }, { id }) => changeJson(join(analysisDir, 'index.json'), (index: Record<string, unknown>) => ({ fresh: index[id], ...index })), ({ bars, tags }) => ({ bars, tags })],
+  ['the MP3 file has a tag with an accent as two codes, and the list of the person has it one time', async ({ home }, { id }, path) => {
+    const db = openDatabase(join(home, 'musicky.db'));
+    const sessions = createSessions(db);
+    const session = sessions.create('Words');
+    sessions.act(session.id, { type: 'tag', ids: [id], tag: 'Caf\u00e9', on: true, before: { [id]: [] } }, session.step);
+    db.close();
+    const { before } = await previewMp3(path, {});
+    await replaceTag(path, hashOf(before), parseTag(before).change({ comment: '#Cafe\u0301' }));
+  }, () => ({ tags: ['Caf\u00e9'] })],
   ['the MP3 file is only in the cloud, and its name gives the title', async (_, __, path) => {
     await writeFile(path, '');
     await truncate(path, 1_000_000);

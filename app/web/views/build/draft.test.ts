@@ -15,10 +15,15 @@ const pool = Array.from({ length: 200 }, (_, n) => track(n, n % 10 === 0 ? 84 + 
 
 describe('draft', () => {
   it('uses the songs around the usual tempo, and all songs when there are few', () => {
-    expect(draftPool(pool, { scope: [] })).toHaveLength(180);
-    expect(draftPool(pool.slice(0, 30), { scope: [] })).toHaveLength(30);
-    expect(draftPool([{ ...pool[1], missing: true }], { scope: [] })).toEqual([]);
-    expect(draftPool(pool, { scope: ['a folder without songs'] })).toEqual([]);
+    expect(draftPool(pool, { scope: [], set: [] })).toMatchObject({ tracks: { length: 180 }, otherTempo: pool.length - 180 });
+    expect(draftPool(pool.slice(0, 30), { scope: [], set: [] })).toMatchObject({ tracks: { length: 30 }, otherTempo: 0 });
+    expect(draftPool([{ ...pool[1], missing: true }], { scope: [], set: [] }).tracks).toEqual([]);
+    expect(draftPool(pool, { scope: ['a folder without songs'], set: [] }).tracks).toEqual([]);
+  });
+  it('takes one file of each song, the one in the set', () => {
+    const copies = [pool[1], { ...pool[1], id: 'copy' }];
+    expect(draftPool(copies, { scope: [], set: [] }).tracks).toHaveLength(1);
+    expect(draftPool(copies, { scope: [], set: [{ id: 'copy', phase: 'peak' }] }).tracks.map((t) => t.id)).toEqual(['copy']);
   });
   it('gives equal parts to the phases', () => {
     expect(draftSet(['a', 'b', 'c', 'd', 'e'], ['warm', 'peak']).map((s) => s.phase)).toEqual(['warm', 'warm', 'warm', 'peak', 'peak']);

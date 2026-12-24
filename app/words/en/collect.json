@@ -7,7 +7,7 @@
   "collect_library": "Your library",
   "collect_add_music": "Add music",
   "collect_add_new_files": "Add {count, plural, one {# new file} other {# new files}}",
-  "collect_analysis_of": "Analysis of {count, plural, one {# track} other {# tracks}}",
+  "collect_analysis_of": "Analysis of {count, plural, one {# file} other {# files}}",
   "collect_to_do": "To do",
   "collect_no_new_files": "No new files in your folders.",
   "collect_new_files_in": "New files in {folders}.",

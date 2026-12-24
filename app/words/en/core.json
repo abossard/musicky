@@ -102,5 +102,6 @@
   "core_redone": "Redone: {name}.",
   "core_first_session": "First session",
   "core_both_edits": "Another window changed this session. Both changes are shown.",
+  "core_session_deleted": "Another window deleted this session. A different session is open now.",
   "core_back_online": "Musicky responds again. All changes are saved."
 }

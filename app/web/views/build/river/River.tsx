@@ -41,6 +41,8 @@ export const RIVER_KEYS: KeyHint[] = [
   { keys: 'Up, Down', text: m.build_key_flow_next },
   { keys: 'L', text: m.build_key_flow_link },
   { keys: 'D', text: m.build_key_flow_no_next },
+  { keys: 'A', text: m.build_key_list_crate },
+  { keys: 'Delete', text: m.build_key_list_remove },
   { keys: 'F', text: m.build_full_flow },
   { keys: 'Escape', text: m.build_key_flow_back },
 ];
@@ -118,6 +120,7 @@ export function River(props: RiverProps) {
         </div>
       )}
       <div className="river-tag" ref={tag} hidden />
+      {chosen.size > 0 && <span className="river-chosen">{m.explore_selected_count({ count: chosen.size })}</span>}
       {content.songs.length > 0 && (
         <button className="quiet river-full" aria-label={m.build_full_flow()} title={m.build_full_flow_title()} onClick={() => stage.current!.showAll()}><IconFocusCentered size={18} stroke={1.75} /></button>
       )}

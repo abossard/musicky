@@ -7,7 +7,13 @@ const order = (page: Page) => rows(page).evaluateAll((all) => all.map((row) => (
 test('draft a set and move a track with a key, also on a small screen, and the order stays', async ({ page, request }) => {
   const { id } = await newSession(request, `Draft ${Date.now()}`);
   await openStep(page, id, 'build');
-  await page.getByRole('slider', { name: 'Length' }).fill('30');
+  const length = page.getByRole('slider', { name: 'Length' });
+  // A click gives the slider the focus, so the arrow keys move it.
+  await length.click();
+  const minutes = Number(await length.inputValue());
+  await page.keyboard.press('ArrowRight');
+  await expect(length).toHaveValue(String(minutes + 5));
+  await length.fill('30');
   await expect(page.getByText(/\d+ tracks, \d+:\d\d, from \d+ tracks/)).toBeVisible();
   await page.getByRole('button', { name: 'Create set' }).click();
   await page.getByRole('button', { name: 'List', exact: true }).click();
@@ -37,8 +43,14 @@ test('draft a set and move a track with a key, also on a small screen, and the o
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect.poll(() => order(page)).toEqual(moved);
+  await request.post(`/api/sessions/${id}/snapshots`, { data: { name: 'x'.repeat(200) } });
   await page.reload();
   await expect.poll(() => order(page)).toEqual(moved);
+
+  // A long name of a snapshot does not go outside its window.
+  await page.getByRole('button', { name: /^Snapshots/ }).click();
+  await page.getByRole('button', { name: /^Compare x/ }).click();
+  await expect.poll(() => page.locator('dialog[open]').evaluate((window) => window.scrollWidth - window.clientWidth)).toBe(0);
 });
 
 test('collected songs go into all phases with one click, a click plays a track, and the keys go on to the next track and to the change into it', async ({ page, request }) => {

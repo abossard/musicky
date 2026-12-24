@@ -1,5 +1,6 @@
 import { IconChevronDown, IconCopy, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
+import { routeOf } from '../../core/session';
 import { sessions, useStore } from '../store';
 import { NameForm } from './NameForm';
 import { Popover } from './Popover';
@@ -56,7 +57,7 @@ function SessionPanel({ close }: { close: () => void }) {
     <div className="stack">
       <div>
         <h3 className="session-name">{session.name}</h3>
-        <small>{m.app_session_summary({ tracks: session.state.set.length, snapshots: session.snapshots.length })}</small>
+        <small>{m.app_session_summary({ tracks: routeOf(session.state.set).length, snapshots: session.snapshots.length })}</small>
       </div>
       <div className="row">
         <button onClick={() => setTask('rename')}><IconPencil {...ICON} />{m.app_rename()}</button>

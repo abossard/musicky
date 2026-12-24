@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { barAt, barLength, barTime, sectionAt } from '../../core/bars';
 import { inScope } from '../../core/session';
 import { LABELS, type Track } from '../../core/types';
-import { hasKeyFocus, isWriting } from '../focus';
+import { hasKeyFocus, isForSlider, isWriting } from '../focus';
 import { openHelp, viewOwns } from '../Help';
 import { player } from '../player';
 import { getState, goTo, load, useStore, VIEWS, type State } from '../store';
@@ -178,7 +178,7 @@ export function useDeckKeys() {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return false;
       const key = nameOf(event);
       const run = action(key);
-      if (!run || belongsToFocus(key, document.activeElement)) return false;
+      if (!run || isForSlider(event) || belongsToFocus(key, document.activeElement)) return false;
       event.preventDefault();
       if (!event.repeat || REPEATS.test(key)) run();
       return true;

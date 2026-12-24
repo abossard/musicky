@@ -18,7 +18,10 @@ test.each([
   ['PEAK', 'peak'],
   ['New', 'New'],
   [' # ', ''],
-])('the spelling of "%s" is "%s"', (word, spelled) => expect(spellingOf(word, ['peak'])).toBe(spelled));
+  // The same letters with accents as two codes, from a paste or from a file.
+  ['u\u0308berliebe', '\u00dcberliebe'],
+  ['Cafe\u0301', 'Caf\u00e9'],
+])('the spelling of "%s" is "%s"', (word, spelled) => expect(spellingOf(word, ['peak', '\u00dcberliebe'])).toBe(spelled));
 
 test('each word has its number of songs', () => expect([...wordsOf(tracks)]).toEqual([['peak', 1], ['vocal', 2], ['Peak time', 1], ['voice', 1]]));
 
@@ -29,6 +32,7 @@ test('two spellings of a word become the one that most songs have, and a song ha
   expect(songs[3]).toBe(written[3]);
   // The spelling of the person counts more than the one of most files.
   expect(withOneSpelling(written, ['Dark']).map((s) => s.tags)).toEqual([['Dark', 'warm'], ['Dark'], ['Dark'], ['warm']]);
+  expect(withOneSpelling([{ tags: ['Cafe\u0301', 'Caf\u00e9'] }, { tags: ['cafe\u0301'] }]).map((s) => s.tags)).toEqual([['Caf\u00e9'], ['Caf\u00e9']]);
 });
 
 test('words are in the order of the pad, the others come last', () => expect(inPadOrder(['x', 'voice', 'a', 'peak'], pad)).toEqual(['peak', 'voice', 'x', 'a']));
@@ -65,11 +69,11 @@ describe('filter', () => {
 });
 
 const offered = (id: string, words: string[], ...tags: string[]) => ({ ...track(id, ...tags), virtualDj: { words } });
-const songs = [offered('a', ['Peak', 'dark']), offered('b', ['peak']), offered('c', ['PEAK', 'peak'], 'peak'), offered('d', ['dark']), track('e')];
+const songs = [offered('a', ['Peak', 'dark']), offered('b', ['peak']), offered('c', ['PEAK', 'peak'], 'peak'), offered('d', ['dark']), track('e'), offered('f', ['Caf\u00e9']), offered('g', ['cafe\u0301'])];
 
 test.each<[string, Person['answered'], string[]]>([
-  ['a word of a tag is no offer', {}, ['dark ad', 'Peak ab']],
-  ['an answer takes the offer of one song', { a: ['peak'], d: ['dark'] }, ['dark a', 'peak b']],
+  ['a word of a tag is no offer', {}, ['Caf\u00e9 fg', 'dark ad', 'Peak ab']],
+  ['an answer takes the offer of one song', { a: ['peak'], d: ['dark'] }, ['Caf\u00e9 fg', 'dark a', 'peak b']],
 ])('words from VirtualDJ: %s', (_, answered, expected) => {
   expect(offeredWords(songs, { answered }).map((o) => `${o.word} ${o.songs.map((s) => s.id).join('')}`)).toEqual(expected);
 });

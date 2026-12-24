@@ -228,11 +228,11 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
     }
   }
 
-  async function prepare(session: number, at: Date): Promise<Prepared> {
+  async function prepare(session: number, at: Date, isNewLook: boolean): Promise<Prepared> {
     const { name, state } = sessions.get(session);
     const { targets, set } = state;
     // A different program can have changed the hashtags of a file since the last look.
-    await library.refresh();
+    if (isNewLook) await library.refresh();
     const around = lookAround();
     const items = await forEach([...routeOf(set), ...set.filter((item) => item.aside)], (item) => prepareTrack(item, around, targets, at));
     const others = targets.outside === false ? [] : taggedOutside([...around.source.values()], set, around.person);
@@ -335,11 +335,12 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
   }
 
   return {
-    plan: async (session) => (await prepare(session, new Date())).plan,
+    // During a write or an undo, the files change all the time. A new look then gives each window a new library, and each window asks for a plan again.
+    plan: async (session) => (await prepare(session, new Date(), !working)).plan,
     run: (session) =>
       alone(async () => {
         const at = new Date();
-        const prepared = await prepare(session, at);
+        const prepared = await prepare(session, at, true);
         const { plan, targets } = prepared;
         if (plan.virtualDj === 'open' && (targets.cues || targets.list || targets.grids)) throw new UserError(said('server_close_virtualdj'), 409);
         const changes = [...plan.changes, ...plan.outside];

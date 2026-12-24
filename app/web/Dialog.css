@@ -3,6 +3,7 @@
 .dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .dialog.wide { width: min(980px, 94vw); }
 .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 14px 10px 24px; }
+.dialog-head h2 { overflow-wrap: anywhere; }
 .dialog-head .icon { flex: none; }
 .dialog-body { padding: 2px 24px 22px; }
 

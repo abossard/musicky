@@ -18,8 +18,8 @@ export function DraftForm({ onDone }: { onDone?: () => void }) {
   const byId = useStore((s) => s.byId);
   const graph = useStore((s) => s.graph);
   const state = useStore((s) => s.session.state);
-  const pool = useMemo(() => draftPool(tracks, state), [tracks, state]);
-  const [planning] = useState(() => createPlanning(getState().session.state.wish, () => ({ pool: draftPool(getState().tracks, getState().session.state), graph: getState().graph })));
+  const { tracks: pool, otherTempo } = useMemo(() => draftPool(tracks, state), [tracks, state]);
+  const [planning] = useState(() => createPlanning(getState().session.state.wish, () => ({ pool: draftPool(getState().tracks, getState().session.state).tracks, graph: getState().graph })));
   useEffect(() => planning.another(routeOf(getState().session.state.set).map((s) => s.id)), [planning]);
   const { route, wish } = usePlan(planning);
   // The picture shows the draft as a set of its own.
@@ -41,6 +41,7 @@ export function DraftForm({ onDone }: { onDone?: () => void }) {
       <Evening state={drafted} byId={byId} graph={graph} focus={null} pool={pool} planning={planning} onSong={() => undefined} onPhase={() => undefined} />
       <small aria-live="polite">
         {!pool.length ? m.build_draft_no_tracks() : !route ? m.build_selecting_tracks() : state.scope.length ? m.build_draft_from_folders({ ...summary, folders: state.scope.length }) : m.build_draft_from_all(summary)}
+        {route != null && otherTempo > 0 && <> {m.build_draft_other_tempo({ count: otherTempo })}</>}
       </small>
       <button className="go" disabled={!route?.length} onClick={submit}>{m.build_draft_set()}</button>
     </div>

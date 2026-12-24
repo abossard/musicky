@@ -84,12 +84,20 @@ const MIGRATIONS: (string | ((db: Database) => void))[] = [
   -- Each tag that a file ever had, in lower case.
   CREATE TABLE file_words (track TEXT NOT NULL, word TEXT NOT NULL, PRIMARY KEY (track, word)) WITHOUT ROWID;
   `,
+  `
+  -- The id of a deleted session is never used again: a window can still have changes for that session.
+  CREATE TABLE new_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, step INTEGER NOT NULL DEFAULT 0, updated TEXT NOT NULL);
+  INSERT INTO new_sessions SELECT id, name, step, updated FROM sessions;
+  DROP TABLE sessions;
+  ALTER TABLE new_sessions RENAME TO sessions;
+  `,
 ];
 
 export function openDatabase(file: string): Database {
   const db = new Sqlite(file);
   db.pragma('journal_mode = WAL');
-  db.pragma('foreign_keys = ON');
+  // A migration can replace a table. With foreign keys, that deletes all rows that refer to it.
+  db.pragma('foreign_keys = OFF');
   const done = db.pragma('user_version', { simple: true }) as number;
   MIGRATIONS.slice(done).forEach((entry, i) =>
     db.transaction(() => {
@@ -98,5 +106,6 @@ export function openDatabase(file: string): Database {
       db.pragma(`user_version = ${done + i + 1}`);
     })(),
   );
+  db.pragma('foreign_keys = ON');
   return db;
 }

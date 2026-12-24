@@ -4,7 +4,7 @@
   "check_key_ab": "Answer A or B",
   "check_key_questions": "Previous or next question",
   "check_key_section": "After a no: select the correct section label",
-  "check_key_undo": "Undo your last answer",
+  "check_key_undo": "Go back to your last answer",
   "check_load_failed": "Cannot load the questions",
   "check_loading": "Loading questions. After a restart, this can take a minute.",
   "check_start_title": "Improve the analysis",

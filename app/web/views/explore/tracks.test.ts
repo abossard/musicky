@@ -14,7 +14,7 @@ const track = (id: string, { bpm = 124, ...change }: Change = {}): Track => ({
 describe('search', () => {
   const tracks = [
     track('Cola', { artist: 'CamelPhat & Elderbrook', bpm: 122, key: '5B', genres: ['Melodic House & Techno', 'Tech House'] }),
-    track('Déjà Vu 1999', { artist: 'Beyoncé', bpm: 125.6, key: '8A', tags: ['Warm up'], folder: '_03_BANGERS' }),
+    track('Déjà Vu 1999', { artist: 'Beyoncé', bpm: 125.57, key: '8A', tags: ['Warm up'], folder: '_03_BANGERS' }),
     track('Bad 8A', { artist: 'Tiësto & KØLSCH', bpm: 126, key: '1B' }),
   ];
   test.each([
@@ -28,6 +28,9 @@ describe('search', () => {
     ['124-126', 2],
     ['126 - 124', 2],
     ['126', 2],
+    ['126-132', 2],
+    ['125.6-125.9', 1],
+    ['125.6', 1],
     ['1999', 1],
     ['#warm', 1],
     ['tech house', 1],

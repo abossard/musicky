@@ -70,7 +70,10 @@ test('draft a set, link songs, move the bars of a change, find a route, and take
   const free = (await libraryOf(request)).tracks.filter((t) => t.energy != null && !set.some((s) => s.id === t.id)).map((t) => t.id);
   const actions = phases.map((phase, i): OneAction => ({ type: 'add', ids: free.slice(i * 3, i * 3 + 3), phase, aside: true }));
   await act(request, id, { type: 'together', name: said('core_step_to_crate', { count: 3 * phases.length }), actions });
-  await inSet(page, set.length + 3 * phases.length);
+  // The crate tracks come into the window, and they are not tracks of the set.
+  await expect(page.getByText(/^3 tracks in the crate/)).toHaveCount(phases.length);
+  await inSet(page, set.length);
+  await expect(page.locator('.build-count')).toContainText(`${set.length} tracks, `);
 
   // The route follows the energy line. One step back brings the route and the wish of before.
   const route = await routeIds(request, id);
@@ -100,6 +103,11 @@ test('draft a set, link songs, move the bars of a change, find a route, and take
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowUp');
   await expect(slider).toHaveValue(String(energy + 2));
   await expect.poll(async () => (await sessionOf(request, id)).state.wish.energy[0]).toBe(energy + 2);
+  // The keys Left and Right are for the slider too, not for the deck.
+  for (const [key, value] of [['ArrowRight', energy + 2.5], ['ArrowLeft', energy + 2]] as const) {
+    await page.keyboard.press(key);
+    await expect.poll(async () => (await sessionOf(request, id)).state.wish.energy[0]).toBe(value);
+  }
   const pressed = (await stepNow()) - (step + 2);
   for (let i = 0; i < pressed; i++) await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(async () => (await sessionOf(request, id)).state.wish.energy[0]).toBe(energy);

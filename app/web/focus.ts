@@ -29,6 +29,13 @@ addEventListener('keydown', () => {
 /** A window or a menu is open over the view. */
 export const isCovered = () => !!document.querySelector('dialog[open], [role="menu"]');
 
-/** May a view use this key? Not when another part used it, with a command key, while the person writes, or while a dialog or a menu is open. */
+// Some browsers give a slider no focus after a click. Then its keys would go to the view and the deck.
+addEventListener('pointerup', ({ target }) => target instanceof HTMLInputElement && target.type === 'range' && target.focus());
+
+/** Does this key move the slider that has the focus? Then it is for the slider, not for a view or the deck. */
+export const isForSlider = ({ target, key }: KeyboardEvent) =>
+  target instanceof Element && target.matches('input[type="range"]') && /^(Arrow|Page)|^(Home|End)$/.test(key);
+
+/** May a view use this key? Not when another part used it, with a command key, on a slider, while the person writes, or while a dialog or a menu is open. */
 export const isForView = (event: KeyboardEvent) =>
-  !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.altKey && !isWriting(event.target) && !isCovered();
+  !event.defaultPrevented && !event.metaKey && !event.ctrlKey && !event.altKey && !isForSlider(event) && !isWriting(event.target) && !isCovered();

@@ -16,7 +16,7 @@ export function useWays(after: Track | undefined, route: TrackId[], inSet: Reado
   const from = useDeferredValue(after);
   const library = useMemo(() => tracks.filter((t) => inScope(t, { scope })), [tracks, scope]);
   return useMemo(
-    () => (from ? waysOn(from, { graph, set: tracksOf([...inSet], byId), library, played: tracksOf(route.slice(0, route.indexOf(from.id) + 1), byId), energy }) : []),
+    () => (from ? waysOn(from, { graph, set: tracksOf([...inSet], byId), crate: new Set([...inSet].filter((id) => !route.includes(id))), library, played: tracksOf(route.slice(0, route.indexOf(from.id) + 1), byId), energy }) : []),
     [from, graph, inSet, byId, library, route, energy],
   );
 }

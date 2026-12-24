@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { gunzipSync, gzip } from 'node:zlib';
 import type { FastifyInstance } from 'fastify';
-import { withOneSpelling } from '../core/tags';
+import { composedWord, withOneSpelling } from '../core/tags';
 import type { Library, Track, TrackDetail, TrackId } from '../core/types';
 import { composeLibrary, type Surroundings } from './composeLibrary';
 import type { Config } from './config';
@@ -66,7 +66,7 @@ export function createLibrary(db: Database, config: Config, events: Events, sour
 
   async function importFile(file: TrackFile) {
     const loaded = await sources.load(file);
-    if (loaded) loaded.row.tags = fileWords.tagsIn(file.id, loaded.row.tags);
+    if (loaded) loaded.row.tags = fileWords.tagsIn(file.id, loaded.row.tags).map(composedWord);
     return loaded && { tag: loaded.detail.hiddenTag, tags: loaded.row.tags, values: [file.id, file.path, JSON.stringify(loaded.row), await compress(JSON.stringify(loaded.detail)), file.stamp] };
   }
 
@@ -78,7 +78,7 @@ export function createLibrary(db: Database, config: Config, events: Events, sour
       const rows = await Promise.all(batch.map(importFile));
       db.transaction(() => rows.forEach((row) => row && putRow.run(row.values)))();
       const news = foreignTags.learn(rows.flatMap((row, at) => (row?.tag ? [{ track: batch[at].id, tag: row.tag }] : [])));
-      const tagsBefore = (id: TrackId) => (known.has(id) ? (JSON.parse(known.get(id)!.row) as TrackRow).tags : []);
+      const tagsBefore = (id: TrackId) => (known.has(id) ? (JSON.parse(known.get(id)!.row) as TrackRow).tags.map(composedWord) : []);
       const words = fileWords.learn(rows.flatMap((row, at) => (row ? [{ track: batch[at].id, tags: row.tags, before: tagsBefore(batch[at].id) }] : [])));
       for (const one of [news, words]) if (one) events.send({ type: 'person', ...one });
     }

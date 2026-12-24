@@ -28,7 +28,7 @@ async function fakeRound(page: Page, tracks: Track[]): Promise<string[]> {
   return answers;
 }
 
-test('answer the questions with the keys, hear each one, and go back to change an answer', async ({ page, request, browserName }) => {
+test('answer the questions with the keys, hear each one, and go back to change an answer', async ({ page, request, browserName, isMobile }) => {
   const { tracks } = await libraryOf(request);
   const answers = await fakeRound(page, tracks);
   await page.goto('/#check');
@@ -54,6 +54,14 @@ test('answer the questions with the keys, hear each one, and go back to change a
   await expect(place).toHaveText('Question 3 of 3');
   await expectSound();
   expect(answers).toEqual(['p0 yes', 'p1 is:breakdown']);
+
+  // A screen without a keyboard shows the gestures, not the keys.
+  if (!isMobile) {
+    await page.keyboard.press('?');
+    await expect(page.locator('dialog[open]')).toContainText('Go back to your last answer');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+  }
 
   await page.keyboard.press('ControlOrMeta+z');
   await expect(place).toHaveText('Question 2 of 3');

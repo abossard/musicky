@@ -108,7 +108,10 @@ export function createSaving({ onWork, onNews, onGone }: SavingEvents) {
         const known = saved.get(open)!;
         if (news && (news.id !== open || news.step === known.step)) return;
         const session = await api.session(open).catch((error: ApiError) => {
-          if (error.status === GONE) onGone();
+          if (error.status === GONE) {
+            onNews(m.core_session_deleted());
+            onGone();
+          }
           throw error;
         });
         saved.set(open, session);

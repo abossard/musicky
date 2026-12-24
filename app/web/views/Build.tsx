@@ -107,7 +107,7 @@ function SetWork({ notice, offers, onOffers }: { notice: ReactNode; offers: numb
   return (
     <div className="view build" data-mode={mode} data-page={page}>
       <BuildHead
-        songs={state.set.length}
+        songs={route.length}
         length={lengthOf(stops)}
         toHear={toHear}
         isMain={isFree && toHear > 0}

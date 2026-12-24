@@ -9,11 +9,16 @@ const ROW_NAMES = [said('core_row_set'), said('core_row_sound'), said('core_row_
 /** All rows of the pad, also the ones that the person did not change. */
 export const padOf = ({ pad }: Pick<Person, 'pad'>): PadRow[] => ROW_NAMES.map((name, row) => pad[row] ?? { name, words: Array<null>(PAD_PLACES).fill(null) });
 
+/** A letter with an accent can be one code or two. A text from a paste or a file can have two, and it looks the same. */
+export const composedWord = (word: string) => word.normalize('NFC');
+/** Two words with the same key are one word. */
+const keyOf = (word: string) => composedWord(word).toLowerCase();
+
 /** The word as Musicky keeps it: the spelling that is known already counts. Empty: there is no word. */
 export function spellingOf(word: string, known: Iterable<string>): string {
-  const clean = word.trim().replace(/^#+/, '').trim().replace(/\s+/g, ' ');
-  const lower = clean.toLowerCase();
-  for (const other of known) if (other.toLowerCase() === lower) return other;
+  const clean = composedWord(word.trim().replace(/^#+/, '').trim().replace(/\s+/g, ' '));
+  const key = keyOf(clean);
+  for (const other of known) if (keyOf(other) === key) return other;
   return clean;
 }
 
@@ -27,10 +32,11 @@ export function wordsOf(tracks: readonly Pick<Track, 'tags'>[]): Map<string, num
 /** Two files can have "Dark" and "dark". Each song gets the spelling of the person, or else the one that most songs have. */
 export function withOneSpelling<T extends Pick<Track, 'tags'>>(tracks: T[], ofPerson: string[] = []): T[] {
   const spelling = new Map<string, string>();
-  const ofFiles = [...wordsOf(tracks)].sort(([a, m], [b, n]) => n - m || a.localeCompare(b)).map(([word]) => word);
-  for (const word of [...ofPerson, ...ofFiles]) if (!spelling.has(word.toLowerCase())) spelling.set(word.toLowerCase(), word);
+  const counts = wordsOf(tracks.map(({ tags }) => ({ tags: tags.map(composedWord) })));
+  const ofFiles = [...counts].sort(([a, m], [b, n]) => n - m || a.localeCompare(b)).map(([word]) => word);
+  for (const word of [...ofPerson, ...ofFiles]) if (!spelling.has(keyOf(word))) spelling.set(keyOf(word), word);
   return tracks.map((track) => {
-    const tags = [...new Set(track.tags.map((word) => spelling.get(word.toLowerCase())!))];
+    const tags = [...new Set(track.tags.map((word) => spelling.get(keyOf(word))!))];
     return sameData(tags, track.tags) ? track : { ...track, tags };
   });
 }
@@ -89,20 +95,20 @@ export function offeredWords(tracks: readonly Track[], { answered }: Pick<Person
   const offers = new Map<string, WordOffer>();
   for (const song of tracks) {
     if (!song.virtualDj?.words.length) continue;
-    const done = new Set([...song.tags.map((tag) => tag.toLowerCase()), ...(answered[song.id] ?? [])]);
+    const done = new Set([...song.tags, ...(answered[song.id] ?? [])].map(keyOf));
     for (const word of song.virtualDj.words) {
-      const lower = word.toLowerCase();
-      if (done.has(lower)) continue;
-      done.add(lower);
-      const offer = offers.get(lower);
+      const key = keyOf(word);
+      if (done.has(key)) continue;
+      done.add(key);
+      const offer = offers.get(key);
       if (offer) offer.songs.push(song);
-      else offers.set(lower, { word, songs: [song] });
+      else offers.set(key, { word: composedWord(word), songs: [song] });
     }
   }
   return [...offers.values()].sort((a, b) => b.songs.length - a.songs.length || a.word.localeCompare(b.word));
 }
 
-const answerAction = (songs: readonly Track[], word: string): OneAction => ({ type: 'answerWord', ids: songs.map((t) => t.id), word: word.toLowerCase() });
+const answerAction = (songs: readonly Track[], word: string): OneAction => ({ type: 'answerWord', ids: songs.map((t) => t.id), word: keyOf(word) });
 
 /** The offer of `word` becomes the tag `as` on these songs. One step with undo. `tracks` as the person sees them. */
 export function keepWord(songs: readonly Track[], word: string, as: string, known: Iterable<string>): Action {

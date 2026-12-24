@@ -4,6 +4,8 @@
 .river-full { position: absolute; left: 0; top: 0; }
 button.river-full { width: 36px; min-height: 33px; padding: 0; border-radius: 0; }
 
+.river-chosen { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); font-size: 14px; white-space: nowrap; pointer-events: none; }
+
 /* The match beside the pointer */
 .river-tag { position: absolute; left: 0; top: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 1px 10px; padding: 9px 13px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); box-shadow: 0 6px 24px #0009; pointer-events: none; font-size: 14px; line-height: 1.35; will-change: transform; }
 .river-tag[hidden] { display: none; }
@@ -22,5 +24,6 @@ button.river-full { width: 36px; min-height: 33px; padding: 0; border-radius: 0;
 /* Time goes down here, and the numbers of the energy are at the bottom */
 @media (max-width: 640px) {
   button.river-full { left: auto; right: 14px; top: auto; bottom: 36px; width: 44px; min-height: 44px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
+  .river-chosen { bottom: 36px; }
   .river-start { left: 14px; right: 14px; top: auto; bottom: 36px; padding: 16px; border-radius: var(--radius); background: var(--panel); }
 }

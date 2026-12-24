@@ -90,7 +90,12 @@ describe.skipIf(noRealMusic())('with real music', () => {
     ]);
     expect(look(music, virtualDjDir)).toEqual(before);
 
-    const run = await exporter.run(id);
+    // A plan of a second window during a write or an undo does not look at the files again: each window would ask for a plan again.
+    const refresh = vi.spyOn(library, 'refresh');
+    const writing = exporter.run(id);
+    await exporter.plan(id);
+    const run = await writing;
+    expect(refresh).toHaveBeenCalledTimes(2);
     expect(run).toMatchObject({ state: { is: 'done', written: 3, failed: [] }, list: 'Night one two', more: null });
     const info = await readMp3Info(paths[0]);
     expect(info).toMatchObject({ tags: ['deep house'], hidden: { id: tracks[0].id, phase: 'peak', sections: tracks[0].sections, grid: tracks[0].grid } });
@@ -111,7 +116,13 @@ describe.skipIf(noRealMusic())('with real music', () => {
     const changed = Object.entries(look(music, virtualDjDir)).filter(([path, hash]) => before[path] !== hash).map(([path]) => path);
     expect(changed.toSorted()).toEqual([...paths, database, join(virtualDjDir, 'MyLists/order'), join(virtualDjDir, 'MyLists/Night one two.vdjfolder')].toSorted());
 
-    await expect(exporter.undo(run.id)).resolves.toMatchObject({ state: { is: 'undone', failed: [] } });
+    refresh.mockClear();
+    const undoing = exporter.undo(run.id);
+    await exporter.plan(id);
+    await expect(undoing).resolves.toMatchObject({ state: { is: 'undone', failed: [] } });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    await exporter.plan(id);
+    expect(refresh).toHaveBeenCalledTimes(2);
     expect(look(music, virtualDjDir)).toEqual(before);
     await expect(exporter.undo(run.id)).rejects.toThrow('server_already_undone');
     expect(exporter.runs()).toMatchObject([{ id: run.id, state: { is: 'undone', written: 3 }, canUndo: false }]);

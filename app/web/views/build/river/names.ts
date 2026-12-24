@@ -16,6 +16,14 @@ const FEW_WAYS = 3;
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** "Release", or "Rele…" when there is less space. Empty: there is no space. */
+function shorten(g: CanvasRenderingContext2D, name: string, space: number): string {
+  if (g.measureText(name).width <= space) return name;
+  let text = name;
+  while (text.length > 1 && g.measureText(`${text}…`).width > space) text = text.slice(0, -1);
+  return text.length > 1 ? `${text}…` : '';
+}
+
 /** Text that is easy to read on lines and covers. */
 export function halo(g: CanvasRenderingContext2D, text: string, x: number, y: number, colour: string) {
   g.lineWidth = 5;
@@ -83,9 +91,9 @@ export function drawNames(g: CanvasRenderingContext2D, size: Size, camera: Camer
     if (to < 0 || from > size.width) return;
     const start = Math.max(chips[i]?.right ?? from, CORNER);
     const end = Math.min(chips[i + 1]?.left ?? to, size.width);
-    const name = capital(area.phase);
-    const songs = area.songs ? m.app_tracks({ count: area.songs }) : m.build_empty();
     g.font = nameFont;
+    const name = shorten(g, capital(area.phase), end - start - 8);
+    const songs = area.songs ? m.app_tracks({ count: area.songs }) : m.build_empty();
     const nameWidth = g.measureText(name).width;
     g.font = `400 14px ${BODY}`;
     const songsWidth = g.measureText(songs).width;

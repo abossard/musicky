@@ -6,22 +6,23 @@ const letters = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, 
 /** Two files of the same recording have the same full name. */
 export const fullName = (t: Track) => letters(`${t.artist} ${t.title}`);
 
-/** The song without its version, so that a radio edit and a remix count as the same song. */
-export function songName(t: Track): string {
-  const artist = t.artist.split(/,|&|\bx\b|\bft\b|\bfeat\b|\bvs\b/i)[0];
-  const title = t.title.split(/[([]| - /)[0];
-  return letters(`${artist} ${title.trim() || t.title}`);
+/** The song without its version, once with each artist of the track, because files have the artists in a different order. */
+function songNames(t: Track): string[] {
+  const title = t.title.split(/[([]| - /)[0].trim() || t.title;
+  return t.artist.split(/,|&|\bx\b|\bft\b|\bfeat\b|\bvs\b/i).map((artist) => letters(`${artist} ${title}`));
 }
+/** The song with its first artist, so that a radio edit and a remix count as the same song. */
+export const songName = (t: Track): string => songNames(t)[0];
 
-/** The first tracks of a list, without a song that is in use. A song with two versions comes one time. */
-export function firstSongs<T extends { track: Track }>(list: Iterable<T>, used: Iterable<string>, count: number): T[] {
-  const names = new Set(used);
+/** The first tracks of a list, without a song that is in use. A song with two versions comes one time. Two songs with one title and one artist in common are one song. */
+export function firstSongs<T extends { track: Track }>(list: Iterable<T>, used: Iterable<Track>, count: number): T[] {
+  const names = new Set(Array.from(used).flatMap(songNames));
   const found: T[] = [];
   for (const item of list) {
     if (found.length === count) break;
-    const name = songName(item.track);
-    if (names.has(name)) continue;
-    names.add(name);
+    const own = songNames(item.track);
+    if (own.some((name) => names.has(name))) continue;
+    own.forEach((name) => names.add(name));
     found.push(item);
   }
   return found;

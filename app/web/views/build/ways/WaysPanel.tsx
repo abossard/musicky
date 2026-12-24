@@ -14,7 +14,7 @@ import './WaysPanel.css';
 import { bpmText, m, numberText } from '../../../words';
 
 const ENERGY: Record<Energy, () => string> = { calmer: m.build_calmer, same: m.build_same, more: m.build_more };
-const GROUPS: Record<Way['of'], () => string> = { link: m.build_group_linked, set: m.deck_in_set, library: m.export_outside };
+const GROUPS: Record<Way['of'], () => string> = { link: m.build_group_linked, set: m.deck_in_set, crate: m.build_group_crate, library: m.export_outside };
 
 interface WaysPanelProps {
   after: Track;
@@ -95,7 +95,7 @@ const WayRow = memo(function WayRow({ after, way: { track, link, of, fit }, numb
       </button>
       {of === 'library' ? (
         <button className="quiet icon" onClick={() => add(after.id, track.id)} aria-label={m.build_add_after({ title: track.title, after: after.title })} title={m.explore_add_to_set()}><IconPlus size={18} stroke={1.75} /></button>
-      ) : of === 'set' ? (
+      ) : of !== 'link' ? (
         <button className="quiet icon" onClick={() => toggleLink(pair)} aria-label={m.build_link_named({ from: after.title, to: track.title })} title={place ? m.build_link_at_position({ position: place }) : m.build_link()}><IconLink size={18} stroke={1.75} /></button>
       ) : isNext ? (
         <span className="way-next" title={m.build_in_set_order()}><IconCheck size={18} stroke={1.75} aria-label={m.build_in_set_order()} /></span>

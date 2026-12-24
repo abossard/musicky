@@ -1,7 +1,7 @@
 import { reasonsFor } from '../../../../core/reasons';
 import type { TrackId } from '../../../../core/types';
 import { watchGestures, type Point } from '../../../gestures';
-import { bringIn, coverSize, curveBetween, distanceTo, footHeight, fullView, moveBy, roomIn, TITLE, toRiver, toScreen, towards, type Camera, type Size } from './camera';
+import { bringIn, coverSize, curveBetween, distanceTo, footHeight, fullView, moveBy, pushAtEdge, roomIn, TITLE, toRiver, toScreen, towards, type Camera, type Size } from './camera';
 import { contentOf, waysFrom, type Content, type RiverSong, type SetData, type Way } from './content';
 import { ALL, songIn, type Focus, type FocusEvent } from './focus';
 import { FREE, landingAt, nextHand, type Hand, type Landing, type Thing } from './hand';
@@ -48,8 +48,6 @@ const FEW_SONGS = 6;
 const ROUTE_REACH = 9;
 const LINK_REACH = 6;
 const DOUBLE_TAP_ZOOM = 1.9;
-/** In this distance from the edge, the view moves with the hand. In pixels, and in pixels for each millisecond. */
-const EDGE = { size: 40, speed: 0.55 };
 
 const stillness = matchMedia('(prefers-reduced-motion: reduce)');
 const nameOf = (song?: RiverSong) => song?.title ?? '';
@@ -106,18 +104,14 @@ export function createStage(canvas: HTMLCanvasElement, tagElement: HTMLElement, 
       camera = towards(camera, goal, 1 - Math.exp(-passed / 70));
       if (Math.hypot(camera.x - goal.x, camera.y - goal.y) < 0.4 && Math.abs(camera.zoom / goal.zoom - 1) < 0.001) [camera, goal] = [goal, null];
     }
-    const pushed = pushAtEdge(passed);
+    const pushed = pushView(passed);
     if (size.width && size.height && data) paint(canvas, size, camera, { content, layout, places, focus: data.focus, ways, chosen: data.chosen, hand, match, wish: data.wish, wishTimes }, water, pictures);
     if (move || goal || pushed) refresh();
   }
 
-  /** With something in the hand near the edge, the view goes on in this direction. */
-  function pushAtEdge(passed: number): boolean {
+  function pushView(passed: number): boolean {
     if (!pointer || hand.is === 'free' || (hand.is === 'song' && !hand.far)) return false;
-    const push = (value: number, room: number) => (value < EDGE.size ? 1 : value > room - EDGE.size ? -1 : 0) * EDGE.speed * passed;
-    const [dx, dy] = [push(pointer.at.x, size.width), push(pointer.at.y - (camera.upright ? 0 : EDGE.size / 2), size.height)];
-    if (!dx && !dy) return false;
-    const next = moveBy(camera, layout, size, { dx, dy, zoom: 1, at: pointer.at });
+    const next = pushAtEdge(camera, layout, size, pointer.at, passed, isFull);
     if (next.x === camera.x && next.y === camera.y) return false;
     [camera, isFull, comesBack] = [next, false, false];
     moveHand(pointer.at);

@@ -1,6 +1,6 @@
 import { strengthOf } from './energy';
 import { byFit, energyOf, fit, type Fit } from './fit';
-import { firstSongs, songName } from './songs';
+import { firstSongs } from './songs';
 import type { Track, TrackId } from './types';
 
 /**
@@ -51,14 +51,16 @@ export interface Way {
   track: Track;
   fit: Fit;
   link: Link | null;
-  /** The person linked it, or it is in the set, or it is new. */
-  of: 'link' | 'set' | 'library';
+  /** The person linked it, or it is in the set, or in the crate, or it is new. */
+  of: 'link' | 'set' | 'crate' | 'library';
 }
 
 export interface WaysWish {
   graph: Graph;
   /** All songs of the set. */
   set: Track[];
+  /** The songs of the set that are in the crate. */
+  crate?: ReadonlySet<TrackId>;
   /** All songs that can come into the set. */
   library: Track[];
   /** Songs that do not come again, such as the route before this song. A linked song is always a way. */
@@ -74,25 +76,26 @@ const NEW = 8;
 const STEP = 0.4;
 
 /** The ways on from a song: the linked songs first, then songs of the set that fit, then new ones. */
-export function waysOn(from: Track, { graph, set, library, played, energy }: WaysWish): Way[] {
+export function waysOn(from: Track, { graph, set, crate = new Set(), library, played, energy }: WaysWish): Way[] {
   const inSet = new Set(set.map((t) => t.id));
   const byId = new Map([...library, ...set].map((t) => [t.id, t]));
   const linked = graph.out(from.id).flatMap((l) => byId.get(l.to) ?? []);
-  const used = [from, ...played, ...linked].map(songName);
+  const used = [from, ...played, ...linked];
   const side = { calmer: -1, same: 0, more: 1 }[energy];
   const strength = strengthOf(from);
   const fits = (track: Track) => !track.missing && (!side || (strengthOf(track) - strength) * side >= STEP);
   const best = (pool: Track[]) => byFit(from, pool.filter(fits), energyOf(from) + side);
   // A song of the set has its place already, so it is only a way when it fits well.
   const near = firstSongs(best(set).filter((s) => s.fit.good), used, FROM_SET);
-  const fresh = firstSongs(best(library.filter((t) => !inSet.has(t.id))), [...used, ...set.map(songName)], NEW);
+  const fresh = firstSongs(best(library.filter((t) => !inSet.has(t.id))), [...used, ...set], NEW);
   const ways = (found: { track: Track; fit: Fit }[], of: Way['of']): Way[] => found.map((way) => ({ ...way, link: null, of }));
   return [
     ...graph.out(from.id).flatMap((link): Way[] => {
       const track = byId.get(link.to);
       return track ? [{ track, fit: fit(from, track, energyOf(track), link), link, of: 'link' }] : [];
     }),
-    ...ways(near, 'set'),
+    ...ways(near.filter((way) => !crate.has(way.track.id)), 'set'),
+    ...ways(near.filter((way) => crate.has(way.track.id)), 'crate'),
     ...ways(fresh, 'library'),
   ];
 }

@@ -25,6 +25,7 @@ describe('waysOn', () => {
     ['a played song and its other versions do not come again', { set: [a, d], played: [d] }, 'B:link C:link E:library G:library'],
     ['more energy', { set: pool, energy: 'more' }, 'B:link C:link D:set E:set G:library'],
     ['calmer', { set: pool, energy: 'calmer' }, 'B:link C:link'],
+    ['a song of the crate is a way, but not one of the set', { set: pool, crate: new Set(['E']) }, 'B:link C:link D:set E:crate G:library'],
   ])('%s', (_, wish, wanted) => {
     const ways = waysOn(a, { graph, set: [], library, played: [], energy: 'same', ...wish });
     expect(ways.map((w) => `${w.track.id}:${w.of}`).sort().join(' ')).toBe(wanted);

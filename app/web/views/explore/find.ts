@@ -1,3 +1,4 @@
+import { bpmText } from '../../../core/bars';
 import { suggest } from '../../../core/draft';
 import { describeFit, energyOf } from '../../../core/fit';
 import { said, type Said } from '../../../core/said';
@@ -23,17 +24,20 @@ function textOf(track: Track): string {
 
 type Test = (track: Track) => boolean;
 
+/** Is the BPM from `low` to `high`, as it is, as the list shows it, or as a whole number? */
+const hasBpm = (track: Track, low: number, high: number) => [track.grid.bpm, Number(bpmText(track)), Math.round(track.grid.bpm)].some((bpm) => bpm >= low && bpm <= high);
+
 function testFor(word: string): Test {
   const range = /^(\d{2,3}(?:\.\d+)?)-(\d{2,3}(?:\.\d+)?)$/.exec(word);
   if (range) {
     const [low, high] = [Number(range[1]), Number(range[2])].sort((a, b) => a - b);
-    return (t) => t.grid.bpm >= low && t.grid.bpm <= high;
+    return (t) => hasBpm(t, low, high);
   }
   const stars = /^([1-5])\*$/.exec(word);
   if (stars) return (t) => (t.virtualDj?.stars ?? 0) >= Number(stars[1]);
   const hasWord: Test = (t) => textOf(t).includes(word);
   if (/^(1[0-2]|[1-9])[ab]$/.test(word)) return (t) => t.key?.toLowerCase() === word;
-  if (/^\d{2,3}(\.\d+)?$/.test(word)) return (t) => Math.round(t.grid.bpm) === Number(word) || t.grid.bpm === Number(word) || hasWord(t);
+  if (/^\d{2,3}(\.\d+)?$/.test(word)) return (t) => hasBpm(t, Number(word), Number(word)) || hasWord(t);
   return hasWord;
 }
 

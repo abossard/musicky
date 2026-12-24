@@ -1,5 +1,5 @@
 import { byFit, type Fit } from './fit';
-import { firstSongs, songName } from './songs';
+import { firstSongs } from './songs';
 import type { Track } from './types';
 
 export interface Suggestion {
@@ -9,7 +9,7 @@ export interface Suggestion {
 
 /** The best tracks to play after `from`, without a song that is already in use. */
 export function suggest(from: Track, pool: Track[], used: Track[], wantedEnergy: number, count: number): Suggestion[] {
-  return firstSongs(byFit(from, pool.filter((t) => !t.missing), wantedEnergy), [from, ...used].map(songName), count);
+  return firstSongs(byFit(from, pool.filter((t) => !t.missing), wantedEnergy), [from, ...used], count);
 }
 
 /** The phase of the track at place `i`, when the phases get equal parts of the set. */

@@ -53,6 +53,17 @@ export function moveBy(camera: Camera, layout: Layout, size: Size, { dx, dy, zoo
   return limit({ ...camera, x: at.x + dx - (at.x - camera.x) * factor, y: at.y + dy - (at.y - camera.y) * factor, zoom: next }, layout, size);
 }
 
+/** In this distance from the edge, the view moves with the hand. In pixels, and in pixels for each millisecond. */
+const PUSH = { size: 40, speed: 0.55 };
+
+/** With something in the hand near the edge, the view goes on in this direction. A full wide view has all songs, so it stays. */
+export function pushAtEdge(camera: Camera, layout: Layout, size: Size, at: Point, passed: number, isFull: boolean): Camera {
+  if (isFull && !camera.upright) return camera;
+  const push = (value: number, room: number) => (value < PUSH.size ? 1 : value > room - PUSH.size ? -1 : 0) * PUSH.speed * passed;
+  const [dx, dy] = [push(at.x, size.width), push(at.y - (camera.upright ? 0 : PUSH.size / 2), size.height)];
+  return dx || dy ? moveBy(camera, layout, size, { dx, dy, zoom: 1, at }) : camera;
+}
+
 /** The smallest move that brings this place into the view, with space for what comes after it. */
 export function bringIn(camera: Camera, size: Size, place: Place): Camera {
   const { left, top, right, bottom } = edge(camera);
