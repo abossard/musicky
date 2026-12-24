@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -76,6 +76,19 @@ test.each([
   start();
   expect((await call('POST', '/api/jobs', inFolder(work))).status).toBe(200);
   expect(service().asked).toEqual(inFolder(asked));
+});
+
+test.each([
+  { state: 'is there, so the copy is known', isThere: true, status: 400 },
+  { state: 'is gone, so the copy can take its place', isThere: false, status: 200 },
+])('a second copy of a track, when the first file $state', async ({ isThere, status }) => {
+  const id = 'a'.repeat(16);
+  const [first, copy] = ['new/a.mp3', 'out/c.mp3'].map((name) => join(realpathSync(folder), name));
+  writeFileSync(join(folder, 'index.json'), JSON.stringify({ [id]: { path: first } }));
+  writeFileSync(join(folder, 'files.json'), JSON.stringify({ [copy]: [0, 0, id.repeat(4)] }));
+  if (!isThere) rmSync(first);
+  start();
+  expect((await call('POST', '/api/jobs', { job: 'analyze', folders: [join(folder, 'out')] })).status).toBe(status);
 });
 
 test.each([

@@ -202,7 +202,8 @@ export function createExporter(db: Database, config: Config, library: LibrarySto
       if (isOnlyInCloud(state)) throw new UserError(IN_CLOUD, 500);
       const edit = person.edits[id];
       const original = source.get(id)!;
-      const phase = item.phase ?? (await readMp3Info(path)).hidden?.phase ?? '';
+      const inFile = item.phase == null ? await readMp3Info(path) : null;
+      const phase = item.phase ?? fileWords.phaseIn(id, inFile!.tags) ?? inFile!.hidden?.phase ?? '';
       const hashtags = hashtagsOf(phase, track.tags);
       const hidden = targets.hidden ? makeHiddenTag({ source: original, final: await readFinal(id), events: library.track(id).events, track, edit, links: links.get(id) ?? [], phase }, at.toISOString()) : undefined;
       const change = { ...(hidden && { hidden }), ...(targets.visible && { tags: hashtags }) };

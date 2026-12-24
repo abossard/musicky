@@ -20,7 +20,11 @@ export const isInText = (target: EventTarget | null) =>
 
 // In some browsers, Backspace leaves the page. The views use this key too, so this listener comes after all others.
 const stay = (event: KeyboardEvent) => event.key === 'Backspace' && !isInText(event.target) && event.preventDefault();
-addEventListener('keydown', () => addEventListener('keydown', stay, { once: true }), true);
+addEventListener('keydown', () => {
+  // After a key that did not come this far, the listener is still there, and not behind the others.
+  removeEventListener('keydown', stay);
+  addEventListener('keydown', stay, { once: true });
+}, true);
 
 /** A window or a menu is open over the view. */
 export const isCovered = () => !!document.querySelector('dialog[open], [role="menu"]');

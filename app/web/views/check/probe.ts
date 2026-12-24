@@ -67,7 +67,7 @@ export function barAnswer(probe: Probe, grid: Grid, bar: number): string {
 }
 
 export const answeredBar = (answer: string | null) => (answer?.startsWith('bar:') ? Number(answer.slice(4)) : null);
-export const answeredLabel = (answer: string | null) => (answer?.startsWith('is:') ? (answer.slice(3) as Label) : null);
+export const answeredLabel = (answer: string | null) => LABELS.find((label) => answer === `is:${label}`) ?? null;
 
 /** For "Is this part a drop?" with the answer No: the names that it can have. */
 export function otherLabels(probe: Probe): Label[] {

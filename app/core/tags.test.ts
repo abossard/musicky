@@ -27,6 +27,8 @@ test('two spellings of a word become the one that most songs have, and a song ha
   const songs = withOneSpelling(written);
   expect(songs.map((s) => s.tags)).toEqual([['dark', 'warm'], ['dark'], ['dark'], ['warm']]);
   expect(songs[3]).toBe(written[3]);
+  // The spelling of the person counts more than the one of most files.
+  expect(withOneSpelling(written, ['Dark']).map((s) => s.tags)).toEqual([['Dark', 'warm'], ['Dark'], ['Dark'], ['warm']]);
 });
 
 test('words are in the order of the pad, the others come last', () => expect(inPadOrder(['x', 'voice', 'a', 'peak'], pad)).toEqual(['peak', 'voice', 'x', 'a']));

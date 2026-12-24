@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, truncate, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, truncate, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import Fastify from 'fastify';
 import { afterAll, expect, onTestFinished, test } from 'vitest';
@@ -21,7 +21,7 @@ function open(files: TestLibrary) {
   onTestFinished(() => void db.close());
   const sent: ServerEvent[] = [];
   const config = { port: 0, production: false, home: files.home, analysisDir: files.analysisDir, virtualDjDir: files.virtualDjDir, pythonProject: '' };
-  return { library: createLibrary(db, config, { send: (event) => sent.push(event) }), sent };
+  return { library: createLibrary(db, config, { send: (event) => sent.push(event) }), sent, db };
 }
 
 test.each([
@@ -154,6 +154,23 @@ test.skipIf(noRealMusic())('without a change, a refresh and a new start keep the
   const second = open(files);
   await second.library.refresh();
   expect(second.library.read()).toEqual(first.library.read());
+});
+
+test.skipIf(noRealMusic())('a new version that starts without the music drive keeps all data, and reads the files when the drive is back', async () => {
+  const files = await prepareLibrary(join(FOLDER, 'drive'));
+  const first = open(files);
+  await first.library.refresh();
+  const { tracks } = first.library.read();
+  const paths = tracks.map((t) => first.library.pathOf(t.id));
+  first.db.prepare("UPDATE tracks SET stamp = '1' || substr(stamp, instr(stamp, ' '))").run();
+  for (const path of paths) await rename(path, `${path}.away`);
+  const second = open(files);
+  await second.library.refresh();
+  expect(second.library.read().tracks).toEqual(tracks.map((t) => ({ ...t, missing: true })));
+  for (const path of paths) await rename(`${path}.away`, path);
+  await second.library.refresh();
+  expect(second.library.read().tracks).toEqual(tracks);
+  expect(second.db.prepare("SELECT count(*) AS old FROM tracks WHERE stamp LIKE '1 %'").get()).toEqual({ old: 0 });
 });
 
 test.skipIf(noRealMusic())('the library sees that another program changes a file', async () => {

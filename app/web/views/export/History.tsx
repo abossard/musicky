@@ -49,7 +49,7 @@ export function History({ runs, disabled }: { runs: ExportRun[]; disabled: boole
           <div className="stack">
             <p>{m.export_undo_text({ list: asked.list })}</p>
             <div className="row">
-              <button ref={firstInDialog} className="go" onClick={undo}>{m.export_undo()}</button>
+              <button ref={firstInDialog} className="go" disabled={disabled} onClick={undo}>{m.export_undo()}</button>
               <button onClick={() => setAsked(null)}>{m.app_cancel()}</button>
             </div>
           </div>

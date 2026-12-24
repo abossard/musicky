@@ -19,7 +19,7 @@
 @keyframes artist-top { to { opacity: 1; } }
 
 .artist-head { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 20px; align-items: end; padding-top: 24px; }
-.artist-page:has([aria-label='Back']) .artist-head { padding-top: 58px; }
+.artist-page:has(.artist-back) .artist-head { padding-top: 58px; }
 .artist-head h2 { font-size: 46px; line-height: 0.98; overflow-wrap: anywhere; margin: 0 34px 6px 0; }
 .artist-numbers { color: var(--dim); }
 .artist-portrait { position: relative; display: flex; flex-wrap: wrap; width: 148px; height: 148px; border-radius: var(--radius); overflow: hidden; background: var(--raised); }

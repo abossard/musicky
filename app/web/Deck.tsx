@@ -105,7 +105,8 @@ function Facts({ track }: { track: Track }) {
   const time = useRef<HTMLSpanElement>(null);
   const show = useCallback((seconds: number) => {
     const text = clock(seconds);
-    if (time.current!.textContent !== text) time.current!.textContent = text;
+    // The end of a drag can come when the deck leaves the page.
+    if (time.current && time.current.textContent !== text) time.current.textContent = text;
   }, []);
   usePosition(track, show);
   const byYou = changedBy(OWN, track, sourceOf(track.id) ?? track);

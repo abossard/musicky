@@ -5,7 +5,7 @@ import { LABELS, type Track } from '../../core/types';
 import { hasKeyFocus, isWriting } from '../focus';
 import { openHelp, viewOwns } from '../Help';
 import { player } from '../player';
-import { getState, goTo, load, VIEWS, type State } from '../store';
+import { getState, goTo, load, useStore, VIEWS, type State } from '../store';
 import { confirm } from './check';
 import { bringBack, bringSectionBack, changeSection, drop, setGrid } from './edit';
 import { editing, openOf, type Clicks } from './editing';
@@ -170,6 +170,9 @@ function belongsToFocus(key: string, focus: Element | null): boolean {
 
 /** The keys that work in all steps. While a part of the deck is open, its keys go first. */
 export function useDeckKeys() {
+  // The presses on the beats of a track are saved before a different track comes.
+  const id = useStore((s) => s.current);
+  useEffect(() => endNudge, [id]);
   useEffect(() => {
     const press = (event: KeyboardEvent, action: (key: string) => (() => void) | undefined): boolean => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return false;

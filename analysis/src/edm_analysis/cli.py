@@ -272,7 +272,11 @@ def cmd_setup(args):
         return 1
     from . import audio
 
-    audio.load_models()
+    try:
+        audio.load_models()
+    except (audio.ModelMissing, OSError) as e:   # no network, or the server of a model does not answer
+        print(f"The models cannot be downloaded. Check the internet connection, then try again. {e}", file=sys.stderr)
+        return 1
     print("edm-analysis is ready: ffmpeg found, models cached")
     return 0
 

@@ -7,6 +7,7 @@ import { said, type Key, type Said } from '../core/said';
 import { newLink } from '../core/graph';
 import { EMPTY_SESSION } from '../core/session';
 import type { Action, Changed, Person, PersonLayer, ServerEvent, Session, SessionInfo } from '../core/types';
+import { isAction } from './actions';
 import { openDatabase, type Database } from './database';
 import { sendUserErrors } from './userError';
 import { createSessions, registerSessions } from './sessions';
@@ -132,6 +133,10 @@ test('a change of the session does not touch the layer', async () => {
   const changed = await change(await create(), 'actions', { type: 'add', ids: ['a'] });
   expect([changed.person, (await layer()).version]).toEqual([null, version]);
   expect(sent.map((event) => event.type)).toEqual(['session']);
+});
+
+test('a page from before the languages can still send a name as text', async () => {
+  expect(isAction({ type: 'together', name: 'put dark on the pad', actions: [{ type: 'remove', ids: ['a'] }] })).toBe(true);
 });
 
 test('a change without an effect makes no step', async () => {

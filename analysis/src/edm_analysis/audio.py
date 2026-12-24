@@ -115,15 +115,18 @@ def separate_demucs(track, sr):
 
 
 _beat_model = None
+_is_setup = False
 
 
 def beat_model():
-    """beat_this final0, downloaded into torch's cache on first use."""
+    """beat_this final0 from the cache of torch. Without the check, its library downloads a missing one."""
     global _beat_model
     import torch
     from beat_this.inference import File2Beats
 
     if _beat_model is None:
+        if not _is_setup and not (Path(torch.hub.get_dir()) / "checkpoints" / "beat_this-final0.ckpt").exists():
+            raise ModelMissing
         device = "mps" if torch.backends.mps.is_available() else "cpu"
         _beat_model = File2Beats(checkpoint_path="final0", device=device, dbn=False)
     return _beat_model
@@ -131,6 +134,8 @@ def beat_model():
 
 def load_models():
     """Download and cache every model the analysis uses."""
+    global _is_setup
+    _is_setup = True
     os.environ["HF_HUB_OFFLINE"] = "0"
     demucs_model()
     beat_model()

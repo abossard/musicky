@@ -123,7 +123,14 @@ test('a different song in focus ends an older choice, so Delete removes only thi
   await page.keyboard.up('Shift');
   await page.mouse.click(third.x, third.y);
   await page.keyboard.press('Delete');
-  await expect.poll(async () => (await sessionOf(request, session)).state.set.map((s) => s.id)).toEqual(set.filter((_, i) => i !== 2).map((s) => s.id));
+  const left = set.filter((_, i) => i !== 2).map((s) => s.id);
+  const now = async () => (await sessionOf(request, session)).state.set.map((s) => s.id);
+  await expect.poll(now).toEqual(left);
+  // The older choice does not come back when nothing is in focus.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Delete');
+  await page.waitForTimeout(500);
+  expect(await now()).toEqual(left);
 });
 
 test('the keys go along the links, link the song under the pointer, and find the dead ends', async ({ page, request, isMobile }) => {

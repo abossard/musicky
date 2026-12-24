@@ -2,6 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, wa
 import { readFile, stat } from 'node:fs/promises';
 import { join, sep } from 'node:path';
 import { ANALYSIS, OWN, putOver, tidy, VIRTUALDJ_GRID, type Part, type TrackEdit } from '../core/edits';
+import { sameData } from '../core/session';
 import type { Person, Track, TrackId } from '../core/types';
 import { isAction } from './actions';
 import { audioHash } from './audioHash';
@@ -157,7 +158,7 @@ export function createCorrections(home: string, songOf: (id: TrackId) => { path:
         const last = saved;
         saved = edits;
         for (const id of Object.keys(last ?? {})) if (!edits[id]) remove(id);
-        for (const [id, edit] of Object.entries(edits)) if ((last ? last[id] !== edit : !isWritten(id, edit)) || (withoutPath.has(id) && songOf(id))) await write(id, edit);
+        for (const [id, edit] of Object.entries(edits)) if ((last ? !sameData(last[id], edit) : !isWritten(id, edit)) || (withoutPath.has(id) && songOf(id))) await write(id, edit);
       }).catch((error) => {
         saved = null; // The next time, Musicky looks at all files again.
         console.error('The corrections for other programs cannot be written.', error);

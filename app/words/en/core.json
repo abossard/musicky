@@ -53,7 +53,7 @@
   "core_later_file_links": "{count, plural, one {# link from a file} other {# links from files}}",
   "core_later_pad": "the tag pad",
   "core_later_answers": "the VirtualDJ tag reviews of {count, plural, one {# track} other {# tracks}}",
-  "core_later_stays": "Not undone, because it changed later: {names}.",
+  "core_later_stays": "Not changed, because of a later change: {names}.",
   "core_source_analysis": "Analysis",
   "core_same_key": "same key",
   "core_compatible_key": "compatible key",

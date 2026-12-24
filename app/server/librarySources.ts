@@ -122,16 +122,18 @@ export function createLibrarySources(config: Config, readers = { readMp3Info, re
           const analysis = results && `${results}|${curves}`;
           const mp3 = await stampOf(path);
           const inCloud = await stat(path).then(isOnlyInCloud, () => false);
-          const stamp = [IMPORT_RULES, analysis ?? oldAnalysis, mp3 ?? oldMp3].join(' ');
+          const fresh = [IMPORT_RULES, analysis ?? oldAnalysis, mp3 ?? oldMp3].join(' ');
+          const isAway = mp3 == null;
+          // An import without the MP3 file gets its own stamp, so Musicky reads the tag when the file is there again. Without a new analysis, the last import stays.
+          const stamp = isAway && last && (analysis ?? oldAnalysis) === oldAnalysis ? last : (inCloud || isAway) && fresh !== last ? `${fresh} without-file` : fresh;
           return {
             id,
             path,
             realPath: await realpath(path).catch(() => path),
-            missing: mp3 == null,
+            missing: isAway,
             wave: curves ? createHash('sha1').update(curves).digest('hex').slice(0, 8) : undefined,
             inCloud,
-            // An import without the tag gets its own stamp, so Musicky reads the tag after the download.
-            stamp: inCloud && stamp !== last ? `${stamp} cloud` : stamp,
+            stamp,
           };
         }),
       );

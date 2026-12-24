@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { readdir, readFile, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
@@ -33,7 +34,7 @@ export function musicFolders(tracks: string[], home = homedir()): string[] {
 
 const trackPaths = async (analysisDir: string) => {
   const index = await readJson<Record<string, { path: string }>>(join(analysisDir, 'index.json'), {});
-  return { ids: new Set(Object.keys(index)), paths: Object.values(index).map((track) => track.path) };
+  return { index, paths: Object.values(index).map((track) => track.path) };
 };
 
 /** The folder where the person has the music. The choice of a new folder starts there. */
@@ -41,11 +42,12 @@ export const mainFolder = async (analysisDir: string): Promise<string | undefine
 
 type IsKnown = (path: string) => boolean;
 
-/** A track of the library is known, and so is a second copy of it: the analysis left a note about it. */
+/** A track of the library is known, and so is a second copy of it: the analysis left a note about it. When the first file is gone, the copy can take its place. */
 export async function knownFiles(analysisDir: string): Promise<IsKnown> {
-  const { ids, paths } = await trackPaths(analysisDir);
+  const { index, paths } = await trackPaths(analysisDir);
+  const isThere = (id: string) => index[id] != null && existsSync(index[id].path);
   const notes = await readJson<Record<string, [size: number, modified: number, sha256: string]>>(join(analysisDir, 'files.json'), {});
-  const copies = Object.entries(notes).filter(([, [, , sha256]]) => ids.has(sha256.slice(0, 16))).map(([path]) => path);
+  const copies = Object.entries(notes).filter(([, [, , sha256]]) => isThere(sha256.slice(0, 16))).map(([path]) => path);
   const known = new Set([...paths, ...copies].map(sameLetters));
   return (path) => known.has(sameLetters(path));
 }

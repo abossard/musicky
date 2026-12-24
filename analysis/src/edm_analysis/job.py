@@ -260,8 +260,11 @@ def wave(out_dir, track_ids):
     """The curves of one track, now. Its argument is the id of the track."""
     _need_ffmpeg()
     [track_id] = track_ids
+    path = pipeline.read_index(out_dir)[track_id]["path"]
+    if not os.access(path, os.R_OK):   # away or locked now, but not damaged
+        raise JobError(said("server_file_not_found"))
     try:
-        make_wave(out_dir, track_id, pipeline.read_index(out_dir)[track_id]["path"])
+        make_wave(out_dir, track_id, path)
     except subprocess.CalledProcessError as e:
         # A program that the system ended has a negative code. That is not a fault of the file.
         raise (DamagedFile if e.returncode > 0 else JobError)(said("analysis_waveform_failed", reason=_reason(e))) from e
@@ -307,6 +310,8 @@ def run(name, out_dir, arguments):
     except JobError as e:
         tell(message=e.args[0])
         return DAMAGED if isinstance(e, DamagedFile) else 1
+    except audio.ModelMissing as e:
+        tell(message=_reason(e))
     except Exception:
         traceback.print_exc()
         tell(message=said("analysis_job_failed"))

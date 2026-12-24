@@ -18,6 +18,19 @@ test('draft a set and move a track with a key, also on a small screen, and the o
   await page.keyboard.press('ControlOrMeta+ArrowDown');
   const moved = [second, first, ...rest];
   await expect.poll(async () => (await sessionOf(request, id)).state.set.map((s) => s.id)).toEqual(moved);
+  // The first Backspace counts, also after a key of the tag pad.
+  await page.goto('/#explore');
+  await page.keyboard.press('t');
+  await page.keyboard.press('q');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.goto('/#build');
+  await rows(page).last().click();
+  await page.keyboard.press('Backspace');
+  await expect.poll(async () => (await sessionOf(request, id)).state.set.map((s) => s.id)).toEqual(moved.slice(0, -1));
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => order(page)).toEqual(moved);
+
   // A key changes nothing behind a window.
   await page.getByRole('button', { name: 'Help and keys' }).click();
   await page.keyboard.press('Backspace');

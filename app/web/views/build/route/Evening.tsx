@@ -7,7 +7,7 @@ import { apply, routeOf } from '../../../../core/session';
 import type { SessionState, Track, TrackId } from '../../../../core/types';
 import './Evening.css';
 import { createEvening, HIGH, LOW, type Evening as Stage, type EveningContent, type EveningSong } from './eveningStage';
-import type { Planning } from './planning';
+import { usePlan, type Planning } from './planning';
 import { m } from '../../../words';
 
 interface EveningProps {
@@ -29,7 +29,7 @@ export function Evening({ state, byId, graph, focus, pool, planning, onSong, onP
   const stage = useRef<Stage | null>(null);
   const [under, setUnder] = useState<{ song: EveningSong; part: number } | null>(null);
   const places = useMemo(() => energyPlaces(pool ?? state.set.flatMap((s) => byId.get(s.id) ?? [])), [pool, state.set, byId]);
-  const line = planning?.now().wish.energy;
+  const line = usePlan(planning).wish.energy;
 
   const onSongNow = useEffectEvent(onSong);
   const onPhaseNow = useEffectEvent(onPhase);
@@ -68,7 +68,7 @@ export function Evening({ state, byId, graph, focus, pool, planning, onSong, onP
           <small className="evening-high">{m.build_energy_high()}</small>
           <small className="evening-low">{m.build_energy_low()}</small>
           <div className="evening-keys">
-            {line!.map((place, i) => (
+            {line.map((place, i) => (
               <input
                 key={i}
                 type="range"
@@ -76,7 +76,7 @@ export function Evening({ state, byId, graph, focus, pool, planning, onSong, onP
                 max={HIGH}
                 step={0.5}
                 value={place}
-                aria-label={m.build_energy_at({ percent: Math.round((i / (line!.length - 1)) * 100) })}
+                aria-label={m.build_energy_at({ percent: Math.round((i / (line.length - 1)) * 100) })}
                 onChange={(event) => planning.shape({ energy: planning.now().wish.energy.with(i, event.target.valueAsNumber) }, true)}
               />
             ))}

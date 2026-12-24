@@ -71,7 +71,7 @@ def test_a_question_is_asked_answered_and_counted(service):
     ("/job", {"job": "analyze", "folders": ["/no/such/folder"]}, {}, 400),
     ("/job", {"job": "rm"}, {}, 409),
     ("/wave", {"id": "0000000000000000"}, {}, 404),
-    ("/wave", {"id": TID}, {}, 422),
+    ("/wave", {"id": TID}, {}, 500),   # its file is not there now
     ("/nothing", None, {}, 404),
 ])
 def test_a_wrong_request_changes_nothing_and_says_why(service, path, body, headers, status):

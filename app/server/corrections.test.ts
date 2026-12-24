@@ -37,6 +37,11 @@ test('Musicky writes its own file after each change, and never the file of a dif
   expect(own()).toEqual({ schema: 'song-corrections/1', program: 'musicky', saved: expect.any(String), song: { id: 'a' }, grid: { bpm: 120, period: 0.5, first_downbeat: 0.25 }, sections: [DROP] });
   await corrections.save({ a: { sections: [DROP] }, b: edit });
   expect(own()).not.toHaveProperty('grid');
+  // The same edits in new objects are no change.
+  const { saved } = own();
+  await new Promise((done) => setTimeout(done, 5));
+  await corrections.save({ a: { sections: [{ ...DROP }] }, b: { ...edit } });
+  expect(own().saved).toBe(saved);
   await corrections.save({});
   expect([existsSync(at('a', 'musicky.json')), existsSync(at('b')), readFileSync(at('a', 'bossylights.json'), 'utf8')]).toEqual([false, false, file()]);
 });

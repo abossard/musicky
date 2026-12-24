@@ -146,11 +146,15 @@ export function createSurface({ box, canvas, back }: Parts): Surface {
 
   /** The drag ends without a change. The clicks go back to the beats that the person sees again. */
   function letGo() {
+    isDragged = false;
     change({ type: 'letGo' });
     editing.send({ type: 'cancel' });
     const open = openOf(editing.now());
     if (open.is === 'grid' && open.clicks === 'shown') player.setClicks(picture!.track.grid);
   }
+
+  /** The pointer holds something. The keys move the beats too, and they save their work themselves. */
+  let isDragged = false;
 
   function grab(point: Point, event: PointerEvent) {
     const spot = wave.at(point, REACH[event.pointerType as keyof typeof REACH] ?? REACH.mouse);
@@ -160,6 +164,7 @@ export function createSurface({ box, canvas, back }: Parts): Surface {
       atOnce: spot.part === 'overview',
       move(at: Point) {
         if (picture!.track.id !== id) return;
+        isDragged = true;
         if (!('then' in editing.now())) {
           mouse = null;
           if (spot.part === 'detail') change({ type: 'hold' });
@@ -169,6 +174,7 @@ export function createSurface({ box, canvas, back }: Parts): Surface {
       drop(at: Point | null) {
         if (!at || picture!.track.id !== id) return letGo();
         const held = heldAt(spot, at);
+        isDragged = false;
         if (held.is === 'playhead' || drop(picture!.track, held)) hear(held);
         change({ type: 'letGo' });
         editing.send({ type: 'drop' });
@@ -234,7 +240,7 @@ export function createSurface({ box, canvas, back }: Parts): Surface {
     show(next) {
       const isNew = next.track.id !== picture?.track.id;
       picture = next;
-      if (isNew && 'then' in editing.now()) letGo();
+      if (isNew && isDragged) letGo();
       wave.show(next);
       if (isNew) {
         bars.song ||= Math.min(BARS, canvas.clientWidth / SMALL_BAR);

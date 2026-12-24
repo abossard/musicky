@@ -5,14 +5,16 @@ import { fit } from '../core/fit';
 import { linkId, newLink } from '../core/graph';
 import { routeOf } from '../core/session';
 import { padOf } from '../core/tags';
-import { PAD_PLACES, type Action, type ArtistInfo, type Changed, type ExportPlan, type ExportRun, type Library, type OnlineState, type Round, type Session, type SessionInfo, type Track, type TrackDetail } from '../core/types';
+import { PAD_PLACES, type Action, type ArtistInfo, type Changed, type ExportPlan, type ExportRun, type Library, type OnlineState, type PersonLayer, type Round, type Session, type SessionInfo, type Track, type TrackDetail } from '../core/types';
 
 /**
- * Makes the pictures of the README from a running Musicky: npx tsx app/test/pictures.ts http://localhost:3000
+ * Makes the pictures of the README from a running Musicky: npx tsx app/test/pictures.ts http://localhost:4021
+ * It changes the tags, the tag pad and the links, so use a copy of a library. It refuses a library with tags of the person.
  * The sound map and the sections are real. Artists, titles, covers, texts and folders are invented, so the pictures show nothing private.
  * No request goes to a different computer.
  */
-const url = process.argv[2] ?? 'http://localhost:3000';
+const url = process.argv[2];
+if (!url) throw new Error('Give the address of a Musicky that runs on a copy of a library: npx tsx app/test/pictures.ts http://localhost:4021');
 const folder = process.argv[3] ?? join(import.meta.dirname, '../../docs/pictures');
 
 const FIRST = ['Mira', 'Odd', 'Paper', 'Night', 'Lena', 'North', 'Velvet', 'Ivo', 'Glass', 'Slow', 'Hanne', 'Copper', 'Juno', 'Static', 'Elia', 'Second'];
@@ -136,6 +138,10 @@ const save = (page: Page, name: string) => page.screenshot({ path: join(folder, 
 
 const ask = async <T>(path: string, body?: unknown) =>
   (await (await fetch(`${url}/api${path}`, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : undefined)).json()) as T;
+
+const { person } = await ask<PersonLayer>('/person');
+const { tags, pad } = person;
+if (Object.keys(tags).length || Object.values(pad).some(({ words }) => words.some(Boolean))) throw new Error('This library has tags. Use a copy without tags, because this script removes them.');
 
 const session = await ask<Session>('/sessions', { name: 'Friday club' });
 const present = () => ask<Session>(`/sessions/${session.id}`);

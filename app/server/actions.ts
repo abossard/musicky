@@ -62,7 +62,7 @@ const ACTIONS: Record<Action['type'], Check> = {
   answerOffers: shape({ ids, link: flag }),
   targets: shape({ targets }),
   restore: shape({ state, name: text }),
-  together: shape({ name: isSaid, actions: list((v) => isAction(v) && v.type !== 'together', 1) }),
+  together: shape({ name: (v) => text(v) || isSaid(v), actions: list((v) => isAction(v) && v.type !== 'together', 1) }),
 };
 
 /** Does this data from the browser have the form of an action? */

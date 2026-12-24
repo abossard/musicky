@@ -75,6 +75,6 @@ export function useExporter(): Exporting {
     session = present.id;
     const timer = setTimeout(check, planIn(exporting.state) ? PAUSE : 0);
     return () => clearTimeout(timer);
-  }, [present.id, present.state, present.step, person, version]);
+  }, [present.id, present.name, present.state, present.step, person, version]);
   return useSyncExternalStore(subscribe, () => exporting);
 }

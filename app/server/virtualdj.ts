@@ -105,7 +105,7 @@ export function planVirtualDj(dir: string, { name, songs: wishes, resized, targe
 
   const places = placesByFile(database);
   const songs = wishes.map((wish) => {
-    const changes = places.filter((p) => p.real === wish.path).map((place) => changeIn(database.slice(place.from, place.to), place, wish, targets));
+    const changes = places.filter((p) => isSamePath(p.real, wish.path)).map((place) => changeIn(database.slice(place.from, place.to), place, wish, targets));
     const main = changes.find((c) => c.place.path === c.place.real) ?? changes[0];
     const cues = targets.cues ? { wanted: wish.cues, ours: wish.own.cues } : undefined;
     return {
@@ -122,7 +122,7 @@ export function planVirtualDj(dir: string, { name, songs: wishes, resized, targe
   });
 
   const sizes = resized.flatMap(({ path, size }) =>
-    places.filter((p) => p.real === path).map((place) => {
+    places.filter((p) => isSamePath(p.real, path)).map((place) => {
       const before = database.slice(place.from, place.to);
       return { place, before, text: changeSong(before, { size }) };
     }),
@@ -138,6 +138,9 @@ export function planVirtualDj(dir: string, { name, songs: wishes, resized, targe
   };
   const route = list(routeName, songs.filter((s) => !s.aside && !s.isGone));
   const more = list(moreName, songs.filter((s) => s.aside && !s.isGone));
+  // Before, the second list had the name "<session>, more". Musicky empties only its own one.
+  const oldName = `${routeName}, more`;
+  const oldMore = isOurList(oldName, pathsInList(readText(listFile(dir, oldName)) ?? '')) ? [list(oldName, [])] : [];
   const placeOf = (song: (typeof songs)[number]) => {
     const { members, moved } = song.aside ? more : route;
     const at = members.indexOf(song);
@@ -148,7 +151,7 @@ export function planVirtualDj(dir: string, { name, songs: wishes, resized, targe
   const missing = [route, more].filter((l) => targets.list && l.members.length && order != null && !order.split(/\r?\n/).includes(l.name));
   const all = [
     { path: join(dir, DATABASE), before: database, after: replaceSongs(database, [...songs.flatMap((s) => s.changes), ...sizes.filter((c) => c.text !== c.before)], songs.filter((s) => s.added).map((s) => s.text)) },
-    ...[route, more].map(({ name: listName, before, after }) => ({ path: listFile(dir, listName), before, after })),
+    ...[route, more, ...oldMore].map(({ name: listName, before, after }) => ({ path: listFile(dir, listName), before, after })),
     { path: join(dir, LISTS, ORDER), before: order, after: missing.length ? `${order!.replace(/([^\n])$/, '$1\n')}${missing.map((l) => `${l.name}\n`).join('')}` : order },
   ];
   return {
@@ -261,6 +264,9 @@ interface FilePlace extends SongPlace {
   /** The path of the file on the disk: links resolved, letters as the disk writes them. */
   real: string;
 }
+
+/** macOS can write a letter with an accent in two ways. */
+const isSamePath = (a: string, b: string) => a.normalize() === b.normalize();
 
 /** The disk is slow, so each folder is read one time. */
 function placesByFile(database: string): FilePlace[] {

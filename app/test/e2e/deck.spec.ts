@@ -91,6 +91,37 @@ test('drag the start of a section, name it with a key, move the beats with keys,
   await expect(page).toHaveURL(/#build/);
 });
 
+test('the beats that the person moved with keys are saved before the next track comes', async ({ page, request, isMobile }) => {
+  test.skip(isMobile, 'Keys.');
+  const { id } = await newSession(request, `Nudge ${Date.now()}`);
+  await openStep(page, id, 'explore');
+  const track = await trackWithClearDrop(request);
+  await load(page, track.title);
+  await page.getByRole('searchbox', { name: 'Search' }).fill('');
+  await page.getByRole('listbox', { name: 'Tracks' }).focus();
+  await page.keyboard.press('g');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  await page.locator('.result').filter({ hasNotText: track.title }).first().click();
+  await expect(deck(page).getByRole('heading')).not.toContainText(track.title);
+  await expect.poll(async () => (await editsOf(page))[track.id]?.grid?.firstDownbeat).toBeCloseTo(track.grid.firstDownbeat + 0.003, 4);
+  expect(Object.keys(await editsOf(page))).toEqual([track.id]);
+});
+
+test('the deck stays whole when the person holds the playhead and goes to a different step', async ({ page, request, isMobile }) => {
+  test.skip(isMobile, 'A mouse and keys.');
+  const { id } = await newSession(request, `Hold ${Date.now()}`);
+  await openStep(page, id, 'explore');
+  await load(page, (await trackWithClearDrop(request)).title);
+  const box = (await deck(page).locator('canvas').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height - 20, { steps: 4 });
+  await page.keyboard.press('3');
+  await expect(page).toHaveURL(/#check/);
+  await page.mouse.up();
+  await expect(page.getByText('Cannot show this part')).toHaveCount(0);
+});
+
 test('a drag ends without a change when a different track comes into the deck', async ({ page, request, isMobile }) => {
   test.skip(isMobile, 'A mouse and keys.');
   const { id } = await newSession(request, `Drag ${Date.now()}`);

@@ -351,7 +351,7 @@ describe.skipIf(noRealMusic())('with real music', () => {
   });
 
   test('a hashtag of a different program stays in the file and in the list of the person, and the phase never becomes a tag', async () => {
-    const { id, act, tracks, paths, library, sessions, exporter } = await start('words', { ...ONLY_MP3, hidden: false });
+    const { id, act, tracks, paths, library, sessions, exporter, home } = await start('words', { ...ONLY_MP3, hidden: false });
     const commentOf = async (path: string) => parseTag((await previewMp3(path, {})).before).comment();
     for (const path of paths.slice(0, 2)) {
       const { before } = await previewMp3(path, {});
@@ -371,6 +371,38 @@ describe.skipIf(noRealMusic())('with real music', () => {
     expect(await commentOf(paths[0])).toBe('#release #deep_house');
     await exporter.undo(run);
     expect([await commentOf(paths[0]), tags()[0]]).toEqual(['#release #deep_house #vocal', ['deep house']]);
+
+    // A track that left the set keeps its phase, also without a hidden tag.
+    act({ type: 'remove', ids: [tracks[1].id] });
+    act({ type: 'tag', ids: [tracks[1].id], tag: 'warm', on: true, before: { [tracks[1].id]: ['vocal'] } });
+    await exporter.run(id);
+    expect(await commentOf(paths[1])).toBe('#release #vocal #warm');
+
+    // A tag that the person removes while Musicky exports it does not come back.
+    act({ type: 'tag', ids: [tracks[0].id], tag: 'late', on: true, before: {} });
+    const backups = readdirSync(join(home, 'backups')).length;
+    const running = exporter.run(id);
+    await vi.waitUntil(() => readdirSync(join(home, 'backups')).length > backups, { interval: 1 });
+    act({ type: 'tag', ids: [tracks[0].id], tag: 'late', on: false, before: {} });
+    await running;
+    expect(tags()[0]).toEqual(['deep house']);
+  });
+
+  test('the second list of an older version is empty after the next export, but not a list of the person', async () => {
+    const { id, act, db, tracks, paths, exporter, virtualDjDir } = await start('older');
+    const listOf = (name: string) => join(virtualDjDir, 'MyLists', `${name}.vdjfolder`);
+    act({ type: 'aside', ids: [tracks[1].id], aside: true });
+    await exporter.run(id);
+    // As the older version left it: its own name, and a note in the database.
+    writeFileSync(listOf('Night one two, more'), readFileSync(listOf('Night one two, crate')));
+    const more = () => readFileSync(listOf('Night one two, more'), 'utf8').includes(inXml(paths[1]));
+    act({ type: 'aside', ids: [tracks[1].id], aside: false });
+    await exporter.run(id);
+    expect(more()).toBe(true);
+    db.prepare("INSERT INTO own_lists (session, name, songs) SELECT session, 'Night one two, more', songs FROM own_lists WHERE name = 'Night one two, crate'").run();
+    act({ type: 'aside', ids: [tracks[2].id], aside: true });
+    await exporter.run(id);
+    expect(more()).toBe(false);
   });
 
   test('with an empty set, only the files of the songs with changed tags change, and no list', async () => {

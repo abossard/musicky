@@ -85,7 +85,7 @@ function Panel({ label, shows, onBack, onClose, children }: PanelProps) {
   return (
     <section ref={ref} className="artist-page scroll" role="dialog" aria-label={label} tabIndex={-1} onKeyDown={onKeyDown}>
       <div className="artist-top">
-        {onBack && <button className="quiet icon" aria-label={m.artist_back()} title={m.artist_back()} onClick={onBack}><IconArrowLeft {...ICON} /></button>}
+        {onBack && <button className="quiet icon artist-back" aria-label={m.artist_back()} title={m.artist_back()} onClick={onBack}><IconArrowLeft {...ICON} /></button>}
         <span className="artist-top-name cut" aria-hidden="true">{label}</span>
         <button className="quiet icon push" aria-label={m.app_close()} title={m.app_close()} onClick={onClose}><IconX {...ICON} /></button>
       </div>

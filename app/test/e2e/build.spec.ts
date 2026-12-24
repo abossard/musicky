@@ -92,6 +92,18 @@ test('draft a set, link songs, move the bars of a change, find a route, and take
   expect(found).not.toEqual(followed);
   await page.reload();
   await expect.poll(() => order(page)).toEqual(found);
+  // Each fast press on a point of the curve counts.
+  await page.keyboard.press('w');
+  const slider = page.getByRole('slider', { name: 'Energy at 0% of the set' });
+  const energy = Number(await slider.inputValue());
+  await slider.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowUp');
+  await expect(slider).toHaveValue(String(energy + 2));
+  await expect.poll(async () => (await sessionOf(request, id)).state.wish.energy[0]).toBe(energy + 2);
+  const pressed = (await stepNow()) - (step + 2);
+  for (let i = 0; i < pressed; i++) await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(async () => (await sessionOf(request, id)).state.wish.energy[0]).toBe(energy);
+
   await page.keyboard.press('ControlOrMeta+z');
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(() => routeIds(request, id)).toEqual(route);

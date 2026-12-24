@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { gunzipSync, gzip } from 'node:zlib';
 import type { FastifyInstance } from 'fastify';
+import { withOneSpelling } from '../core/tags';
 import type { Library, Track, TrackDetail, TrackId } from '../core/types';
 import { composeLibrary, type Surroundings } from './composeLibrary';
 import type { Config } from './config';
@@ -95,7 +96,7 @@ export function createLibrary(db: Database, config: Config, events: Events, sour
     const rows = rowsById();
     const tracks = files.filter((f) => rows.has(f.id)).map((f) => ({ ...f, row: JSON.parse(rows.get(f.id)!.row) as TrackRow }));
     const composed = composeLibrary(tracks, around);
-    const next = { ...composed, tracks: complete(composed.tracks) };
+    const next = { ...composed, tracks: complete(withOneSpelling(composed.tracks, fileWords.ofPerson())) };
     const version = createHash('sha1').update(JSON.stringify([next, seen, files.map((f) => f.stamp)])).digest('hex').slice(0, 12);
     if (version === library.version) return;
     songs = around.songs;

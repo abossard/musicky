@@ -69,4 +69,7 @@ export function createPlanning(wish: Wish, songs: () => Songs, keep?: (wish: Wis
   };
 }
 
-export const usePlan = (planning: Planning) => useSyncExternalStore(planning.subscribe, planning.now);
+const NO_PLAN = { wish: { minutes: 0, energy: [] }, route: null };
+const NEVER = () => () => undefined;
+/** The plan now. Without planning, there is no route and no wish. */
+export const usePlan = (planning: Planning | null) => useSyncExternalStore(planning?.subscribe ?? NEVER, planning?.now ?? (() => NO_PLAN));

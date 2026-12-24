@@ -92,7 +92,24 @@ def test_only_a_file_that_ffmpeg_cannot_read_is_damaged(tmp_path, monkeypatch, r
     def broken(*args):
         raise subprocess.CalledProcessError(returncode, "ffmpeg")
     monkeypatch.setattr(job, "make_wave", broken)
-    (tmp_path / "index.json").write_text(json.dumps({"a": {"path": "/m/a.mp3"}}))
+    (tmp_path / "a.mp3").touch()
+    (tmp_path / "index.json").write_text(json.dumps({"a": {"path": str(tmp_path / "a.mp3")}}))
     with pytest.raises(job.JobError) as error:
         job.wave(tmp_path, ["a"])
     assert isinstance(error.value, job.DamagedFile) == damaged
+
+
+@pytest.mark.parametrize("path,error,say", [
+    ("gone.mp3", None, "server_file_not_found"),   # it can be there again later, so it does not count as damaged
+    ("a.mp3", audio.ModelMissing, "server_analysis_not_set_up"),
+])
+def test_a_waveform_that_is_not_possible_now_says_why(tmp_path, monkeypatch, capsys, path, error, say):
+    def broken(*args):
+        raise error
+    monkeypatch.setattr(job, "make_wave", broken)
+    monkeypatch.setattr(job.signal, "signal", lambda *args: None)
+    monkeypatch.setattr(job, "_stop_with_parent", lambda: None)
+    (tmp_path / "a.mp3").touch()
+    (tmp_path / "index.json").write_text(json.dumps({"a": {"path": str(tmp_path / path)}}))
+    assert job.run("wave", tmp_path, ["a"]) == 1
+    assert json.loads(capsys.readouterr().out.strip().split("\n")[-1])["message"]["say"] == say

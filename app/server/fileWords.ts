@@ -6,8 +6,12 @@ import { createPersonStore } from './personStore';
 export interface FileWords {
   /** Musicky writes these hashtags: the phase of the song, and its tags. A phase that is also a tag stays a tag. */
   write(track: TrackId, phase: string, tags: string[]): void;
+  /** The phase that Musicky wrote among the hashtags of a file. */
+  phaseIn(track: TrackId, hashtags: string[]): string | undefined;
   /** The tags among the hashtags of a file. A phase that Musicky wrote is not a tag. */
   tagsIn(track: TrackId, hashtags: string[]): string[];
+  /** The words on the pad and in the lists of the person. Their spelling counts before the one in the files. */
+  ofPerson(): string[];
   /**
    * The tags that the files have now. A word that was never in a file before comes from a different program, so it joins the list of the person.
    * A word that was there before does not come back, because the person removed it. Null when no list changes.
@@ -26,11 +30,22 @@ export function createFileWords(db: Database): FileWords {
   return {
     write: db.transaction((track: TrackId, phase: string, tags: string[]) => {
       if (phase && !tags.includes(phase)) addPhase.run(track, phase);
-      tags.forEach((word) => dropPhase.run(track, word));
+      tags.forEach((word) => {
+        dropPhase.run(track, word);
+        isNew(track, word); // Its own words are no news at the next import, also when the person removed them in the meantime.
+      });
     }),
+    phaseIn(track, hashtags) {
+      const phases = phasesOf.all(track);
+      return hashtags.find((word) => phases.includes(word));
+    },
     tagsIn(track, hashtags) {
       const phases = phasesOf.all(track);
       return hashtags.filter((word) => !phases.includes(word));
+    },
+    ofPerson() {
+      const { pad, tags } = layer.read().person;
+      return [...Object.values(pad).flatMap(({ words }) => words.filter((word) => word !== null)), ...Object.values(tags).flat()];
     },
     learn: db.transaction((files: { track: TrackId; tags: string[]; before: string[] }[]) => {
       const lists = layer.read().person.tags;

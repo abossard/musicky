@@ -24,10 +24,11 @@ export function wordsOf(tracks: readonly Pick<Track, 'tags'>[]): Map<string, num
   return counts;
 }
 
-/** Two files can have "Dark" and "dark". Each song gets the spelling that most songs have. */
-export function withOneSpelling<T extends Pick<Track, 'tags'>>(tracks: T[]): T[] {
+/** Two files can have "Dark" and "dark". Each song gets the spelling of the person, or else the one that most songs have. */
+export function withOneSpelling<T extends Pick<Track, 'tags'>>(tracks: T[], ofPerson: string[] = []): T[] {
   const spelling = new Map<string, string>();
-  for (const [word] of [...wordsOf(tracks)].sort(([a, m], [b, n]) => n - m || a.localeCompare(b))) if (!spelling.has(word.toLowerCase())) spelling.set(word.toLowerCase(), word);
+  const ofFiles = [...wordsOf(tracks)].sort(([a, m], [b, n]) => n - m || a.localeCompare(b)).map(([word]) => word);
+  for (const word of [...ofPerson, ...ofFiles]) if (!spelling.has(word.toLowerCase())) spelling.set(word.toLowerCase(), word);
   return tracks.map((track) => {
     const tags = [...new Set(track.tags.map((word) => spelling.get(word.toLowerCase())!))];
     return sameData(tags, track.tags) ? track : { ...track, tags };
