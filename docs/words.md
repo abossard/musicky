@@ -35,6 +35,7 @@ A person who selects music for a dance floor reads these texts. So use the words
 |---|---|---|
 | track | one recording in the library | song, except for "a different version of this song" |
 | set | the tracks that you play, in their order | route |
+| Set step | the step where you work on the set. Its name on the screen is "Set" | Build |
 | crate | the tracks that you bring for this set, but that are not in its order | aside, second list |
 | transition | one track mixes into the next one | change, way |
 | mix out at bar 121, mix in at bar 9 | where the transition starts in each track | goes out, starts at, comes in |

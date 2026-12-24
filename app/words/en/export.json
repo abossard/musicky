@@ -3,7 +3,7 @@
   "export_title": "Changes to export",
   "export_checking": "Checking changes",
   "export_empty_text": "Add tracks to your set to see what the export changes.",
-  "export_go_to_build": "Go to Build",
+  "export_go_to_build": "Go to the Set step",
   "export_failed": "Cannot prepare the export. {reason}",
   "export_plan_ready": "{count, plural, one {# track ready} other {# tracks ready}}",
   "export_plan_blocked": "{count, number} blocked",

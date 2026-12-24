@@ -24,7 +24,7 @@ export const STAGES: Record<View, { name: () => string; status: (s: State) => st
   collect: { name: m.app_step_collect, status: collectStatus },
   explore: { name: m.app_step_explore, status: (s) => m.app_tags({ count: s.tagCount }) },
   check: { name: m.app_step_check, status: (s) => m.app_answered({ count: s.library.coverage.withAnswers }) },
-  build: { name: m.app_step_build, status: (s) => m.app_in_set({ count: routeOf(s.session.state.set).length }) },
+  build: { name: m.app_step_build, status: (s) => m.app_tracks({ count: routeOf(s.session.state.set).length }) },
   export: { name: m.app_step_export, status: () => m.app_export_targets() },
 };
 

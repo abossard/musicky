@@ -67,7 +67,7 @@ test('answer the questions with the keys, hear each one, and go back to change a
   await expect(place).toHaveText('Question 2 of 3');
   await expect(page.getByRole('button', { name: 'No, breakdown' })).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('4');
-  await expect(step(page, 'Build')).toHaveAttribute('aria-current', 'true');
+  await expect(step(page, 'Set')).toHaveAttribute('aria-current', 'true');
 });
 
 test('a different answer that comes fast changes the answer before, and is not lost', async ({ page, request }) => {

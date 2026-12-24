@@ -156,7 +156,7 @@ function along(phases: string[], rows: PlacedSong[][], into: Map<TrackId, { from
       times.set(song.id, (last = t));
       band.push(t);
     });
-    const area = { phase, from, to: last + edge.end * cell.time, songs: rows[i].length };
+    const area = { phase, from, to: last + edge.end * cell.time, songs: rows[i].filter((s) => s.onRoute).length };
     from = area.to;
     return area;
   });

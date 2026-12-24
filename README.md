@@ -33,7 +33,7 @@ Do you like a track? Tag it with one key. You have 15 tags on fixed keys, and yo
 
 Musicky never tags or links a track without you.
 
-### 3. Build your set
+### 3. Your set
 
 Select a length and draw the energy of the night. Musicky suggests a set from your library, and you change what you like. Or start with an empty set and add the tracks yourself.
 

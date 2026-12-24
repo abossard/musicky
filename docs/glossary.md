@@ -3,21 +3,22 @@
 Each concept has the word that the screen shows. `words.md` has the rules for the words.
 
 **Track**: one MP3 file with its analysis. The code also says song.
-**Copy**: a file of the same track as a different file. The sound is the same, and also the artist, title, length, album, label, year, remixer, genre, key, energy and artwork. Hashtags do not count, and Explore shows the copy with tags. Explore, Build and next tracks show one of the copies, and Collect lists them. Each other file is a different track, also a different version of the same song. A file that Musicky cannot read is not a copy.
+**Copy**: a file of the same track as a different file. The sound is the same, and also the artist, title, length, album, label, year, remixer, genre, key, energy and artwork. Hashtags do not count, and Explore shows the copy with tags. Explore, the Set step and next tracks show one of the copies, and Collect lists them. Each other file is a different track, also a different version of the same song. A file that Musicky cannot read is not a copy.
 **New file**: an MP3 file that has no analysis yet. A second copy of a track is not new.
 **Selected folder**: a folder that the person adds. It includes its files and all its subfolders, but not the excluded ones. The code says chosen folder.
 **Incorrect old analysis**: an analysis with errors from an older version. A new analysis corrects it, and Musicky saves the old one in the archive.
 **Section**: a part of a track: intro, buildup, drop, breakdown, or outro.
 **Phase**: a part of the set, such as starter or peak. A phase is not a part of a track.
 **Set**: the tracks that you play, in their order. The code uses the older name `route` for this order, and its set also contains the crate.
+**Set step**: the step of Musicky where you work on the set. The code uses the older name `build`.
 **Crate**: the tracks that you bring for this set, but that are not in its order. The phase and the position of a track do not change when it moves to the crate. The code uses the older name `aside`.
-**Flow**: the picture of the set in Build. The phases are in order from left to right, and tracks with more energy are higher. The links are curves, and the set is one strong line. On a phone, the phases are in order from top to bottom. The code uses the older name `river`.
+**Flow**: the picture of the set in the Set step. The phases are in order from left to right, and tracks with more energy are higher. The links are curves, and the set is one strong line. On a phone, the phases are in order from top to bottom. The code uses the older name `river`.
 **Next tracks**: the tracks that mix well after a track, with or without a link. The number between two phases counts the links between them. The code uses the older name `way`.
 **No next track**: a track of the set without a link to a following one. It has a red wall when most tracks of the set have a next track. The tracks of the last phase need no link. The code uses the older name `deadEnd`.
 **Reason**: one of the five parts of a match: key, tempo, timbre, energy, vocals. It is good, possible, or weak. The code uses the older names `sound` and `voices`.
 **Link**: "this track mixes well into that one". The person makes it, for all sessions. It has a rating, and it can have a mix out point and a mix in point.
 **Transition**: one track mixes into the next one. Both tracks play for some bars. Musicky selects the bars, and the person can move them. The code uses the older name `change`.
-**Transition to preview**: a transition of the set without a link. A button in Build previews them one after the other.
+**Transition to preview**: a transition of the set without a link. A button in the Set step previews them one after the other.
 **Preview**: play a short part to judge it.
 **Play live**: the set plays without a break. The person can select a different next track at the next phrase.
 **Played tracks**: the tracks that played live, in their order. The person can save them as the set. The code uses the older name `trail`.

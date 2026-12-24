@@ -206,7 +206,7 @@ let takeAway: Action[] = [];
 try {
   const { tracks } = await ask<Library>('/library');
   const draft = await open(1440, 900);
-  await goTo(draft, 'Build');
+  await goTo(draft, 'Set');
   await draft.getByText(/^\d+ tracks, /).waitFor();
   await draft.getByRole('button', { name: 'Create set' }).click();
   while (!(await present()).state.set.length) await settle(draft, 300);
@@ -220,7 +220,7 @@ try {
   await makeCurves([route[0].id, star.id, ...(round ? [round.probes[ANSWERED].track] : [])]);
 
   const page = await open(1440, 900);
-  await goTo(page, 'Build');
+  await goTo(page, 'Set');
   await settle(page, 3000);
   await save(page, 'build');
 
@@ -263,10 +263,10 @@ try {
   await save(page, 'artist');
 
   const phone = await open(390, 844, true);
-  for (const step of ['Explore', 'Build', 'Check']) {
+  for (const [step, name] of [['Explore', 'explore'], ['Set', 'build'], ['Check', 'check']]) {
     await goTo(phone, step);
     await settleOn(phone, step);
-    await save(phone, `phone-${step.toLowerCase()}`);
+    await save(phone, `phone-${name}`);
   }
 } finally {
   await browser.close();

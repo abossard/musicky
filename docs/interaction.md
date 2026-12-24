@@ -25,7 +25,7 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 - While two tracks are in focus, the deck shows the transition between them. The person drags a track in the transition, or an end of the transition. It moves in steps of 4 bars, and with Shift in steps of 1 bar.
 - While a track is in focus, the keys 1 to 9 preview the transition into a next track. Enter links it and continues with that track. Shift and a number does both.
 - When all tracks are in one phase, "Arrange set" assigns them to all phases and orders them.
-- The white button in Build is the next work: preview the transitions without a link, one after the other, and then play live.
+- The white button in the Set step is the next work: preview the transitions without a link, one after the other, and then play live.
 - The points of the energy curve in the panel "Length and energy" go up and down. The order of the set updates during the drag, and the end of the drag is one step with undo.
 - In the flow, a drag of a track or of the set line moves this thing, not the view. A finger holds the track first. After a short time, the track moves with the finger.
   - A track on a track creates a link. The track below pulls the pointer in, and the match shows before the release. The tracks that do not match well are dark.
@@ -73,7 +73,7 @@ The person works fast, often on a MacBook touchpad or a touch screen, often in t
 |---|---|
 | Move the start of a section | Drag it. It snaps to the bars, and the original stays in the picture. On a screen, hold it first. After the release, the track plays from one bar before the new start |
 | Label a section, split it, join it | Click its name, or press E for the section at the playhead. It gets a frame and a row with buttons |
-| Confirm a section | Press Y. The frame and the playhead go to the next section. In the set menu of Build, "Confirm sections" goes through all tracks of the set |
+| Confirm a section | Press Y. The frame and the playhead go to the next section. In the set menu of the Set step, "Confirm sections" goes through all tracks of the set |
 | See and change the source priority | Press O or the text "3 of 7 confirmed". Each source of the track has a row, and the first one counts most. The arrows change the priority, for this track or for all tracks. "Copy to Musicky" copies the edits of a different program |
 | Edit the beat grid | Press G or the button with the dots. The person judges the grid with the clicks on the beats. A drag in the detail moves all beats, and so do the keys Left and Right. Many presses are one step with undo |
 | Use the beat grid of VirtualDJ | The same row shows the difference between the two grids. Collect has a list of all tracks with a difference |

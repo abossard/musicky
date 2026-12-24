@@ -137,7 +137,7 @@ test('play live: the route plays by itself, a way out comes at the next phrase, 
   // The deck follows the sound in the other steps too.
   await step(page, 'Explore').click();
   await expect(page.getByRole('region', { name: 'Deck' }).getByRole('heading')).toContainText(wanted, { timeout: 60_000 });
-  await step(page, 'Build').click();
+  await step(page, 'Set').click();
   await expect(live.getByRole('listitem')).toHaveCount(2, { timeout: 60_000 });
   await live.getByRole('button', { name: 'Stop' }).click();
   await live.getByRole('button', { name: 'Save as set' }).click();

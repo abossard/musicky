@@ -62,7 +62,7 @@ export async function openStep(page: Page, session: number, step: string) {
 }
 
 export const step = (page: Page, name: string) => page.getByRole('navigation', { name: 'Steps' }).getByRole('button', { name: new RegExp(`^${name}`) });
-export const inSet = (page: Page, count: number) => expect(step(page, 'Build')).toContainText(`${count} in set`);
+export const inSet = (page: Page, count: number) => expect(step(page, 'Set')).toContainText(new RegExp(`(?<!\\d)${count} tracks?`));
 /** Find a track in Explore and put it into the set. */
 export async function add(page: Page, title: string) {
   await page.getByRole('searchbox', { name: 'Search' }).fill(title);

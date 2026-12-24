@@ -92,10 +92,11 @@ test.each<[string, string, [string, string][], string]>([
   expect(inTime(songs, links.map(([from, to]) => ({ from, to }))).map((s) => s.id).join(' ')).toBe(wanted);
 });
 
-test.each([['no songs', 0], ['one song', 1]])('%s: each phase has a place', (_, count) => {
+test.each([['no songs', 0, true, 0], ['one song', 1, true, 1], ['a song of the crate, which does not count', 1, false, 0]])('%s: each phase has a place', (_, count, onRoute, counted) => {
   for (const room of Object.values(ROOMS)) {
-    const { areas, places, length } = layoutRiver(evening(count), room);
-    expect(areas.map((a) => a.songs)).toEqual([count, 0, 0, 0, 0]);
+    const map = evening(count);
+    const { areas, places, length } = layoutRiver({ ...map, songs: map.songs.map((s) => ({ ...s, onRoute })) }, room);
+    expect(areas.map((a) => a.songs)).toEqual([counted, 0, 0, 0, 0]);
     expect(Math.min(...areas.map((a) => a.to - a.from))).toBeGreaterThan(80);
     expect([areas.at(-1)!.to, places.size]).toEqual([expect.closeTo(length), count]);
   }

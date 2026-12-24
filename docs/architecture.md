@@ -1,6 +1,6 @@
 # How Musicky is built
 
-Musicky takes a music folder to a finished set in five steps: Collect, Explore, Check, Build, Export.
+Musicky takes a music folder to a finished set in five steps: Collect, Explore, Check, Set, Export.
 It runs on one computer, for one person. The concepts are in `glossary.md`.
 
 ## Parts
@@ -38,7 +38,7 @@ It runs on one computer, for one person. The concepts are in `glossary.md`.
 - `app/core/change.ts` calculates where the transition starts in each track. Playback, the match and the pictures use the same result. It uses the borders of the sections, whole phrases, the vocals, the kicks, and the drop of the second track. The person can set each mix point, and the link keeps it in seconds.
 - `app/core/route.ts` finds the order of the set for a length and an energy curve, and it calculates when each track plays. `app/core/energy.ts` puts the tracks of a set in order from calm to strong. In the browser, a worker finds the order, so a drag of the energy curve loses no frame.
 - `app/core/graph.ts` answers questions about links, and it finds the next tracks of a track.
-- In Build, `views/build/look.ts` holds what the person looks at. `pairs.ts` is what they do with two tracks, and `walk.ts` moves along the set. The flow, the list, the next tracks and the transition use them. The two tracks of a transition are in the store, because the deck shows them.
+- In the Set step, `views/build/look.ts` holds what the person looks at. `pairs.ts` is what they do with two tracks, and `walk.ts` moves along the set. The flow, the list, the next tracks and the transition use them. The two tracks of a transition are in the store, because the deck shows them.
 - `player/live.ts` plays live in phrases of eight bars. Before each phrase it reads which track follows, so the person can select a next track until some seconds before it. `views/build/live/machine.ts` has the steps of the live mode.
 - An action can join several changes, such as a link and a new track. This is one step with undo.
 - `app/web/wave` draws all pictures of tracks: the deck, a question in Check, the lists, and a transition. The upper half has the vocals in front of the melody. The lower half is the beat. The section is the background. A caller gives plain data and the seconds in view. One hidden canvas on the graphics chip draws all curves. Without the chip or without a curve, the levels of the bars give the same picture in steps.

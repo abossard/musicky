@@ -33,7 +33,7 @@
   "build_clear_set": "Clear set",
   "build_start_set": "Start a set",
   "build_draft_start": "Suggest a set",
-  "build_draft_start_intro": "Musicky selects tracks that match in key, tempo and timbre. Set the energy with the curve.",
+  "build_draft_start_intro": "Musicky selects tracks that match in key, tempo and timbre. Change the energy with the curve.",
   "build_select_yourself": "Select tracks yourself",
   "build_select_yourself_intro": "Preview tracks on the sound map and add them to the set. They appear here in play order.",
   "build_select_in_explore": "Select tracks in Explore",
