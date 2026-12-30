@@ -50,7 +50,12 @@ def _frame_length(data, at):
 
 
 def audio_hash(path):
-    """The sound of an MP3 file without its tags. The same number as app/server/audioHash.ts, cut to 16 digits."""
+    """The start of sound_sha, as the hidden frame of Musicky has it."""
+    return sound_sha(path)[:16]
+
+
+def sound_sha(path):
+    """The sound of an MP3 file without its tags: the same number as app/server/audioHash.ts."""
     data = Path(path).read_bytes()
     start, end = 0, len(data)
     if data[:3] == b"ID3" and len(data) >= 10:
@@ -67,7 +72,7 @@ def audio_hash(path):
     head = data[start:start + min(length, 200)]
     if any(word in head for word in (b"Xing", b"Info", b"VBRI")):
         start += length
-    return hashlib.sha256(data[start:max(start, end)]).hexdigest()[:16]
+    return hashlib.sha256(data[start:max(start, end)]).hexdigest()
 
 
 def _read(path):

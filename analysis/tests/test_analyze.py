@@ -7,6 +7,7 @@ import pytest
 from edm_analysis import analyze, audio, waves
 from edm_analysis.analyze import filename_tags
 from edm_analysis.cli import main
+from edm_analysis.identity import sound_sha
 from edm_analysis.pipeline import collect
 
 
@@ -52,6 +53,7 @@ def test_a_renamed_track_keeps_its_analysis_and_gets_its_new_name(tmp_path, real
     for place in (raw["track"], final["track"], index[track.id]):
         assert (place["path"], place["title"]) == (str(song.resolve()), song.stem)
     assert (raw["track"]["filename_bpm"], raw["track"]["filename_key"]) == (120.0, "1A")
+    assert index[track.id]["audio"] == sound_sha(song)
 
 
 def test_a_second_copy_does_not_take_the_place_of_a_file_that_is_still_there(tmp_path, real):

@@ -2,6 +2,7 @@
 
 import json
 import re
+import subprocess
 from pathlib import Path
 
 from . import vdj
@@ -12,6 +13,7 @@ from .confidence import (MIN_GOLD, MODEL_FILE, REVIEWER_ERROR, UNKNOWN, bands, c
                          silver_without_gold, with_confidence)
 from .evaluate import library_docs, split_of
 from .final import write_final
+from .identity import identify, sound_sha
 from .rounds import ROUND_SIZE, all_rounds, load_answers, make_round, save_round
 from .transform import candidate_drop_bars, claims_candidate
 
@@ -32,14 +34,39 @@ def read_index(out_dir):
     return json.loads(path.read_text()) if path.exists() else {}
 
 
+def audio_of(out_dir, tid, path):
+    """The audio hash of the file of this analysis: the same number as song.audio in the corrections. None when the file is not on this
+    Mac, because to read it starts a download, or when it has a different sound now."""
+    path = Path(path)
+    if not path.exists() or not path.stat().st_blocks or identify(path, out_dir)[:16] != tid:
+        return None
+    return sound_sha(path)
+
+
+def add_audio_hashes(out_dir):
+    """The audio hash for each entry of the index that has none yet."""
+    index, found = read_index(out_dir), {}
+    for tid, entry in index.items():
+        if "audio" not in entry:
+            try:
+                if audio := audio_of(out_dir, tid, entry["path"]):
+                    found[tid] = {**entry, "audio": audio}
+            except (OSError, subprocess.CalledProcessError):  # a file that cannot be read does not stop the others
+                pass
+    if found:
+        write_atomic(Path(out_dir) / "index.json", json.dumps({**index, **found}, indent=1))
+
+
 def update_index(out_dir, doc):
-    """One entry for each file: QLC+ finds a track by its path. An older analysis of the same file loses its entry."""
+    """One entry for each file: a program finds a track by its path or its audio hash. An older analysis of the same file loses its entry."""
     index, t = read_index(out_dir), doc["track"]
     tid = t["sha256"][:16]
     entry = {"title": t["title"], "path": t["path"], "bpm": doc["grid"]["bpm"],
              "filename_bpm": t["filename_bpm"], "duration": t["duration"],
              "sections": [s["label"] for s in doc["sections"]],
              "drops": sum(e["kind"] == "drop" for e in doc["events"])}
+    if audio := index.get(tid, {}).get("audio") or audio_of(out_dir, tid, t["path"]):
+        entry["audio"] = audio
     if index.get(tid) == entry:
         return
     others = {i: e for i, e in index.items() if i == tid or e.get("path") != t["path"]}

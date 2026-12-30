@@ -7,7 +7,8 @@ import pytest
 
 from edm_analysis import audio, identity
 from edm_analysis.features import SR, peaks
-from edm_analysis.identity import audio_hash, file_sha, identify
+from edm_analysis.identity import audio_hash, file_sha, identify, sound_sha
+from edm_analysis.pipeline import add_audio_hashes, read_index
 from edm_analysis.tags import read_tags
 
 OTHER = "0123456789abcdef"
@@ -83,6 +84,8 @@ def test_a_known_sound_keeps_its_analysis(analysed, sounds, name, frames, sound,
     song.unlink()
     song = song.with_name(name)
     song.write_bytes(id3(3, [hidden(sha[:16]) if f == "own" else f for f in frames]) + sounds[sound])
+    add_audio_hashes(out)     # only a file at the path of the index with the same sound gives its hash
+    assert read_index(out)[sha[:16]].get("audio") == (sound_sha(song) if known and name == "song.mp3" else None)
     assert (identify(song, out) == sha) == known
 
 

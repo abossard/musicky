@@ -191,6 +191,7 @@ def analyze(out_dir, folders):
     known, new = _split_known(files, out_dir)
     started = time.monotonic()
     ready, failed = _analyze_files(new, out_dir, started)
+    pipeline.add_audio_hashes(out_dir)   # also for the tracks of other folders
     if failed and not ready | known:
         raise JobError(said("analysis_all_failed"))
     return _report(ready, "analysis_new_tracks_ready", failed, _complete(out_dir, ready, started)) or said("analysis_no_new_tracks")
