@@ -11,7 +11,8 @@ DEFAULT_DB = Path(os.environ.get("MUSICKY_VIRTUALDJ_DIR") or Path.home() / "Libr
 
 def parse_database(path=DEFAULT_DB):
     songs = {}
-    for song in ET.parse(path).getroot().iter("Song"):
+    xml = Path(path).read_bytes().rstrip(b"\0\r\n")     # VirtualDJ can leave a NUL byte after the last tag, which XML refuses
+    for song in ET.fromstring(xml).iter("Song"):
         scan = song.find("Scan")
         period = float(scan.get("Bpm")) if scan is not None and scan.get("Bpm") else None
         phase = float(scan.get("Phase")) if scan is not None and scan.get("Phase") else None

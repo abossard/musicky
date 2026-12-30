@@ -19,9 +19,10 @@ DB = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
-def test_parse_database_reads_grid_cues_and_breaks(tmp_path):
+@pytest.mark.parametrize("end", ["", "\0\r\n"])     # VirtualDJ can leave a NUL byte after the last tag
+def test_parse_database_reads_grid_cues_and_breaks(tmp_path, end):
     p = tmp_path / "database.xml"
-    p.write_text(DB)
+    p.write_text(DB + end)
 
     songs = parse_database(p)
 
