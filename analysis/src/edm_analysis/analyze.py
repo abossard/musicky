@@ -31,7 +31,7 @@ def filename_tags(path):
 
 
 def write_atomic(path, text):
-    """Musicky and QLC+ read these files while a job rewrites them, and both can write at the same time."""
+    """Musicky and Bossylights read these files while a job rewrites them, and two jobs can write at the same time."""
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     tmp.write_text(text)
     tmp.replace(path)

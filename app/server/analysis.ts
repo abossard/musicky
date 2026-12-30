@@ -59,7 +59,7 @@ interface RawReport {
   rounds: { round: number; answered: number; total: number; fresh_exact: Record<string, number | null> }[];
 }
 
-/** The questions and buttons of rounds.py. Stored rounds have them in English, and QLC+ reads these rounds too. */
+/** The questions and buttons of rounds.py. Stored rounds have them in English. */
 const PROMPTS = new Map<string, Said>([
   ['Does the drop start at the marker?', said('server_question_drop_start')],
   ['Does the buildup start at the marker?', said('server_question_buildup_start')],

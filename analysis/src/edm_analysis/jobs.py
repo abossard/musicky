@@ -1,6 +1,6 @@
 """Starts, follows and stops the jobs of job.py: one at a time, each in its own process group at the lowest priority.
 
-A lock file in the results folder keeps a second program out while a job runs. The review site of QLC+ uses the same file.
+A lock file in the results folder keeps a second program out while a job runs.
 """
 
 import json

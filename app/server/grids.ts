@@ -7,7 +7,7 @@ import type { BeatGrid } from './virtualdjXml';
 /**
  * The beat model of the analysis (Beat This) says a beat some milliseconds after its kick starts: 12 ms in the middle over 725 tracks, 0 to 25 ms for most of them.
  * It is the model: its own beats have this error before the grid goes through them, and ffmpeg, Chromium and VirtualDJ decode the files to the same place.
- * QLC+ reads the same files, so the correction is here and not in the files.
+ * Other programs read the same files, so the correction is here and not in the files.
  */
 const MODEL_IS_LATE = 0.012;
 

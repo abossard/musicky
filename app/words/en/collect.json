@@ -54,7 +54,7 @@
   "collect_all_folders": "All folders",
   "collect_details": "Log",
   "collect_old_title": "{count, plural, one {# track with an incorrect old analysis} other {# tracks with an incorrect old analysis}}",
-  "collect_old_qlc": "QLC+ reads the same files.",
+  "collect_old_bossylights": "Bossylights reads the same files.",
   "collect_old_text": "Their beats or bars are wrong. A new analysis corrects them. You can stop and continue later. Musicky saves a copy of each old analysis. Your answers and edits do not change.",
   "collect_all_tracks": "All tracks",
   "collect_old_analyze_some": "Analyze {count, number} again",

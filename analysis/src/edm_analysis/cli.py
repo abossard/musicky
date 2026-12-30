@@ -2,13 +2,15 @@
 
 import argparse
 import json
+import os
 import shutil
 import sys
 import time
 import traceback
 from pathlib import Path
 
-DEFAULT_OUT = Path.home() / "Library" / "Application Support" / "QLC+" / "edm-analysis"
+MUSICKY_HOME = Path(os.environ.get("MUSICKY_HOME") or Path.home() / "Library" / "Application Support" / "Musicky")
+DEFAULT_OUT = Path(os.environ.get("MUSICKY_ANALYSIS_DIR") or MUSICKY_HOME / "edm-analysis")
 
 
 def emit(jsonl, **msg):

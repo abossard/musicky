@@ -24,7 +24,7 @@ export function OldAnalyses() {
         <summary>
           <span>
             {m.collect_old_title({ count: old.length })}
-            <small>{chosen.length > 0 && <>{analysisTime(chosen.length, seconds)} </>}{m.collect_old_qlc()}</small>
+            <small>{chosen.length > 0 && <>{analysisTime(chosen.length, seconds)} </>}{m.collect_old_bossylights()}</small>
           </span>
         </summary>
         <p className="dim">{m.collect_old_text()}</p>

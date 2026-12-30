@@ -65,7 +65,7 @@ The reviewer's own collection of tracks the analysis is tuned for: the analysed 
 _Avoid_: dataset, corpus
 
 **Analysis**:
-The automatic description of one track (grid, sections, drops, buildups, breakdowns) that QLC+ reads. It never contains Gold.
+The automatic description of one track (grid, sections, drops, buildups, breakdowns) that Bossylights reads. It never contains Gold.
 _Avoid_: final, metadata
 
 **Claim**:
@@ -121,7 +121,7 @@ A step inside a drop: a drop that directly follows a drop is the same drop, so t
 _Avoid_: second drop
 
 **First beat entry**:
-The first drop of a track when no breakdown and no buildup comes before it. It is intro, and an event `entry` (bar, time) says where the beat comes in so QLC+ can react. It stays a drop only where the track would otherwise have none, or the intro would pass 55 % of the track.
+The first drop of a track when no breakdown and no buildup comes before it. It is intro, and an event `entry` (bar, time) says where the beat comes in so Bossylights can react. It stays a drop only where the track would otherwise have none, or the intro would pass 55 % of the track.
 _Avoid_: intro drop
 
 **Buildup**:
