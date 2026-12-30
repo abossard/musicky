@@ -2,10 +2,28 @@
 
 This page says what a different program can read from Musicky about a track: what is there today, and what is not there yet.
 
-## Today: one file for each track
+## The Musicky folder
 
-- The folder is `~/Library/Application Support/QLC+/edm-analysis/final`. Each analyzed track has one file, `<id>.json`. `MUSICKY_ANALYSIS_DIR` can change the folder.
-- `../index.json` gives the path, the title and the length in seconds for each `<id>`.
+All data of Musicky is in one folder. Its default is `~/Library/Application Support/Musicky`, and `MUSICKY_HOME` can change it. A program that knows this folder knows all paths:
+
+| Path in the Musicky folder | Content |
+|---|---|
+| `edm-analysis/index.json` | the list of the analyzed tracks |
+| `edm-analysis/final/<id>.json` | the analysis of a track, for other programs |
+| `edm-analysis/<id>.json` | the raw analysis of a track |
+| `corrections/<id>/` | the corrections of a track, one file for each program |
+
+- `MUSICKY_ANALYSIS_DIR` can put the analysis in a different folder. A program that knows only the Musicky folder then does not find the analysis.
+- QLC+ has its own folder, `~/Library/Application Support/QLC+/edm-analysis`. Musicky does not write there.
+
+## The list of the tracks
+
+`index.json` has one entry for each `<id>`: `path`, `title`, `duration` (the length in seconds), `bpm`, `filename_bpm`, `sections`, `drops` and `audio`.
+
+`audio` is the audio hash of the file, the same number as `song.audio` in a correction file (see below). It does not change when a program writes a tag or a person renames the file. An entry has no `audio` when the file was not on this Mac: it was gone, or it was only in the cloud. It also has none when the file at the path had a different sound. The next analysis job adds the number when it can.
+
+## One file for each track
+
 - The files are there when Musicky does not run. Musicky writes a new file beside the old one and then replaces it, so a reader never sees half a file.
 - `schema` is the version of the format, now `qlcplus-edm-final/3`. A new version adds fields and keeps the known ones. `analyzer` is the version of the analysis, such as `2.5.3`.
 
@@ -33,15 +51,15 @@ This page says what a different program can read from Musicky about a track: wha
 | `confidence` | percent. 50 means that the analysis does not know |
 | `bars.energy` | how loud each bar is, from 0 to 1 |
 
-The raw analysis in `../<id>.json` has more. Its `bars.levels` has one value for each bar, from 0 to 1, for `loud`, `kick`, `hihat`, `bass`, `instruments` and `vocal`. A value can be `NaN` in an old analysis with errors. Its bars are the bars of the file above. Its `schema` is `qlcplus-edm-analysis/1`.
+The raw analysis in `edm-analysis/<id>.json` has more. Its `bars.levels` has one value for each bar, from 0 to 1, for `loud`, `kick`, `hihat`, `bass`, `instruments` and `vocal`. A value can be `NaN` in an old analysis with errors. Its bars are the bars of the file above. Its `schema` is `qlcplus-edm-analysis/1`.
 
 ## What a reader must know
 
-- **The beats are about 12 ms late**, and 0 to 25 ms for most tracks. Musicky corrects this for each track when it reads the file. The file stays as it is, because QLC+ reads it.
+- **The beats are about 12 ms late**, and 0 to 25 ms for most tracks. Musicky corrects this for each track when it reads the file. The file stays as it is. Bossylights corrects the 12 ms itself.
 - **Buildups are not sure.** The analysis puts each one 8 bars before its drop (`nominal`). In the last check, only 3 of 11 were correct.
 - **Edits of the person are not in these files.** They are in the database of Musicky, and Export writes them into the hidden tag of the MP3 file. A new analysis does not change them.
-- **Some old analyses have errors.** `../old.json` has their ids until the person analyzes them again. Musicky writes this list at its first start with the library.
-- `sha256` belongs to the full file at the first analysis. A program that changes a tag changes the hash of the file, but not the `<id>`. So use the path from `index.json` to find a track.
+- **Some old analyses have errors.** `edm-analysis/old.json` has their ids until the person analyzes them again. Musicky writes this list at its first start with the library.
+- `sha256` belongs to the full file at the first analysis. A program that changes a tag changes the hash of the file, but not the `<id>`. So use `path` or `audio` from `index.json` to find a track.
 
 ## The hidden tag
 
@@ -51,7 +69,7 @@ An MP3 file that Export wrote has an ID3 frame `GEOB` with the name `Musicky`. I
 
 Musicky writes and reads these files. `decisions/shared-phases.md` has the idea, the rules and the steps.
 
-- The edits of a person are in `~/Library/Application Support/Musicky/corrections/<id>/`, not in the folder of the analysis, which Musicky can make again.
+- The edits of a person are in `corrections/<id>/` in the Musicky folder, not in `edm-analysis`, which Musicky can make again.
 - Each program writes only its own file there, `musicky.json` or `bossylights.json`, and reads both. It writes a new file and renames it over its old one. Both watch the folder.
 
 ```json

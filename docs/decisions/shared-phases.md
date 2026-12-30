@@ -2,7 +2,7 @@
 
 Musicky and Bossylights need the same facts about a track: where the bars are, and where each section starts. A light show needs them 100% correct. No analysis reaches that alone. So the person edits the analysis, and each edit must count in both programs.
 
-**State:** the Musicky part is built. The Bossylights part is a plan.
+**State:** the Musicky part is built. Bossylights reads the analysis and both correction tracks, and writes its own one (`crates/song-data` in its repository).
 
 ## The idea
 
@@ -22,6 +22,12 @@ Each program has its own **correction track** for a track of the library. The tr
 - A correction gives one fact about one part of the track: "from here to here is a drop".
 - The person can **edit** a section, or **confirm** that it is correct. Both are corrections.
 - The result is calculated each time and never stored. So it cannot be old.
+
+## Where the files are
+
+A program needs only the Musicky folder, by default `~/Library/Application Support/Musicky`. The analysis is in `edm-analysis/`, and the correction tracks of a track are in `corrections/<id>/`. `../song-data.md` lists the files.
+
+A program finds the analysis of a track by its path or by its audio hash. The hash is `audio` in `edm-analysis/index.json`, and `song.audio` in a correction track. It is the same number.
 
 ## The rules
 
