@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+
+if [[ "${1:-}" == "--version" ]]; then
+  echo "musicky ${MUSICKY_VERSION}"
+  exit 0
+fi
+
+cd "$MUSICKY_PREFIX"
+export UV_PROJECT_ENVIRONMENT="${MUSICKY_HOME:-$HOME/Library/Application Support/Musicky}/python"
+marker="$UV_PROJECT_ENVIRONMENT/.musicky-setup-$MUSICKY_VERSION"
+
+uv sync --locked --no-dev --project analysis
+if [[ ! -f "$marker" ]]; then
+  uv run --no-sync --project analysis edm-analysis setup
+  touch "$marker"
+fi
+
+export NODE_ENV=production
+exec ./node_modules/.bin/tsx app/server/main.ts "$@"

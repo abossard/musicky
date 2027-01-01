@@ -1,0 +1,35 @@
+require "shellwords"
+
+class Musicky < Formula
+  desc "Local music analysis and set building for DJs"
+  homepage "https://github.com/abossard/musicky"
+  url "https://github.com/abossard/musicky/releases/download/v@VERSION@/@ASSET@"
+  sha256 "@SHA256@"
+  version "@VERSION@"
+
+  depends_on :macos => :sonoma
+  depends_on arch: :arm64
+  depends_on "ffmpeg"
+  depends_on "node@24"
+  depends_on "uv"
+
+  def install
+    libexec.install Dir["*"], ".npmrc"
+    (bin/"musicky").write <<~EOS
+      #!/bin/bash
+      export PATH=#{Formula["node@24"].opt_bin.to_s.shellescape}:#{Formula["uv"].opt_bin.to_s.shellescape}:#{Formula["ffmpeg"].opt_bin.to_s.shellescape}:"$PATH"
+      export MUSICKY_PREFIX=#{libexec.to_s.shellescape}
+      export MUSICKY_VERSION=#{version.to_s.shellescape}
+      exec /bin/bash #{(libexec/"packaging/musicky").to_s.shellescape} "$@"
+    EOS
+    chmod 0755, bin/"musicky"
+  end
+
+  def caveats
+    "Run `musicky` to set up the analysis and start the app at http://localhost:3000."
+  end
+
+  test do
+    assert_match version.to_s, shell_output("#{bin}/musicky --version")
+  end
+end

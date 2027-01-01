@@ -1,0 +1,85 @@
+name: Publish Homebrew formula
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: homebrew-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: tap
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          path: source
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+      - name: Build, package, and test the formula
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Release tag must be a stable version such as v1.2.3" >&2
+            exit 1
+          fi
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          if [[ "$TAG" != "$latest" ]]; then
+            echo "Not updating Homebrew: $TAG is not the latest release ($latest)."
+            exit 0
+          fi
+          version="${TAG#v}"
+          asset="musicky-$TAG-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.tar.gz"
+          cd source
+          npm ci
+          npm run build
+          npm prune --omit=dev
+          bash packaging/test-launcher.sh
+          tar -czf "$RUNNER_TEMP/$asset" --exclude=.git -C .. source
+          sha="$(shasum -a 256 "$RUNNER_TEMP/$asset" | cut -d ' ' -f 1)"
+          gh release upload "$TAG" "$RUNNER_TEMP/$asset" --repo "$GITHUB_REPOSITORY"
+          cd ../tap
+          mkdir -p Formula
+          sed -e "s/@VERSION@/$version/g" -e "s/@SHA256@/$sha/g" -e "s/@ASSET@/$asset/g" packaging/musicky.rb.in > Formula/musicky.rb
+          brew install --build-from-source ./Formula/musicky.rb
+          brew test ./Formula/musicky.rb
+      - name: Publish formula on main
+        working-directory: tap
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! -f Formula/musicky.rb ]]; then
+            exit 0
+          fi
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          if [[ "$TAG" != "$latest" ]]; then
+            echo "Not updating Homebrew: a newer release is available ($latest)."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/musicky.rb
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git commit -m "chore: publish Homebrew formula for $TAG"
+          git pull --rebase origin main
+          git push origin HEAD:main
