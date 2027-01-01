@@ -74,7 +74,17 @@ You can also train the analysis: the step **Check** asks you short questions, an
 
 ## Install
 
-You need a Mac with Apple silicon and macOS 14 or later. [Homebrew](https://brew.sh) installs the other programs.
+You need a Mac with Apple silicon and macOS 14 or later. Install [Homebrew](https://brew.sh), then run:
+
+```sh
+brew tap abossard/musicky https://github.com/abossard/musicky && brew install abossard/musicky/musicky
+```
+
+The Homebrew package becomes available after the first stable release. Start Musicky with `musicky`, then open **http://localhost:3000** in your browser. The first start installs the analysis and downloads its models. It needs about 1.2 GB on your disk.
+
+To update later, run `brew update && brew upgrade musicky`. Your music and Musicky data are kept when you update.
+
+### Install from source
 
 ```sh
 brew install node uv ffmpeg
@@ -87,7 +97,7 @@ npm start
 
 Then open **http://localhost:3000** in your browser.
 
-The setup downloads the analysis with its models. It needs about 1.2 GB on your disk, and you do it one time. On a Mac with an M1 Max, the analysis of a track takes about 20 to 40 seconds.
+The setup downloads the analysis with its models. On a Mac with an M1 Max, the analysis of a track takes about 20 to 40 seconds.
 
 ## The most important keys
 
@@ -119,5 +129,7 @@ npm run test:analysis   # Python tests
 - [How each step behaves](docs/interaction.md)
 - [The words on the screen, and how to add a language](docs/words.md)
 - [Glossary](docs/glossary.md)
+
+To publish a Homebrew update, create a stable GitHub release with a tag such as `v1.2.3`. The Homebrew workflow builds a macOS release archive, uploads it to the release, tests its formula, then updates `Formula/musicky.rb` on `main`. It needs Actions permission to write repository contents and permission to push to `main`; branch protection must allow the workflow to do so. Prereleases and older releases do not replace the latest formula.
 
 The pictures show real analysis data. The artists, titles and covers in them are invented.
